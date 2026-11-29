@@ -11,7 +11,7 @@
   var REPO = 'cacti23/sd-quiz-private'
   var DIR = 'drills/questions'
   var API = 'https://api.github.com'
-  var BAD = ['⚠️', '🔧', '⏭️']   // grades that count as a miss (same rule as the drill bank)
+  var BAD = ['⚠️', '🔧', '⏭️']   // grades that count as a miss (same rule as the drill bank); ❌ is this page's own miss
 
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -120,6 +120,7 @@
     if (f.section !== 'all' && it.section !== f.section) return false
     if (f.pile === 'redo' && !it.redo) return false
     if (f.pile === 'core' && !it.core) return false
+    if (f.pile === 'stale' && daysSince(it.last, f.now) < STALE_DAYS) return false
     if (f.kind !== 'all' && it.kind !== f.kind) return false
     if (f.grade !== 'all' && it.grade !== f.grade) return false
     if (f.q) {
@@ -185,81 +186,323 @@
       .catch(function (e) { lines.push('⚠️ Could not check installations (' + esc(e.message) + ').'); return lines })
   }
 
+  // ─── Practice (self-grading on this page) ────────────────────────────────────
+  // Results live in localStorage 'sd-quiz-practice-v1' as { ID: { g, n, last } }: the latest
+  // self-grade, how many times practised here, and the local date. Only IDs and grades, never
+  // question text, so the hub's gist sync (BACKUP_KEYS in js/notebook/main.js) can carry it.
+  var PKEY = 'sd-quiz-practice-v1'
+  var GRADES = [['✅', '✅ Got it'], ['⚠️', '⚠️ Partly'], ['❌', '❌ Missed']]
+  var STALE_DAYS = 10
+
+  function readPractice(ls) { try { return JSON.parse(ls.getItem(PKEY) || '{}') || {} } catch (e) { return {} } }
+  function savePractice(ls, p) { try { ls.setItem(PKEY, JSON.stringify(p)) } catch (e) {} }
+  function today(d) { return root.LocalDate.key(d) }   // js/dates.js: the local day, not UTC
+  function record(p, id, g, day) {
+    var r = p[id] || { n: 0 }
+    p[id] = { g: g, n: (r.n || 0) + 1, last: day }
+    return p
+  }
+  // The question as it stands now: the repo card, with this page's newer self-grade on top.
+  // A newer drill result in the repo (later Last practised) wins again.
+  function withPractice(it, p) {
+    var r = p[it.id]
+    if (!r || (it.last && r.last < it.last)) return it
+    var o = {}
+    for (var k in it) o[k] = it[k]
+    o.grade = r.g; o.last = r.last; o.times = (it.times || 0) + r.n
+    o.redo = r.g !== '✅'
+    o.practised = r
+    return o
+  }
+  function daysSince(day, now) {
+    if (!day || !/^\d{4}-\d\d-\d\d$/.test(day)) return Infinity
+    return Math.round((new Date(now + 'T00:00') - new Date(day + 'T00:00')) / 864e5)
+  }
+
+  // "A) text" lines become pickable options; the rest stays the question.
+  function parseOptions(text) {
+    var opts = [], stem = []
+    String(text || '').split('\n').forEach(function (l) {
+      var m = /^\s*([A-F])\)\s+(.+)$/.exec(l)
+      if (m) opts.push({ k: m[1], text: m[2] }); else stem.push(l)
+    })
+    // The drill's own "**Q12**" label means nothing outside that drill, so it is dropped.
+    stem = stem.filter(function (l) { return !/^\s*(\*\*)?Q\d+[a-z]?(\*\*)?\s*$/.test(l) })
+    return opts.length >= 2 ? { stem: stem.join('\n'), options: opts } : { stem: stem.join('\n'), options: [] }
+  }
+  // The picked letter, when the answer opens with it ("**B. Postgres…").
+  function answerKey(answer) {
+    var m = /^\s*\*\*([A-F])[.):\s]/.exec(String(answer || ''))
+    return m ? m[1] : ''
+  }
+  // N questions in random order (rnd is injectable for tests).
+  function pickSession(list, n, rnd) {
+    var a = list.slice(), r = rnd || Math.random
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t }
+    return a.slice(0, n)
+  }
+
+  // "# 🗃️ Question bank · DM · `sd-dm-databases (data modeling: which database)`" → tag + name.
+  function topicName(title, section) {
+    var m = /\(([^)]+)\)/.exec(title || ''), t = /· ([A-Z]+) ·/.exec(title || '')
+    var name = m ? m[1] : section
+    return { tag: t ? t[1] : '', name: name.charAt(0).toUpperCase() + name.slice(1) }
+  }
+  // One topic's numbers for its card: mastery = share of questions whose latest grade is ✅.
+  function topicStats(items, now) {
+    var s = { n: items.length, ok: 0, redo: 0, core: 0, stale: 0, last: '' }
+    items.forEach(function (it) {
+      if (it.grade === '✅') s.ok++
+      if (it.redo) s.redo++
+      if (it.core) s.core++
+      if (daysSince(it.last, now) >= STALE_DAYS) s.stale++
+      if (it.last > s.last) s.last = it.last
+    })
+    s.pct = s.n ? Math.round(100 * s.ok / s.n) : 0
+    return s
+  }
+
+  // A test that teaches: misses first, then the longest-unpractised, then the rest; random inside each band.
+  function smartPick(list, n, now, rnd) {
+    var band = function (it) { return it.redo ? 0 : daysSince(it.last, now) >= STALE_DAYS ? 1 : 2 }
+    var a = pickSession(list, list.length, rnd)
+    a.forEach(function (it, i) { it._o = i })
+    a.sort(function (x, y) { return band(x) - band(y) || x._o - y._o })
+    return a.slice(0, n)
+  }
+
+  function gradeRow(id, cur) {
+    return '<div class="grade-row" data-id="' + esc(id) + '"><span>How did it go?</span>' + GRADES.map(function (g) {
+      return '<button type="button" data-grade="' + g[0] + '" aria-pressed="' + (cur === g[0]) + '">' + g[1] + '</button>'
+    }).join('') + '</div>'
+  }
+
   function cardHtml(it) {
-    var marks = (it.redo ? '<span class="pill redo">🔁 redo</span>' : '') + (it.core ? '<span class="pill core">⭐ core</span>' : '')
+    var marks = (it.redo ? '<span class="pill redo">🔁 redo</span>' : '') + (it.core ? '<span class="pill core">⭐ core</span>' : '') +
+      (it.practised ? '<span class="pill mine">🎯 practised here</span>' : '')
     var meta = [it.round, it.concept && it.concept !== '–' ? it.concept : '', it.times ? '×' + it.times : '', it.last].filter(Boolean).map(esc).join(' · ')
     return '<article class="q" data-id="' + esc(it.id) + '">' +
       '<div class="q-head"><span class="q-id">' + esc(it.id) + '</span>' + (it.grade ? '<span class="grade">' + esc(it.grade) + '</span>' : '') + marks +
       '<span class="q-meta">' + meta + '</span></div>' +
       '<div class="q-body">' + md(it.question) + '</div>' +
-      (it.answer ? '<details class="ans"><summary>✅ Answer</summary><div class="a-body">' + md(it.answer) + '</div></details>'
+      (it.answer ? '<details class="ans"><summary>✅ Answer</summary><div class="a-body">' + md(it.answer) + '</div>' + gradeRow(it.id, it.practised && it.practised.last === today() ? it.practised.g : '') + '</details>'
         : '<p class="none">No saved answer yet.</p>') +
       '</article>'
   }
 
-  root.MyQuestions = { OWNER: OWNER, REPO: REPO, md: md, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc }
+  root.MyQuestions = { OWNER: OWNER, REPO: REPO, PKEY: PKEY, md: md, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc,
+    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, today: today, topicName: topicName, topicStats: topicStats, smartPick: smartPick }
   if (typeof module !== 'undefined' && module.exports) module.exports = root.MyQuestions
+
 
   // ─── Page wiring (browser only) ──────────────────────────────────────────────
   if (typeof document === 'undefined' || !document.getElementById('mq-app')) return
   var $ = function (id) { return document.getElementById(id) }
-  var all = [], titles = {}
-  var f = { section: 'all', pile: 'all', kind: 'all', grade: 'all', q: '' }
-  var shuffled = null
+  var LS = localStorage
+  var repoItems = [], all = []
+  var f = { section: 'all', pile: 'all', kind: 'all', grade: 'all', q: '', now: today() }
+  var shuffled = null, size = 10, topics = []
+  // One view at a time: 'topics' (pick a topic) | 'browse' (the list) | 'session' (one question) | 'summary'.
+  var view = 'topics'
+  var sess = null   // { list, i, picked, revealed, results: [{ id, g }] }
 
   function status(html) { $('mq-status').innerHTML = html; $('mq-status').hidden = !html }
-  function render() {
-    var list = all.filter(function (it) { return match(it, f) })
+  function refresh() {
+    var p = readPractice(LS)
+    all = repoItems.map(function (it) { return withPractice(it, p) })
+    var done = Object.keys(p).filter(function (k) { return p[k].last === f.now })
+    var ok = done.filter(function (k) { return p[k].g === '✅' }).length
+    $('mq-stats').innerHTML = '🎯 Today <b>' + done.length + '</b> practised · ✅ ' + ok +
+      ' · 🔁 redo <b>' + all.filter(function (x) { return x.redo }).length + '</b> · ⭐ core ' + all.filter(function (x) { return x.core }).length +
+      ' · 🕰 ' + all.filter(function (x) { return daysSince(x.last, f.now) >= STALE_DAYS }).length + ' not practised in ' + STALE_DAYS + '+ days'
+  }
+  function filtered() { return all.filter(function (it) { return match(it, f) }) }
+  function show() {
+    $('mq-nav').hidden = view === 'session'
+    $('mq-nav').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === view)) })
+    $('mq-topics').hidden = view !== 'topics'
+    $('mq-tools').hidden = view !== 'browse'
+    $('mq-list').hidden = view !== 'browse'
+    $('mq-session').hidden = view !== 'session' && view !== 'summary'
+    if (view === 'topics') renderTopics(); else if (view === 'browse') renderList(); else if (view === 'session') renderQ(); else renderSummary()
+  }
+  function topicCard(t, items) {
+    var s = topicStats(items, f.now)
+    return '<article class="topic" data-sec="' + esc(t.section) + '">' +
+      '<div class="t-head"><span class="t-tag">' + esc(t.tag || '•') + '</span><h2>' + esc(t.name) + '</h2></div>' +
+      '<div class="ring" style="--p:' + s.pct + '"><b>' + s.pct + '%</b><small>mastered</small></div>' +
+      '<div class="t-nums"><span><b>' + s.n + '</b> questions</span><span>✅ <b>' + s.ok + '</b></span><span>🔁 <b>' + s.redo + '</b> redo</span>' +
+      '<span>⭐ <b>' + s.core + '</b> core</span><span>🕰 <b>' + s.stale + '</b> stale</span></div>' +
+      '<p class="t-last">Last practised ' + esc(s.last || 'never') + '</p>' +
+      '<div class="t-act"><button type="button" class="primary" data-t="smart">▶ Start test</button>' +
+      (s.redo ? '<button type="button" data-t="redo">🔁 Redo ' + s.redo + '</button>' : '') +
+      '<button type="button" data-t="browse">📖 Browse</button></div></article>'
+  }
+  function renderTopics() {
+    var cards = topics.map(function (t) { return topicCard(t, all.filter(function (x) { return x.section === t.section })) })
+    var mix = { section: '', tag: '∑', name: 'All topics, mixed' }
+    $('mq-topic-grid').innerHTML = cards.join('') + topicCard(mix, all).replace('data-sec=""', 'data-sec="all"')
+  }
+  function renderList() {
+    var list = filtered()
     if (shuffled) list.sort(function (a, b) { return (shuffled[a.id] || 0) - (shuffled[b.id] || 0) })
     $('mq-count').textContent = list.length + ' of ' + all.length + ' questions'
+    $('mq-start').textContent = '▶ Practise ' + Math.min(size, list.length)
+    $('mq-start').disabled = !list.length
     $('mq-list').innerHTML = list.length ? list.map(cardHtml).join('') : '<p class="none">Nothing matches these filters.</p>'
   }
-  function chips(id, key, opts) {
+  function renderQ() {
+    var it = sess.list[sess.i], po = parseOptions(it.question), key = answerKey(it.answer)
+    var pct = Math.round(100 * sess.i / sess.list.length)
+    var opts = po.options.map(function (o) {
+      var cls = 'opt' + (sess.picked === o.k ? ' picked' : '') + (sess.revealed && key === o.k ? ' right' : '') +
+        (sess.revealed && sess.picked === o.k && key && key !== o.k ? ' wrong' : '')
+      return '<button type="button" class="' + cls + '" data-opt="' + o.k + '"><b>' + o.k + ')</b> ' + inline(esc(o.text)) + '</button>'
+    }).join('')
+    var verdict = sess.revealed && sess.picked && key ? '<p class="verdict ' + (sess.picked === key ? 'ok' : 'no') + '">' +
+      (sess.picked === key ? '✅ Your pick ' + sess.picked + ' matches the answer.' : '❌ You picked ' + sess.picked + ', the answer is ' + key + '.') + '</p>' : ''
+    $('mq-session').innerHTML =
+      '<div class="s-top"><span><b>Question ' + (sess.i + 1) + ' of ' + sess.list.length + '</b> · ' + esc(it.id) + ' · ' + esc(it.section) + '</span>' +
+      '<button type="button" data-s="end">✕ End</button></div>' +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+      '<article class="q s-card"><div class="q-head">' + (it.grade ? '<span class="grade">Last: ' + esc(it.grade) + '</span>' : '') +
+      (it.redo ? '<span class="pill redo">🔁 redo</span>' : '') + (it.core ? '<span class="pill core">⭐ core</span>' : '') +
+      '<span class="q-meta">' + esc([it.round, it.last].filter(Boolean).join(' · ')) + '</span></div>' +
+      '<div class="q-body">' + md(po.stem) + '</div>' + (opts ? '<div class="opts">' + opts + '</div>' : '') +
+      (sess.revealed
+        ? verdict + '<div class="a-body s-ans">' + (it.answer ? md(it.answer) : '<p class="none">No saved answer yet.</p>') + '</div>' + gradeRow(it.id, '')
+        : '<div class="s-act"><button type="button" class="primary" data-s="reveal">👁 Reveal answer</button>' +
+          '<span class="hint">' + (opts ? 'Pick A–' + po.options[po.options.length - 1].k + ', then ' : 'Say your answer out loud, then ') + 'press Space</span></div>') +
+      '</article>'
+    $('mq-session').querySelector('.s-card').focus({ preventScroll: true })
+  }
+  function renderSummary() {
+    var r = sess.results, c = function (g) { return r.filter(function (x) { return x.g === g }).length }
+    var miss = r.filter(function (x) { return x.g !== '✅' })
+    var byId = {}; all.forEach(function (x) { byId[x.id] = x })
+    $('mq-session').innerHTML = '<article class="q summary"><p class="big">🏁 ' + c('✅') + ' / ' + r.length + ' got it</p>' +
+      '<p>✅ ' + c('✅') + ' · ⚠️ ' + c('⚠️') + ' · ❌ ' + c('❌') + '</p>' +
+      (miss.length ? '<p class="h">🔁 Added to your redo pile</p><ul>' + miss.map(function (x) {
+        var q = byId[x.id] ? parseOptions(byId[x.id].question).stem.replace(/[*#>`]/g, '').trim().split('\n').filter(Boolean)[0] || '' : ''
+        return '<li><b>' + esc(x.id) + '</b> ' + esc(x.g) + ' ' + esc(q.slice(0, 110)) + '</li>'
+      }).join('') + '</ul>' : '<p>Clean run. 🎉</p>') +
+      '<div class="s-act">' + (miss.length ? '<button type="button" class="primary" data-s="again">🔁 Practise the ' + miss.length + ' misses</button>' : '') +
+      '<button type="button" data-s="new">▶ New set</button><button type="button" data-s="end">↩ Back</button></div></article>'
+  }
+  function start(list) {
+    if (!list.length) return
+    var pool = sess && view === 'summary' ? sess.pool : (arguments[1] || list)
+    sess = { list: list, pool: pool, i: 0, picked: '', revealed: false, results: [], from: view === 'summary' && sess ? sess.from : view }
+    view = 'session'; show(); window.scrollTo(0, 0)
+  }
+  function grade(id, g) {
+    savePractice(LS, record(readPractice(LS), id, g, f.now))
+    refresh()
+  }
+  function act(a) {
+    if (a === 'reveal') { sess.revealed = true; renderQ() }
+    else if (a === 'end') { view = sess && sess.from || 'topics'; sess = null; refresh(); show() }
+    else if (a === 'again') { var ids = sess.results.filter(function (x) { return x.g !== '✅' }).map(function (x) { return x.id }); start(all.filter(function (x) { return ids.indexOf(x.id) >= 0 })) }
+    else if (a === 'new') start(smartPick(sess.pool, size, f.now))
+  }
+  function chips(id, key, opts, onPick) {
     var box = $(id)
     box.innerHTML = opts.map(function (o) {
-      return '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="' + (f[key] === o[0]) + '">' + esc(o[1]) + '</button>'
+      return '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="' + (String(key ? f[key] : size) === String(o[0])) + '">' + esc(o[1]) + '</button>'
     }).join('')
     box.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return
-      f[key] = b.getAttribute('data-v')
-      box.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)) })
-      render()
+      if (key) f[key] = b.getAttribute('data-v'); else size = +b.getAttribute('data-v')
+      // The two "how many" rows (topics, list) share one size, so both follow the press.
+      var boxes = key ? [box] : [$('mq-size'), $('mq-tsize')]
+      boxes.forEach(function (bx) { bx.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-v') === b.getAttribute('data-v'))) }) })
+      renderList()
     })
   }
 
   status('Loading your questions from the private repo…')
-  load({ localStorage: localStorage, fetch: fetch.bind(window) }).then(function (res) {
+  load({ localStorage: LS, fetch: fetch.bind(window) }).then(function (res) {
     if (res.state === 'locked') return status('🔒 This page is private. Sign in with GitHub as the owner to see it.')
     if (res.state === 'noaccess') {
       var head = '🔑 <b>No access to the private repo yet.</b> In your GitHub App settings, give it <b>Contents: Read-only</b>, install it on <code>' + esc(REPO) + '</code>, then sign out of the hub and sign in again.'
       status(head + '<p class="none">Checking why…</p>')
-      return diagnose({ localStorage: localStorage, fetch: fetch.bind(window) }).then(function (lines) {
+      return diagnose({ localStorage: LS, fetch: fetch.bind(window) }).then(function (lines) {
         status(head + '<ul class="diag">' + lines.map(function (l) { return '<li>' + l + '</li>' }).join('') + '</ul>')
       })
     }
     if (res.state === 'error') return status('⚠️ ' + esc(res.msg))
     status('')
-    res.files.forEach(function (file) { titles[file.section] = file.title; all = all.concat(file.items) })
-    var secs = res.files.map(function (x) { return [x.section, x.section] })
-    chips('mq-sec', 'section', [['all', 'All sections']].concat(secs))
-    chips('mq-pile', 'pile', [['all', 'All'], ['redo', '🔁 Redo'], ['core', '⭐ Core']])
+    res.files.forEach(function (file) {
+      repoItems = repoItems.concat(file.items)
+      var tn = topicName(file.title, file.section)
+      topics.push({ section: file.section, tag: tn.tag, name: tn.name })
+    })
+    refresh()
+    chips('mq-sec', 'section', [['all', 'All sections']].concat(res.files.map(function (x) { return [x.section, x.section] })))
+    chips('mq-pile', 'pile', [['all', 'All'], ['redo', '🔁 Redo'], ['core', '⭐ Core'], ['stale', '🕰 ' + STALE_DAYS + '+ days']])
     chips('mq-kind', 'kind', [['all', 'All types'], ['card', '🧩 Scenario'], ['rapid', '⚡ Rapid']])
-    chips('mq-grade', 'grade', [['all', 'Any grade'], ['✅', '✅'], ['⚠️', '⚠️'], ['🔧', '🔧'], ['⏭️', '⏭️']])
-    $('mq-tools').hidden = false
-    render()
+    chips('mq-grade', 'grade', [['all', 'Any grade'], ['✅', '✅'], ['⚠️', '⚠️'], ['🔧', '🔧'], ['❌', '❌'], ['⏭️', '⏭️']])
+    chips('mq-size', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50']])
+    $('mq-stats').hidden = false
+    chips('mq-tsize', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50']])
+    show()
   })
-  $('mq-search').addEventListener('input', function (e) { f.q = e.target.value.trim(); render() })
+  $('mq-search').addEventListener('input', function (e) { f.q = e.target.value.trim(); renderList() })
+  $('mq-start').addEventListener('click', function () { var l = filtered(); start(smartPick(l, size, f.now), l) })
+  $('mq-nav').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-view]'); if (!b) return
+    view = b.getAttribute('data-view'); show()
+  })
+  $('mq-topic-grid').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-t]'); if (!b) return
+    var sec = b.closest('.topic').getAttribute('data-sec'), mode = b.getAttribute('data-t')
+    var pool = all.filter(function (x) { return sec === 'all' || x.section === sec })
+    if (mode === 'browse') {
+      f.section = sec; view = 'browse'
+      $('mq-sec').querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-v') === sec)) })
+      return show()
+    }
+    if (mode === 'redo') pool = pool.filter(function (x) { return x.redo })
+    start(smartPick(pool, size, f.now), pool)
+  })
   $('mq-shuffle').addEventListener('click', function () {
     shuffled = shuffled ? null : all.reduce(function (m, it) { m[it.id] = Math.random(); return m }, {})
-    $('mq-shuffle').setAttribute('aria-pressed', String(!!shuffled)); render()
+    $('mq-shuffle').setAttribute('aria-pressed', String(!!shuffled)); renderList()
   })
   $('mq-reveal').addEventListener('click', function () {
     var ds = document.querySelectorAll('details.ans'), open = [].some.call(ds, function (d) { return !d.open })
     ds.forEach(function (d) { d.open = open })
   })
+  // Grading in the list: mark the pressed button, keep the card where it is (no re-render).
+  $('mq-list').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-grade]'); if (!b) return
+    grade(b.closest('.grade-row').getAttribute('data-id'), b.getAttribute('data-grade'))
+    b.parentNode.querySelectorAll('[data-grade]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)) })
+  })
+  $('mq-session').addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t) return
+    if (t.hasAttribute('data-opt')) { if (!sess.revealed) { sess.picked = t.getAttribute('data-opt'); renderQ() } return }
+    if (t.hasAttribute('data-grade')) {
+      var g = t.getAttribute('data-grade'), id = sess.list[sess.i].id
+      grade(id, g); sess.results.push({ id: id, g: g })
+      sess.i++; sess.picked = ''; sess.revealed = false
+      if (sess.i >= sess.list.length) view = 'summary'
+      show(); window.scrollTo(0, 0); return
+    }
+    act(t.getAttribute('data-s'))
+  })
+  // Keys in a session: A–F pick, Space reveals, 1/2/3 grade, Esc ends.
+  document.addEventListener('keydown', function (e) {
+    if (view !== 'session' || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return
+    var k = e.key, it = sess.list[sess.i]
+    if (k === 'Escape') return act('end')
+    if (!sess.revealed && k === ' ') { e.preventDefault(); return act('reveal') }
+    if (!sess.revealed && /^[a-f]$/i.test(k) && parseOptions(it.question).options.some(function (o) { return o.k === k.toUpperCase() })) { sess.picked = k.toUpperCase(); return renderQ() }
+    if (sess.revealed && /^[123]$/.test(k)) { var b = $('mq-session').querySelector('[data-grade="' + GRADES[+k - 1][0] + '"]'); if (b) b.click() }
+  })
   // Follow the hub's theme ('dsa-theme', same origin).
   try {
-    var t = localStorage.getItem('dsa-theme') || 'dark'
+    var t = LS.getItem('dsa-theme') || 'dark'
     if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t
     window.addEventListener('storage', function (e) { if (e.key === 'dsa-theme' && e.newValue) document.documentElement.dataset.theme = e.newValue })
   } catch (e) {}

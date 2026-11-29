@@ -121,7 +121,8 @@ const BACKUP_KEYS = [
   'postmortems-v1', // written by papers/postmortems.html, same as above
   'google-log-reviews-v1',     // written by google/google-onsite-log.html: review count per experience
   'google-log-reviewed-at-v1',  // ...and the date of the last review
-  'jobs-applications-v1'        // written by jobs/applications.html: one entry per job, merged job by job
+  'jobs-applications-v1',       // written by jobs/applications.html: one entry per job, merged job by job
+  'sd-quiz-practice-v1'         // written by sysdesign/my-questions.html: question ID → last self-grade, count, date (no question text)
 ]
 
 // Cloud sync (shared module in sync.js): reuse the BACKUP_KEYS allowlist.
