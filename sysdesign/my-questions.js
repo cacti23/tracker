@@ -257,13 +257,14 @@
   }
   // One topic's numbers for its card: mastery = share of questions whose latest grade is ✅.
   function topicStats(items, now) {
-    var s = { n: items.length, ok: 0, redo: 0, core: 0, due: 0, last: '' }
+    var s = { n: items.length, ok: 0, redo: 0, core: 0, due: 0, fresh: 0, last: '' }
     items.forEach(function (it) {
       if (it.grade === '✅') s.ok++
       if (it.redo) s.redo++
       if (it.core) s.core++
       if (dueIn(it, now) <= 0) s.due++
-      if (it.last > s.last) s.last = it.last
+      if (it.times && it.last > s.last) s.last = it.last   // a never-asked question has no practice date
+      if (!it.times) s.fresh++
     })
     s.pct = s.n ? Math.round(100 * s.ok / s.n) : 0
     return s
@@ -339,7 +340,7 @@
       '<div class="t-head"><span class="t-tag">' + esc(t.tag || '•') + '</span><h2>' + esc(t.name) + '</h2></div>' +
       '<div class="ring" style="--p:' + s.pct + '"><b>' + s.pct + '%</b><small>mastered</small></div>' +
       '<div class="t-nums"><span><b>' + s.n + '</b> questions</span><span>✅ <b>' + s.ok + '</b></span><span>🔁 <b>' + s.redo + '</b> redo</span>' +
-      '<span>⭐ <b>' + s.core + '</b> core</span><span>📅 <b>' + s.due + '</b> due</span></div>' +
+      '<span>⭐ <b>' + s.core + '</b> core</span><span>📅 <b>' + s.due + '</b> due</span>' + (s.fresh ? '<span>🆕 <b>' + s.fresh + '</b> new</span>' : '') + '</div>' +
       '<p class="t-last">Last practised ' + esc(s.last || 'never') + '</p>' +
       '<div class="t-act"><button type="button" class="primary" data-t="smart">▶ Start test</button>' +
       (s.redo ? '<button type="button" data-t="redo">🔁 Redo ' + s.redo + '</button>' : '') +
