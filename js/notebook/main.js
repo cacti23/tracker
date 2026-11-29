@@ -50,6 +50,19 @@ function _psResyncFromDisk() {
 // The page has no inline event handlers (the CSP in vercel.json blocks them). Elements name an
 // action instead (data-click="loadTopic" data-args='["trees"]', see js/actions.js), and only the
 // actions registered here can run. Add a function here when markup starts naming it.
+// Study tools dock: the open/closed state lives on the toggle's aria-expanded (CSS reads it), no copy.
+function toggleStudyTools(open) {
+  const btn = document.getElementById('study-tools-toggle')
+  if (!btn) return
+  btn.setAttribute('aria-expanded', String(typeof open === 'boolean' ? open : btn.getAttribute('aria-expanded') !== 'true'))
+}
+// Picking a tool, clicking elsewhere or Escape closes it.
+document.addEventListener('click', e => {
+  const dock = document.getElementById('study-tools')
+  if (!dock || e.target.closest('#study-tools-toggle')) return
+  if (!dock.contains(e.target) || e.target.closest('.nav-link')) toggleStudyTools(false)
+})
+document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleStudyTools(false) })
 function _rememberAppsOpen(open) { try { localStorage.setItem('dsa-sidebar-apps-open', open ? '1' : '0') } catch (e) {} }
 function _clearNoteSearchOnEscape(_value, ev, input) {
   if (ev.key !== 'Escape') return
@@ -80,7 +93,7 @@ Actions.register({
   toggleSidebar, toggleTheme, toggleTopicNotePin, sdTreeBy, sdTreeFilter, sdTreeToggle, sdOpenCard, sdAllNotes,
   'DataSync.account': () => DataSync.account(),
   open: (url, target) => window.open(url, target),
-  _rememberAppsOpen, _clearNoteSearchOnEscape, _subInputKey, _openSubMenuAdd,
+  _rememberAppsOpen, toggleStudyTools, _clearNoteSearchOnEscape, _subInputKey, _openSubMenuAdd,
 })
 
 // ── SYNCED KEYS ─────────────────────────────────────────────────────────────

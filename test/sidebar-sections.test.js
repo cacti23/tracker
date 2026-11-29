@@ -60,3 +60,14 @@ test('Privacy is in the sidebar footer with the "we collect nothing" line', () =
   assert.match(footer, /id="nav-privacy"[^>]*data-click="loadEmbed" data-args='\["privacy"\]'/)
   assert.match(footer, /We collect nothing\. Your progress stays in your browser and your own GitHub\./)
 })
+
+// Adi, 2026-11-29: study tools are always one click away: a button pinned to the bottom of the
+// sidebar nav pops the list up, instead of the list sitting below every lesson.
+test('Study tools sit in a dock: a pinned toggle opens the list above it', () => {
+  const dock = nav.slice(nav.indexOf('<div id="study-tools"'))
+  assert.ok(dock.indexOf('>Study tools</p>') < dock.indexOf('id="study-tools-toggle"'), 'list, then the toggle')
+  assert.match(dock, /id="study-tools-toggle"[^>]*data-click="toggleStudyTools"[^>]*aria-expanded="false"[^>]*aria-controls="study-tools-panel"/)
+  assert.match(HTML, /\.study-tools \{ position: sticky; bottom:/)
+  assert.match(HTML, /\.study-tools:has\(\.study-tools-toggle\[aria-expanded="true"\]\) \.study-tools-panel \{ display: block;/)
+  assert.match(HTML, /_rememberAppsOpen, toggleStudyTools,/, 'action is registered')
+})
