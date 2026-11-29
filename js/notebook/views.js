@@ -225,7 +225,8 @@ function loadEmbed(key) {
   showView(e.view)
   psTimer.stop()
   qpTimer.stop()
-  document.getElementById('page-title').textContent = e.title
+  // A notebook's home needs no breadcrumb: the selected tab already names it.
+  document.getElementById('page-title').textContent = key === 'sysdesign' ? '' : e.title
   document.getElementById('header-tabs').innerHTML = ''
   clearActiveNav()
   const nav = document.getElementById('nav-' + key)
