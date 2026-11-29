@@ -89,7 +89,7 @@
         return true
       }).join('\n').replace(/^\s*❓\s*/m, '').trim()
       items.push({ id: cur.id, kind: 'card', section: section, redo: /redo/.test(cur.marks), core: /core/.test(cur.marks),
-        grade: meta.grade || '', times: meta.times || 0, last: meta.last || meta.date || '', round: meta.round || '',
+        grade: meta.grade && meta.grade !== '–' ? meta.grade : '', times: meta.times || 0, last: meta.last || meta.date || '', round: meta.round || '',
         concept: meta.concept || '', question: body, answer: answer })
       cur = null
     }
@@ -120,7 +120,7 @@
     if (f.section !== 'all' && it.section !== f.section) return false
     if (f.pile === 'redo' && !it.redo) return false
     if (f.pile === 'core' && !it.core) return false
-    if (f.pile === 'stale' && daysSince(it.last, f.now) < STALE_DAYS) return false
+    if (f.pile === 'due' && dueIn(it, f.now) > 0) return false
     if (f.kind !== 'all' && it.kind !== f.kind) return false
     if (f.grade !== 'all' && it.grade !== f.grade) return false
     if (f.q) {
@@ -192,7 +192,14 @@
   // question text, so the hub's gist sync (BACKUP_KEYS in js/notebook/main.js) can carry it.
   var PKEY = 'sd-quiz-practice-v1'
   var GRADES = [['✅', '✅ Got it'], ['⚠️', '⚠️ Partly'], ['❌', '❌ Missed']]
-  var STALE_DAYS = 10
+  // Spaced revision: a question comes back after a gap that grows with how well it went.
+  // Misses return tomorrow, ⚠️ in 3 days, ✅ in 7, and ✅ again (3+ times) in 14. Never asked = due now.
+  function dueIn(it, now) {
+    if (!it.times) return 0
+    var gap = it.grade === '✅' ? (it.times >= 3 ? 14 : 7) : it.grade === '⚠️' ? 3 : 1
+    var d = daysSince(it.last, now)
+    return d === Infinity ? 0 : gap - d
+  }
 
   function readPractice(ls) { try { return JSON.parse(ls.getItem(PKEY) || '{}') || {} } catch (e) { return {} } }
   function savePractice(ls, p) { try { ls.setItem(PKEY, JSON.stringify(p)) } catch (e) {} }
@@ -250,21 +257,21 @@
   }
   // One topic's numbers for its card: mastery = share of questions whose latest grade is ✅.
   function topicStats(items, now) {
-    var s = { n: items.length, ok: 0, redo: 0, core: 0, stale: 0, last: '' }
+    var s = { n: items.length, ok: 0, redo: 0, core: 0, due: 0, last: '' }
     items.forEach(function (it) {
       if (it.grade === '✅') s.ok++
       if (it.redo) s.redo++
       if (it.core) s.core++
-      if (daysSince(it.last, now) >= STALE_DAYS) s.stale++
+      if (dueIn(it, now) <= 0) s.due++
       if (it.last > s.last) s.last = it.last
     })
     s.pct = s.n ? Math.round(100 * s.ok / s.n) : 0
     return s
   }
 
-  // A test that teaches: misses first, then the longest-unpractised, then the rest; random inside each band.
+  // A test that teaches: due misses first, then never-asked, then other due ones, then the rest; random inside each band.
   function smartPick(list, n, now, rnd) {
-    var band = function (it) { return it.redo ? 0 : daysSince(it.last, now) >= STALE_DAYS ? 1 : 2 }
+    var band = function (it) { var due = dueIn(it, now) <= 0; return it.redo && due ? 0 : !it.times ? 1 : due ? 2 : 3 }
     var a = pickSession(list, list.length, rnd)
     a.forEach(function (it, i) { it._o = i })
     a.sort(function (x, y) { return band(x) - band(y) || x._o - y._o })
@@ -291,7 +298,7 @@
   }
 
   root.MyQuestions = { OWNER: OWNER, REPO: REPO, PKEY: PKEY, md: md, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc,
-    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, today: today, topicName: topicName, topicStats: topicStats, smartPick: smartPick }
+    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, smartPick: smartPick }
   if (typeof module !== 'undefined' && module.exports) module.exports = root.MyQuestions
 
 
@@ -314,7 +321,7 @@
     var ok = done.filter(function (k) { return p[k].g === '✅' }).length
     $('mq-stats').innerHTML = '🎯 Today <b>' + done.length + '</b> practised · ✅ ' + ok +
       ' · 🔁 redo <b>' + all.filter(function (x) { return x.redo }).length + '</b> · ⭐ core ' + all.filter(function (x) { return x.core }).length +
-      ' · 🕰 ' + all.filter(function (x) { return daysSince(x.last, f.now) >= STALE_DAYS }).length + ' not practised in ' + STALE_DAYS + '+ days'
+      ' · 📅 <b>' + all.filter(function (x) { return dueIn(x, f.now) <= 0 }).length + '</b> due today'
   }
   function filtered() { return all.filter(function (it) { return match(it, f) }) }
   function show() {
@@ -332,7 +339,7 @@
       '<div class="t-head"><span class="t-tag">' + esc(t.tag || '•') + '</span><h2>' + esc(t.name) + '</h2></div>' +
       '<div class="ring" style="--p:' + s.pct + '"><b>' + s.pct + '%</b><small>mastered</small></div>' +
       '<div class="t-nums"><span><b>' + s.n + '</b> questions</span><span>✅ <b>' + s.ok + '</b></span><span>🔁 <b>' + s.redo + '</b> redo</span>' +
-      '<span>⭐ <b>' + s.core + '</b> core</span><span>🕰 <b>' + s.stale + '</b> stale</span></div>' +
+      '<span>⭐ <b>' + s.core + '</b> core</span><span>📅 <b>' + s.due + '</b> due</span></div>' +
       '<p class="t-last">Last practised ' + esc(s.last || 'never') + '</p>' +
       '<div class="t-act"><button type="button" class="primary" data-t="smart">▶ Start test</button>' +
       (s.redo ? '<button type="button" data-t="redo">🔁 Redo ' + s.redo + '</button>' : '') +
@@ -439,7 +446,7 @@
     })
     refresh()
     chips('mq-sec', 'section', [['all', 'All sections']].concat(res.files.map(function (x) { return [x.section, x.section] })))
-    chips('mq-pile', 'pile', [['all', 'All'], ['redo', '🔁 Redo'], ['core', '⭐ Core'], ['stale', '🕰 ' + STALE_DAYS + '+ days']])
+    chips('mq-pile', 'pile', [['all', 'All'], ['redo', '🔁 Redo'], ['core', '⭐ Core'], ['due', '📅 Due']])
     chips('mq-kind', 'kind', [['all', 'All types'], ['card', '🧩 Scenario'], ['rapid', '⚡ Rapid']])
     chips('mq-grade', 'grade', [['all', 'Any grade'], ['✅', '✅'], ['⚠️', '⚠️'], ['🔧', '🔧'], ['❌', '❌'], ['⏭️', '⏭️']])
     chips('mq-size', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50']])

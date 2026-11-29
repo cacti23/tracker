@@ -187,16 +187,19 @@ test('practice: options, answer letter, smart test order, topic numbers', () => 
   assert.equal(MQ.answerKey('**False.**'), '')
   const now = '2026-11-29'
   const list = [
-    { id: 'fresh', last: '2026-11-28' }, { id: 'old', last: '2026-11-01' },
-    { id: 'miss', last: '2026-11-28', redo: true }, { id: 'never', last: '' }
+    { id: 'fresh', grade: '✅', times: 1, last: '2026-11-28' }, { id: 'old', grade: '✅', times: 1, last: '2026-11-01' },
+    { id: 'miss', grade: '⚠️', times: 1, last: '2026-11-25', redo: true }, { id: 'never', times: 0, last: '2026-11-29' }
   ]
-  const ids = MQ.smartPick(list, 4, now, () => 0.5).map((x) => x.id)
-  assert.equal(ids[0], 'miss')
-  assert.deepEqual(ids.slice(1, 3).sort(), ['never', 'old'])
-  assert.equal(ids[3], 'fresh')
+  assert.deepEqual(MQ.smartPick(list, 4, now, () => 0.5).map((x) => x.id), ['miss', 'never', 'old', 'fresh'])
   assert.equal(MQ.smartPick(list, 2, now).length, 2)
-  const s = MQ.topicStats([{ grade: '✅', last: now }, { grade: '⚠️', redo: true, core: true, last: '2026-11-01' }], now)
-  assert.deepEqual([s.n, s.ok, s.redo, s.core, s.stale, s.pct, s.last], [2, 1, 1, 1, 1, 50, now])
+  // Due: miss tomorrow, ⚠️ in 3 days, ✅ in 7, ✅ 3+ times in 14; never asked = now.
+  assert.equal(MQ.dueIn({ grade: '❌', times: 1, last: '2026-11-28' }, now), 0)
+  assert.equal(MQ.dueIn({ grade: '⚠️', times: 1, last: '2026-11-28' }, now), 2)
+  assert.equal(MQ.dueIn({ grade: '✅', times: 1, last: '2026-11-28' }, now), 6)
+  assert.equal(MQ.dueIn({ grade: '✅', times: 3, last: '2026-11-28' }, now), 13)
+  assert.equal(MQ.dueIn({ times: 0 }, now), 0)
+  const s = MQ.topicStats([{ grade: '✅', times: 1, last: now }, { grade: '⚠️', times: 1, redo: true, core: true, last: '2026-11-01' }], now)
+  assert.deepEqual([s.n, s.ok, s.redo, s.core, s.due, s.pct, s.last], [2, 1, 1, 1, 1, 50, now])
   assert.deepEqual(MQ.topicName('# 🗃️ Question bank · DM · `sd-dm-databases (data modeling: which database)`', 'dm'), { tag: 'DM', name: 'Data modeling: which database' })
 })
 
