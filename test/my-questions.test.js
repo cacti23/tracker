@@ -1,0 +1,148 @@
+'use strict'
+// Adi, 2026-11-29: his saved system design questions and answers moved to the private repo
+// cacti23/sd-quiz-private. The hub's 🔒 My questions page reads them live for him only, with the
+// Sign in with GitHub token; no question text may ever sit in this public repo.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('fs')
+const path = require('path')
+const MQ = require('../sysdesign/my-questions.js')
+
+const ROOT = path.join(__dirname, '..')
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8')
+
+// A made-up file in the private repo's card format (never real questions).
+const FILE = [
+  '# 🗃️ Question bank · XX · `sd-example`',
+  '',
+  '**Card shape**',
+  '```',
+  '### XX-Q001 · 🔁 redo',
+  '📅 First asked: YYYY-MM-DD · Drill N · Recall 4 · concept XX-C03',
+  '```',
+  '',
+  '## ⚡ Rapid',
+  '| ID | Date | Drill | Concept | Grade | Times | Question |',
+  '|---|---|---|---|---|---|---|',
+  '| XX-R001 | 2026-11-27 | 3 | XX-F01 | ✅ | 1 | 🆕 Name a colour. |',
+  '| XX-R002 🔁 | 2026-11-19 | 2 (Rapid 5) | – | 🔧 | 1 | Name a <b>shape</b>. |',
+  '',
+  '<details><summary>✅ ⚡ Rapid answers</summary>',
+  '',
+  '- **XX-R001** · Blue.',
+  '- **XX-R002** · A circle.',
+  '',
+  '</details>',
+  '',
+  '## 🟢 Recall · 🟡 Connect · 🔴 Chains',
+  '',
+  '### XX-Q001 · 🔁 redo · ⭐ core',
+  '📅 First asked: 2026-11-27 · Drill 3 · Chain 1·2 · concept XX-C01',
+  '📊 Grade: ⚠️ · Times asked: 2 · Last practised: 2026-11-28',
+  '❓ **Q1**',
+  '',
+  '**Which one?** *Pick one*',
+  '',
+  'A) This',
+  '',
+  '<details><summary>✅ Answer</summary>',
+  '',
+  '**A.**',
+  '1. Step one.',
+  '2. Step two.',
+  '',
+  '</details>',
+  '',
+  '---',
+  '',
+  '### XX-Q002',
+  '📅 First asked: 2026-11-28 · Drill 3 · Recall 2 · concept XX-C02',
+  '📊 Grade: ✅ · Times asked: 1 · Last practised: 2026-11-28',
+  '❓ **Plain question.**',
+].join('\n')
+
+test('parseFile reads cards and Rapid rows with their answers, and skips the header example', () => {
+  const f = MQ.parseFile('example.md', FILE)
+  assert.equal(f.section, 'example')
+  assert.deepEqual(f.items.map((i) => i.id), ['XX-R001', 'XX-R002', 'XX-Q001', 'XX-Q002'])
+  const [r1, r2, q1, q2] = f.items
+  assert.equal(r1.answer, 'Blue.')
+  assert.equal(r1.redo, false)
+  assert.equal(r2.redo, true)
+  assert.equal(r2.grade, '🔧')
+  assert.equal(q1.kind, 'card')
+  assert.equal(q1.redo && q1.core, true)
+  assert.equal(q1.grade, '⚠️')
+  assert.equal(q1.times, 2)
+  assert.equal(q1.round, 'Chain 1·2')
+  assert.match(q1.answer, /Step two/)
+  assert.doesNotMatch(q1.question, /Answer|First asked|Grade:/)
+  assert.equal(q2.answer, '')
+})
+
+test('md escapes HTML from the repo text', () => {
+  const html = MQ.md('Name a <b>shape</b> <img src=x onerror=alert(1)>\n\n| a | <script>x</script> |\n|---|---|\n| 1 | 2 |')
+  assert.doesNotMatch(html, /<b>|<img|<script>/)
+  assert.match(html, /&lt;img/)
+  assert.match(html, /<table>/)
+  const card = MQ.cardHtml(MQ.parseFile('example.md', FILE).items[1])
+  assert.doesNotMatch(card, /<b>shape/)
+})
+
+test('filters: section, redo pile, kind, grade, search', () => {
+  const items = MQ.parseFile('example.md', FILE).items
+  const base = { section: 'all', pile: 'all', kind: 'all', grade: 'all', q: '' }
+  const ids = (f) => items.filter((i) => MQ.match(i, { ...base, ...f })).map((i) => i.id)
+  assert.deepEqual(ids({ pile: 'redo' }), ['XX-R002', 'XX-Q001'])
+  assert.deepEqual(ids({ pile: 'core' }), ['XX-Q001'])
+  assert.deepEqual(ids({ kind: 'rapid' }), ['XX-R001', 'XX-R002'])
+  assert.deepEqual(ids({ grade: '✅' }), ['XX-R001', 'XX-Q002'])
+  assert.deepEqual(ids({ q: 'circle' }), ['XX-R002'])
+  assert.deepEqual(ids({ section: 'other' }), [])
+})
+
+const store = (o) => ({ getItem: (k) => (k in o ? o[k] : null) })
+const OWNER_LS = { 'tracker-sync-token': 'tok', 'tracker-sync-login': 'cacti23' }
+
+test('nothing is fetched unless the owner is signed in', async () => {
+  let calls = 0
+  const fetch = async () => { calls++; return { ok: true, status: 200, json: async () => [] } }
+  assert.equal((await MQ.load({ localStorage: store({}), fetch })).state, 'locked')
+  assert.equal((await MQ.load({ localStorage: store({ ...OWNER_LS, 'tracker-sync-login': 'someone' }), fetch })).state, 'locked')
+  assert.equal(calls, 0)
+})
+
+test('owner: lists the private repo folder and reads each file with the token', async () => {
+  const seen = []
+  const fetch = async (url, o) => {
+    seen.push({ url, auth: o.headers.Authorization })
+    if (url.endsWith('/contents/drills/questions')) return { ok: true, status: 200, json: async () => [{ type: 'file', name: 'example.md' }, { type: 'file', name: 'x.png' }] }
+    return { ok: true, status: 200, text: async () => FILE }
+  }
+  const res = await MQ.load({ localStorage: store(OWNER_LS), fetch })
+  assert.equal(res.state, 'ok')
+  assert.equal(res.files[0].items.length, 4)
+  assert.equal(seen.length, 2)
+  for (const s of seen) {
+    assert.ok(s.url.startsWith('https://api.github.com/repos/cacti23/sd-quiz-private/contents/'), s.url)
+    assert.equal(s.auth, 'token tok')
+  }
+})
+
+test('no repo access yet (404) gives the setup hint, not an error', async () => {
+  const fetch = async () => ({ ok: false, status: 404 })
+  assert.equal((await MQ.load({ localStorage: store(OWNER_LS), fetch })).state, 'noaccess')
+})
+
+test('the page holds no question text and the sidebar entry is owner only', () => {
+  const page = read('sysdesign/my-questions.html')
+  assert.doesNotMatch(page, /<script>(?!<\/script>)/, 'no inline script (CSP)')
+  assert.match(page, /<script src="my-questions.js"><\/script>/)
+  assert.doesNotMatch(page + read('sysdesign/my-questions.js'), /[A-Z]{2,3}-Q\d{3}/, 'no saved card IDs in the public repo')
+  const html = read('index.html')
+  assert.match(html, /id="nav-myquestions" data-hub="sd" data-click="loadEmbed" data-args='\["myquestions"\]'/)
+  const css = read('css/notebook.css')
+  assert.match(css, /#nav-myquestions \{ display: none; \}/)
+  assert.match(css, /body\[data-signed-in-as="cacti23"\] #nav-myquestions \{ display: flex; \}/)
+  assert.match(read('js/notebook/views.js'), /myquestions: \{[^}]*src: 'sysdesign\/my-questions.html'/)
+})

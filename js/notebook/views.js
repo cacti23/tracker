@@ -73,11 +73,13 @@ const EMBEDS = {
   sites:      { view: 'view-page',    frame: 'page-frame',    title: '🔖 Study Sites',  src: 'dsa/study-sites.html' },
   privacy:    { view: 'view-page',    frame: 'page-frame',    title: '🔒 Privacy & data', src: 'dsa/privacy.html' },
   postmortems: { view: 'view-page',  frame: 'page-frame',    title: '🔥 Postmortems', src: 'papers/postmortems.html' },
+  // Owner only: the page reads the questions from the private repo cacti23/sd-quiz-private.
+  myquestions: { view: 'view-page',  frame: 'page-frame',    title: '🔒 My questions', src: 'sysdesign/my-questions.html' },
   howto:      { view: 'view-page',    frame: 'page-frame',    title: '📖 How to use the DSA tracker', src: 'dsa/how-to-use.html' },
   sysdesign:  { view: 'view-sysdesign', frame: 'sysdesign-frame', title: '🏛️ System Design', src: 'sysdesign/system-design.html', hub: 'sd' },
 }
 for (const k of ['visuals', 'thoughts', 'jsbuiltins', 'howto']) EMBEDS[k].hub = 'dsa'
-for (const k of ['papers', 'postmortems']) EMBEDS[k].hub = 'sd'   // sites and privacy are shared
+for (const k of ['papers', 'postmortems', 'myquestions']) EMBEDS[k].hub = 'sd'   // sites and privacy are shared
 
 // ─── NOTEBOOK SWITCH (DSA | System Design) ────────────────────────────────────
 // One named mode, kept per device (not synced). Opening a page that belongs to one notebook
