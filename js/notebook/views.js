@@ -74,6 +74,8 @@ const EMBEDS = {
   privacy:    { view: 'view-page',    frame: 'page-frame',    title: '🔒 Privacy & data', src: 'dsa/privacy.html' },
   postmortems: { view: 'view-page',  frame: 'page-frame',    title: '🔥 Postmortems', src: 'papers/postmortems.html' },
   howto:      { view: 'view-page',    frame: 'page-frame',    title: '📖 How to use the DSA tracker', src: 'dsa/how-to-use.html' },
+  jobs:       { view: 'view-page',    frame: 'page-frame',    title: '🔎 Job sites',    src: 'jobs/jobs.html', hub: 'jobs' },
+  applications: { view: 'view-page',  frame: 'page-frame',    title: '📋 My applications', src: 'jobs/applications.html', hub: 'jobs' },
   sysdesign:  { view: 'view-sysdesign', frame: 'sysdesign-frame', title: '🏛️ System Design', src: 'sysdesign/system-design.html', hub: 'sd' },
 }
 for (const k of ['visuals', 'thoughts', 'jsbuiltins', 'howto']) EMBEDS[k].hub = 'dsa'
@@ -83,7 +85,7 @@ for (const k of ['papers', 'postmortems']) EMBEDS[k].hub = 'sd'   // sites and p
 // One named mode, kept per device (not synced). Opening a page that belongs to one notebook
 // switches to it, so a search hit or link never leaves the other notebook's sidebar showing.
 const HUB_MODE_KEY = 'dsa-hub-mode'
-const HUB_MODES = ['dsa', 'sd', 'exp']
+const HUB_MODES = ['dsa', 'sd', 'exp', 'jobs']
 function setHubMode(m) {
   if (!HUB_MODES.includes(m)) m = 'dsa'
   document.body.dataset.hubMode = m
@@ -106,7 +108,7 @@ function switchHub(m) {
   try { last = JSON.parse(localStorage.getItem(HUB_LAST_VIEW_KEY) || '{}')[m] } catch {}
   // Set the mode first: a shared page (Study Sites, Privacy) opens in the tab you clicked.
   setHubMode(m)
-  const home = m === 'sd' ? () => loadEmbed('sysdesign') : m === 'exp' ? loadGoogle : loadDashboard
+  const home = m === 'sd' ? () => loadEmbed('sysdesign') : m === 'exp' ? loadGoogle : m === 'jobs' ? () => loadEmbed('jobs') : loadDashboard
   _openView(last, home)
 }
 

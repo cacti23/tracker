@@ -1,0 +1,106 @@
+'use strict'
+// 🎯 Jobs tab (Adi, 2026-11-29): a fourth notebook for finding real jobs you can take from India.
+// Only 🌍 remote worldwide, 🇮🇳 remote India and 🏢 India on-site roles; remote US/EU-only is left out.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('fs')
+const path = require('path')
+const vm = require('vm')
+const { loadAppWithDom, evalIn, notebookSource } = require('./load-app')
+const { startServer, openBrowser, SKIP } = require('./prod-server')
+
+const ROOT = path.join(__dirname, '..')
+const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+const CSS = fs.readFileSync(path.join(ROOT, 'css', 'notebook.css'), 'utf8')
+
+function sources() {
+  const sb = {}
+  vm.createContext(sb)
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'jobs', 'sources.js'), 'utf8') + '\n;this.S = JOB_SOURCES; this.T = JOB_TIERS; this.W = JOB_WHERE; this.K = JOB_KINDS', sb)
+  return sb
+}
+
+test('Jobs is a fourth tab, and its sidebar shows only its own pages', () => {
+  assert.match(HTML, /data-mode="jobs" data-click="switchHub" data-args='\["jobs"\]'/)
+  assert.match(HTML, /id="nav-jobs" data-hub="jobs" data-click="loadEmbed" data-args='\["jobs"\]'/)
+  assert.match(HTML, /id="nav-applications" data-hub="jobs" data-click="loadEmbed" data-args='\["applications"\]'/)
+  assert.match(CSS, /body\[data-hub-mode="jobs"\] #sidebar \.sidebar-nav > :not\(\[data-hub="jobs"\]\)/)
+  assert.match(CSS, /grid-template-columns: repeat\(4, 1fr\)/, 'four tabs in the phone bottom bar')
+})
+
+test('the Jobs tab opens Job sites, and a reload stays there', () => {
+  const { sandbox, getElement } = loadAppWithDom()
+  evalIn(sandbox, "switchHub('jobs')")
+  assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
+  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/jobs.html')
+  const again = loadAppWithDom({ 'dsa-hub-mode': 'jobs', 'dsa-current-view-v1': 'applications' })
+  assert.equal(again.getElement('page-frame').getAttribute('src'), 'jobs/applications.html')
+  assert.equal(evalIn(again.sandbox, 'document.body.dataset.hubMode'), 'jobs')
+})
+
+test('applications sync across devices, merged job by job', () => {
+  const { sandbox } = loadAppWithDom()
+  assert.ok(evalIn(sandbox, 'BACKUP_KEYS').includes('jobs-applications-v1'))
+  assert.match(fs.readFileSync(path.join(ROOT, 'jobs', 'applications.js'), 'utf8'), /const KEY = 'jobs-applications-v1'/)
+})
+
+test('every source has a tier, a known place, a type and an https link, listed once', () => {
+  const { S, T, W, K } = sources()
+  assert.ok(S.length >= 30)
+  const names = new Set()
+  for (const s of S) {
+    assert.ok(T[s.t], s.n + ': tier')
+    assert.ok(K[s.k], s.n + ': type')
+    assert.ok(s.f.length && s.f.every(x => W[x]), s.n + ': where')
+    assert.match(s.u, /^https:\/\//, s.n)
+    assert.ok(!names.has(s.n), s.n + ' listed twice')
+    names.add(s.n)
+  }
+  for (const t of [1, 2, 3]) assert.ok(S.some(s => s.t === t), 'tier ' + t + ' has sources')
+  assert.deepEqual(Object.keys(W).sort(), ['in', 'on', 'ww'], 'no US/EU-only place')
+})
+
+test('job pages run only their own script files (no inline scripts to pin in the CSP)', () => {
+  for (const f of ['jobs.html', 'applications.html']) {
+    const page = fs.readFileSync(path.join(ROOT, 'jobs', f), 'utf8')
+    assert.doesNotMatch(page, /<script>/, f)
+  }
+})
+
+test('Job sites filters, and My applications adds, re-statuses and deletes a job', { skip: SKIP }, async () => {
+  const { server, base } = await startServer()
+  const { browser, context } = await openBrowser()
+  try {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.goto(base + '/jobs/jobs.html')
+    const all = await page.$$eval('.src', a => a.length)
+    await page.click('#where button[data-v="ww"]')
+    const ww = await page.$$eval('.src', a => a.length)
+    assert.ok(ww > 0 && ww < all, 'the worldwide filter narrows the list')
+    assert.equal(await page.evaluate(() => location.hash), '#ww')
+    await page.click('#kind button[data-v="alert"]')
+    assert.ok(await page.$$eval('.src', a => a.length) <= 3)
+
+    await page.goto(base + '/jobs/applications.html')
+    await page.fill('#f-company', 'Acme')
+    await page.fill('#f-role', 'SWE III')
+    await page.fill('#f-posted', '2026-11-27')
+    await page.fill('#f-applied', '2026-11-28')
+    await page.check('#f-checks input[value="0"]')
+    await page.click('#add button[type="submit"]')
+    const row = await page.$eval('#rows tr', tr => tr.textContent)
+    assert.match(row, /Acme/)
+    assert.match(row, /1 day/)
+    assert.match(row, /1\/6/)
+    await page.selectOption('#rows select', '🗣 Interviewing')
+    const saved = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('jobs-applications-v1'))))
+    assert.equal(saved.length, 1)
+    assert.equal(saved[0].status, '🗣 Interviewing')
+    await page.click('#rows button[data-del]')
+    await page.click('#rows button[data-del]')
+    assert.equal(await page.evaluate(() => localStorage.getItem('jobs-applications-v1')), '{}')
+    assert.deepEqual(errors, [])
+  } finally { await browser.close(); server.close() }
+})
