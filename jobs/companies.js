@@ -1,0 +1,44 @@
+// 🏢 Companies that hire software engineers in India: an India office, or remote roles open to
+// India. Careers links were opened on 2026-11-29. Add one by PR: one line below.
+// where: on = India office, in = hires remote in India (check each role's own location line).
+const JOB_COMPANIES = [
+  { n: 'Google', where: 'on', city: 'Bengaluru, Hyderabad, Pune, Gurugram', u: 'https://www.google.com/about/careers/applications/jobs/results/?location=India' },
+  { n: 'Microsoft', where: 'on', city: 'Hyderabad, Bengaluru, Noida', u: 'https://jobs.careers.microsoft.com/global/en/search?lc=India' },
+  { n: 'Amazon', where: 'on', city: 'Bengaluru, Hyderabad, Chennai', u: 'https://www.amazon.jobs/en/search?base_query=&loc_query=India' },
+  { n: 'Atlassian', where: 'in', city: 'Bengaluru, remote in India', u: 'https://www.atlassian.com/company/careers/all-jobs' },
+  { n: 'Uber', where: 'on', city: 'Bengaluru, Hyderabad', u: 'https://jobs.uber.com/en/jobs/?location=IND' },
+  { n: 'Adobe', where: 'on', city: 'Noida, Bengaluru', u: 'https://careers.adobe.com/' },
+  { n: 'Salesforce', where: 'on', city: 'Hyderabad, Bengaluru', u: 'https://www.salesforce.com/company/careers/' },
+  { n: 'Postman', where: 'on', city: 'Bengaluru', u: 'https://www.postman.com/company/careers/' },
+  { n: 'BrowserStack', where: 'in', city: 'Mumbai, remote in India', u: 'https://www.browserstack.com/careers' },
+  { n: 'Freshworks', where: 'on', city: 'Chennai, Bengaluru', u: 'https://www.freshworks.com/company/careers/' },
+  { n: 'Zoho', where: 'on', city: 'Chennai', u: 'https://www.zoho.com/careers/' },
+  { n: 'Flipkart', where: 'on', city: 'Bengaluru', u: 'https://www.flipkartcareers.com/' },
+  { n: 'Razorpay', where: 'on', city: 'Bengaluru', u: 'https://razorpay.com/jobs/' },
+  { n: 'PhonePe', where: 'on', city: 'Bengaluru, Pune', u: 'https://www.phonepe.com/careers/' },
+  { n: 'Swiggy', where: 'on', city: 'Bengaluru', u: 'https://careers.swiggy.in/' },
+  { n: 'CRED', where: 'on', city: 'Bengaluru', u: 'https://careers.cred.club/' },
+  { n: 'Meesho', where: 'on', city: 'Bengaluru', u: 'https://www.meesho.io/jobs' },
+  { n: 'GitLab', where: 'in', city: 'All remote', u: 'https://about.gitlab.com/jobs/' },
+  { n: 'Grafana Labs', where: 'in', city: 'Remote-first', u: 'https://grafana.com/about/careers/' },
+  { n: 'Automattic', where: 'in', city: 'All remote', u: 'https://automattic.com/work-with-us/' },
+  { n: 'Canonical', where: 'in', city: 'All remote', u: 'https://canonical.com/careers' },
+  { n: 'Zapier', where: 'in', city: 'All remote', u: 'https://zapier.com/jobs' },
+  { n: 'Doist', where: 'in', city: 'All remote', u: 'https://doist.com/careers' },
+  { n: 'Remote', where: 'in', city: 'All remote', u: 'https://remote.com/careers' }
+]
+;(function () {
+  if (typeof document === 'undefined' || !document.getElementById('co-list')) return
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  const label = { on: '🏢 India office', in: '🇮🇳 Remote in India' }
+  let filter = 'all'
+  function render() {
+    document.getElementById('co-list').innerHTML = JOB_COMPANIES.filter(c => filter === 'all' || c.where === filter)
+      .sort((a, b) => a.n.localeCompare(b.n))
+      .map(c => '<a class="src" href="' + esc(c.u) + '" target="_blank" rel="noopener"><h3>' + esc(c.n) + ' ↗</h3><p>' + esc(c.city) +
+        '</p><div class="tags"><span class="tag">' + label[c.where] + '</span></div></a>').join('')
+    document.querySelectorAll('#co-filter button.chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === filter)))
+  }
+  document.getElementById('co-filter').addEventListener('click', e => { const b = e.target.closest('button.chip'); if (b) { filter = b.dataset.v; render() } })
+  render()
+})()
