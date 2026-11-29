@@ -51,7 +51,7 @@ test('Interview experiences is the third notebook: its sidebar lists the compani
 })
 
 test('opening Paper Club or Postmortems switches to the System Design notebook', () => {
-  assert.match(HTML, /for \(const k of \['papers', 'postmortems'\]\) EMBEDS\[k\]\.hub = 'sd'/)
+  assert.match(HTML, /for \(const k of \['papers', 'postmortems', 'myquestions'\]\) EMBEDS\[k\]\.hub = 'sd'/)
 })
 
 test('Privacy is in the sidebar footer with the "we collect nothing" line', () => {
