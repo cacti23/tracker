@@ -1,0 +1,36 @@
+# 📡 Jobs feed: every 3 hours, read the watched companies' open roles straight from their hiring
+# systems (scripts/fetch-jobs.js) and commit jobs/feed.json + jobs/feed.xml when they changed.
+# Vercel redeploys on the push, so the Jobs tab's "Fresh feed" page and the RSS feed update.
+# Run it by hand from the Actions tab (Run workflow) after adding a company to jobs/watchlist.json.
+name: jobs-feed
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'   # off the hour: GitHub delays jobs queued at :00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jobs-feed
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/fetch-jobs.js
+      # Not a vNNN message on purpose: test/footer-version.test.js only counts vNNN commits.
+      - run: |
+          if git diff --quiet -- jobs/feed.json jobs/feed.xml; then echo "no change"; exit 0; fi
+          git config user.name "jobs-feed bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add jobs/feed.json jobs/feed.xml
+          git commit -m "jobs feed: refresh"
+          git push

@@ -76,6 +76,7 @@ const EMBEDS = {
   howto:      { view: 'view-page',    frame: 'page-frame',    title: '📖 How to use the DSA tracker', src: 'dsa/how-to-use.html' },
   jobs:       { view: 'view-page',    frame: 'page-frame',    title: '🔎 Job sites',    src: 'jobs/jobs.html', hub: 'jobs' },
   applications: { view: 'view-page',  frame: 'page-frame',    title: '📋 My applications', src: 'jobs/applications.html', hub: 'jobs' },
+  jobfeed:    { view: 'view-page',    frame: 'page-frame',    title: '📡 Fresh feed',   src: 'jobs/feed.html', hub: 'jobs' },
   jobtools:   { view: 'view-page',    frame: 'page-frame',    title: '🧰 Job tools',    src: 'jobs/tools.html', hub: 'jobs' },
   companies:  { view: 'view-page',    frame: 'page-frame',    title: '🏢 Hires in India', src: 'jobs/companies.html', hub: 'jobs' },
   sysdesign:  { view: 'view-sysdesign', frame: 'sysdesign-frame', title: '🏛️ System Design', src: 'sysdesign/system-design.html', hub: 'sd' },
