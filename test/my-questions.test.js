@@ -146,3 +146,17 @@ test('the page holds no question text and the sidebar entry is owner only', () =
   assert.match(css, /body\[data-signed-in-as="cacti23"\] #nav-myquestions \{ display: flex; \}/)
   assert.match(read('js/notebook/views.js'), /myquestions: \{[^}]*src: 'sysdesign\/my-questions.html'/)
 })
+
+test('no access: the diagnosis names the sign-in type and what the app can see, never the token', async () => {
+  const ls = (t) => store({ 'tracker-sync-token': t, 'tracker-sync-login': 'cacti23' })
+  const oauth = await MQ.diagnose({ localStorage: ls('gho_secret'), fetch: async () => { throw new Error('no call') } })
+  assert.match(oauth[0], /old OAuth app/)
+  const fetch = async (url) => {
+    if (url.endsWith('/user/installations')) return { ok: true, json: async () => ({ installations: [{ id: 7, account: { login: 'cacti23' }, permissions: { metadata: 'read' } }] }) }
+    return { ok: true, json: async () => ({ repositories: [{ full_name: 'cacti23/tracker' }] }) }
+  }
+  const lines = await MQ.diagnose({ localStorage: ls('ghu_secret'), fetch })
+  assert.match(lines.join('\n'), /NOT in its repositories/)
+  assert.match(lines.join('\n'), /Contents permission: none/)
+  assert.doesNotMatch(lines.join('\n'), /secret/)
+})

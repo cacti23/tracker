@@ -156,6 +156,35 @@
       .catch(function (e) { return { state: 'error', msg: 'Could not reach GitHub (' + e.message + ').' } })
   }
 
+
+  // When GitHub says no (404/403), find out why, in plain words. Only metadata is read: the
+  // sign-in type (from the token's prefix, never shown), and the app's installations.
+  function diagnose(deps) {
+    var c = creds(deps.localStorage)
+    var t = c.token || ''
+    if (/^gho_/.test(t)) return Promise.resolve(['❌ You are signed in through the old OAuth app, which can only read your gist. Sign out and sign in again. If this line stays, the GitHub App keys are missing in Vercel.'])
+    if (!/^ghu_/.test(t)) return Promise.resolve(['❌ This browser uses a pasted token (⚙). Sign out and use Sign in with GitHub instead.'])
+    var h = { Authorization: 'token ' + t, Accept: 'application/vnd.github+json' }
+    var lines = ['✅ Signed in through the GitHub App.']
+    return deps.fetch(API + '/user/installations', { headers: h })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('installations ' + r.status)) })
+      .then(function (d) {
+        var inst = (d && d.installations) || []
+        if (!inst.length) { lines.push('❌ The app is not installed on your account: GitHub → Settings → Applications → Install.'); return lines }
+        return Promise.all(inst.map(function (i) {
+          return deps.fetch(API + '/user/installations/' + i.id + '/repositories?per_page=100', { headers: h })
+            .then(function (r) { return r.ok ? r.json() : { repositories: [] } })
+            .then(function (rs) {
+              var has = ((rs && rs.repositories) || []).some(function (x) { return x.full_name === REPO })
+              var perm = (i.permissions && i.permissions.contents) || 'none'
+              lines.push((has ? '✅' : '❌') + ' Installed on ' + esc((i.account && i.account.login) || '?') + ': ' + (has ? 'sd-quiz-private is included' : 'sd-quiz-private is NOT in its repositories') + '.')
+              lines.push((perm === 'none' ? '❌' : '✅') + ' Contents permission: ' + esc(perm) + (perm === 'none' ? ' (set Read-only in the app, then accept it under Settings → Applications)' : '') + '.')
+            })
+        })).then(function () { return lines })
+      })
+      .catch(function (e) { lines.push('⚠️ Could not check installations (' + esc(e.message) + ').'); return lines })
+  }
+
   function cardHtml(it) {
     var marks = (it.redo ? '<span class="pill redo">🔁 redo</span>' : '') + (it.core ? '<span class="pill core">⭐ core</span>' : '')
     var meta = [it.round, it.concept && it.concept !== '–' ? it.concept : '', it.times ? '×' + it.times : '', it.last].filter(Boolean).map(esc).join(' · ')
@@ -168,7 +197,7 @@
       '</article>'
   }
 
-  root.MyQuestions = { OWNER: OWNER, REPO: REPO, md: md, parseFile: parseFile, match: match, load: load, cardHtml: cardHtml, esc: esc }
+  root.MyQuestions = { OWNER: OWNER, REPO: REPO, md: md, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc }
   if (typeof module !== 'undefined' && module.exports) module.exports = root.MyQuestions
 
   // ─── Page wiring (browser only) ──────────────────────────────────────────────
@@ -201,7 +230,13 @@
   status('Loading your questions from the private repo…')
   load({ localStorage: localStorage, fetch: fetch.bind(window) }).then(function (res) {
     if (res.state === 'locked') return status('🔒 This page is private. Sign in with GitHub as the owner to see it.')
-    if (res.state === 'noaccess') return status('🔑 <b>No access to the private repo yet.</b> In your GitHub App settings, give it <b>Contents: Read-only</b>, install it on <code>' + esc(REPO) + '</code>, then sign out of the hub and sign in again.')
+    if (res.state === 'noaccess') {
+      var head = '🔑 <b>No access to the private repo yet.</b> In your GitHub App settings, give it <b>Contents: Read-only</b>, install it on <code>' + esc(REPO) + '</code>, then sign out of the hub and sign in again.'
+      status(head + '<p class="none">Checking why…</p>')
+      return diagnose({ localStorage: localStorage, fetch: fetch.bind(window) }).then(function (lines) {
+        status(head + '<ul class="diag">' + lines.map(function (l) { return '<li>' + l + '</li>' }).join('') + '</ul>')
+      })
+    }
     if (res.state === 'error') return status('⚠️ ' + esc(res.msg))
     status('')
     res.files.forEach(function (file) { titles[file.section] = file.title; all = all.concat(file.items) })
