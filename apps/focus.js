@@ -166,11 +166,30 @@ function drawHistory(r) {
     '<span class="d-sum">' + C.hm(d.focusMin) + ' · ' + d.sessions + ' 🍅' + (d.walks ? ' · ' + d.walks + ' 🚶' : '') + (d.standMin ? ' · 🧍 ' + C.hm(d.standMin) : '') + '</span></summary><ul>' +
     d.rows.map(x => x.type === 'walk'
       ? '<li' + (x.done ? '' : ' class="skip"') + '><span class="at">' + esc(x.at) + '</span>🚶 ' + (x.done ? 'Walk break' : 'Walk skipped') + '</li>'
-      : '<li' + (x.done ? '' : ' class="skip"') + '><span class="at">' + esc(x.at) + '</span>' + (x.stand ? '🧍' : '🍅') + ' ' + x.min + 'm' + (x.task ? ' · ' + esc(x.task) : '') + (x.done ? '' : ' (stopped early)') + '</li>').join('') +
+      : '<li' + (x.done ? '' : ' class="skip"') + '><span class="at">' + (x.manual ? '✍' : esc(x.at)) + '</span>' + (x.stand ? '🧍' : '🍅') + ' ' + x.min + 'm' + (x.task ? ' · ' + esc(x.task) : '') + (x.done ? '' : ' (stopped early)') + (x.manual ? ' (added by hand)<button type="button" class="del" data-del="' + esc(x.id) + '" aria-label="Remove this pomodoro">✕</button>' : '') + '</li>').join('') +
     '</ul></details>').join('') +
     (r.days.length > 14 ? '<button type="button" class="hist-more" id="hist-more">' + (histAll ? 'Show fewer' : 'Show all ' + r.days.length + ' days') + '</button>' : '')
 }
-$('history').addEventListener('click', e => { if (e.target.id === 'hist-more') { histAll = !histAll; statsKey = ''; draw() } })
+$('history').addEventListener('click', e => {
+  if (e.target.id === 'hist-more') { histAll = !histAll; statsKey = ''; draw() }
+  const del = e.target.closest('[data-del]')
+  if (del) { e.preventDefault(); save(K.log, load(K.log, []).filter(r => r.id !== del.dataset.del)); statsKey = ''; draw() }
+})
+// ＋ Add pomodoros: a past day's sessions done away from the timer.
+const past = $('add-past')
+function showPast(open) {
+  past.hidden = !open
+  $('btn-add-past').setAttribute('aria-expanded', String(open))
+  if (open) { past.d.value = LocalDate.key(); past.n.value = 1; past.min.value = set().focus; past.task.value = ''; past.n.focus() }
+}
+$('btn-add-past').addEventListener('click', () => showPast(past.hidden))
+$('add-past-cancel').addEventListener('click', () => showPast(false))
+past.addEventListener('submit', e => {
+  e.preventDefault()
+  const n = Math.max(1, Math.min(20, parseInt(past.n.value, 10) || 1)), min = Math.max(1, parseInt(past.min.value, 10) || set().focus)
+  save(K.log, load(K.log, []).concat(C.manual(past.d.value, n, min, past.task.value.trim(), Date.now())))
+  showPast(false); statsKey = ''; draw()
+})
 
 function drawFinish() {
   const f = C.finishAt(tasks(), set(), st(), Date.now()), box = $('finish')

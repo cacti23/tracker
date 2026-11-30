@@ -40,19 +40,27 @@ var FocusCore = (function () {
     if (s.mode === 'focus') {
       var min = complete ? Number(set.focus) : Math.floor((dur('focus', set) - left(s, set, now)) / 60000)
       // A session belongs to the day it started, even when it ends after midnight.
-      if (began && min >= 1) rows.push({ type: 'focus', d: LocalDate.key(new Date(t)), at: hhmm(t), min: min, stand: !!s.stand, done: !!complete })
+      // Each row has its own id, so two sessions alike in every field never merge into one when devices sync.
+      if (began && min >= 1) rows.push({ id: 'f' + t, type: 'focus', d: LocalDate.key(new Date(t)), at: hhmm(t), min: min, stand: !!s.stand, done: !!complete })
       var round = began ? s.round + 1 : s.round
       var walkEvery = Number(set.walkEvery) || 0
       var mode = round > 0 && round % set.longEvery === 0 ? 'long' : 'short'
       // The long break is already a rest away from the desk, so only a short break turns into a walk.
       next = { mode: mode, round: round, walk: mode === 'short' && began && walkEvery > 0 && round % walkEvery === 0 }
     } else {
-      if (s.walk) rows.push({ type: 'walk', d: LocalDate.key(new Date(t)), at: hhmm(t), done: !!complete })
+      if (s.walk) rows.push({ id: 'w' + t, type: 'walk', d: LocalDate.key(new Date(t)), at: hhmm(t), done: !!complete })
       next = { mode: 'focus', round: s.mode === 'long' ? 0 : s.round, stand: !!(s.walk && set.standAfterWalk) }
     }
     var fresh = assign(IDLE, next)
     var auto = next.mode === 'focus' ? set.autoFocus : set.autoBreaks
     return { state: auto ? start(fresh, set, now) : fresh, rows: rows }
+  }
+
+  // Pomodoros done away from the timer (another app, paper), added by hand: n rows of min minutes on day d.
+  function manual(d, n, min, task, now) {
+    var rows = []
+    for (var i = 0; i < n; i++) rows.push({ id: 'm' + now + '-' + i, type: 'focus', d: d, at: '', min: min, stand: false, done: true, manual: true, task: task || undefined })
+    return rows
   }
 
   // The sit / walk / stand plan for one cycle, for the row of icons under the timer.
@@ -117,5 +125,5 @@ var FocusCore = (function () {
   function hm(min) { return min >= 60 ? Math.floor(min / 60) + 'h ' + (min % 60) + 'm' : min + 'm' }
 
   return { KEYS: KEYS, DEFAULTS: DEFAULTS, settings: settings, state: state, dur: dur, left: left, start: start, pause: pause,
-    setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, report: report, clock: clock, hm: hm }
+    setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, report: report, manual: manual, clock: clock, hm: hm }
 })()

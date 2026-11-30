@@ -53,7 +53,7 @@ test('every finished pomodoro logs itself on the day it started, even past midni
   const start = new Date(2026, 10, 30, 23, 50).getTime()
   const out = runFocus(C.state(), set, start)
   assert.equal(out.rows.length, 1)
-  assert.deepEqual(plain(out.rows[0]), { type: 'focus', d: '2026-11-30', at: '23:50', min: 25, stand: false, done: true })
+  assert.deepEqual(plain(out.rows[0]), { id: 'f' + start, type: 'focus', d: '2026-11-30', at: '23:50', min: 25, stand: false, done: true })
 })
 
 test('a skipped pomodoro logs the whole minutes it ran; one never started logs nothing', () => {
@@ -107,9 +107,19 @@ test('the hub has the corner timer and keeps it outside the notebooks', () => {
   for (const f of ['js/focus-shell.js', 'apps/focus.html', 'apps/focus-core.js', 'apps/focus.js', 'apps/focus-tick.js', 'apps/focus.css']) assert.ok(sw.includes("'" + f + "'"), f + ' is cached for offline')
 })
 
-test('focus data stays on this device (not in the synced keys)', () => {
+test('the focus log, tasks and settings sync to GitHub; the running timer stays per device', () => {
   const main = fs.readFileSync(path.join(ROOT, 'js', 'notebook', 'main.js'), 'utf8')
-  assert.doesNotMatch(main, /focus-(log|state|tasks|settings)/)
+  const keys = main.slice(main.indexOf('const BACKUP_KEYS'), main.indexOf(']', main.indexOf('const BACKUP_KEYS')))
+  for (const k of ['focus-log-v1', 'focus-tasks-v1', 'focus-active-task-v1', 'focus-settings-v1']) assert.ok(keys.includes("'" + k + "'"), k)
+  assert.ok(!keys.includes("'focus-state-v1'"))
+  assert.match(main, /deepKeys: \{ 'focus-tasks-v1': 'id' \}/)
+})
+
+test('pomodoros added by hand count like timed ones, and alike ones stay separate', () => {
+  const rows = C.manual('2026-11-30', 4, 25, 'POTD', 1000)
+  assert.equal(new Set(rows.map(r => r.id)).size, 4, 'own ids, so a sync union never folds them into one')
+  const r = C.report(rows, new Date(2026, 10, 30, 12).getTime())
+  assert.deepEqual([r.today.sessions, r.today.focusMin, r.streak], [4, 100, 1])
 })
 
 test('history: streak counts days in a row, and today still empty does not break it', () => {
@@ -125,4 +135,11 @@ test('history: streak counts days in a row, and today still empty does not break
   assert.equal(r.streak, 4)
   assert.equal(r.today.focusMin, 25)
   assert.equal(C.report([row('2026-11-27', 25)], now).streak, 0, 'a missed day resets it')
+})
+
+test('Adi\'s 4 morning pomodoros of 30 Nov are added once, only on his account', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'focus-shell.js'), 'utf8')
+  assert.match(src, /signedInAs !== 'cacti23'/)
+  assert.match(src, /for \(var i = 0; i < 4; i\+\+\) log\.push\(\{ id: 'seed-2026-11-30-' \+ i, type: 'focus', d: '2026-11-30'/)
+  assert.match(src, /title: '30th November', est: 20, act: 4/)
 })
