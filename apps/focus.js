@@ -1,0 +1,288 @@
+// 🍅 Focus timer page. The rules are in focus-core.js; this file reads and writes localStorage,
+// draws the page and plays the sounds. Every open copy (the hub's corner panel, this page in a tab)
+// draws from the same stored state, so they always agree.
+'use strict'
+const C = FocusCore, K = C.KEYS
+const $ = id => document.getElementById(id)
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v } catch (e) { return d } }
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const set = () => C.settings(load(K.settings, {}))
+const st = () => C.state(load(K.state, {}))
+const tasks = () => load(K.tasks, [])
+const MODE_TEXT = { focus: 'Time to focus!', short: 'Time for a break!', long: 'Time for a long break!' }
+
+if (window.top !== window.self) document.body.classList.add('embedded')
+
+// ─── Sounds (Web Audio, nothing to download) ───────────────────────────────
+let ctx = null
+function audio() {
+  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return null } }
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+  return ctx
+}
+function tone(freq, at, len, type, vol) {
+  const a = audio(); if (!a) return
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + at
+  o.type = type; o.frequency.value = freq
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.01)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len)
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + len + 0.05)
+}
+const SOUNDS = {
+  bell: (at, v) => { tone(880, at, 1.4, 'sine', v); tone(1320, at, 1.0, 'sine', v * 0.5) },
+  digital: (at, v) => { for (let i = 0; i < 4; i++) tone(1000, at + i * 0.18, 0.1, 'square', v * 0.35) },
+  chime: (at, v) => { [523, 659, 784].forEach((f, i) => tone(f, at + i * 0.22, 0.9, 'sine', v)) },
+  wood: (at, v) => { tone(320, at, 0.12, 'triangle', v); tone(320, at + 0.2, 0.12, 'triangle', v) },
+}
+function alarm(times) {
+  const s = set(), play = SOUNDS[s.alarm]
+  if (!play) return
+  for (let i = 0; i < (times || s.repeat); i++) play(i * 1.6, s.volume / 100)
+}
+function tick() { tone(1800, 0, 0.03, 'square', set().volume / 100 * 0.15) }
+
+// ─── Notifications ──────────────────────────────────────────────────────────
+function notify(title, body) {
+  if (!set().notify || !('Notification' in window) || Notification.permission !== 'granted') return
+  try { new Notification(title, { body, icon: '../icons/icon-192.png', tag: 'focus-timer' }) } catch (e) {}
+}
+function endText(next) {
+  if (next.mode === 'focus') return next.stand ? ['🧍 Standing pomodoro', 'Stand at the desk for this one.'] : ['🍅 Time to focus!', 'Break is over.']
+  if (next.walk) return ['🚶 Stand up and walk', 'You sat for a while. Walk for the whole break.']
+  return next.mode === 'long' ? ['🛋 Long break', 'Nice cycle. Rest properly.'] : ['☕ Short break', 'Look away from the screen.']
+}
+
+// ─── Actions ────────────────────────────────────────────────────────────────
+function write(s) { save(K.state, s); draw() }
+function toggle() {
+  audio()
+  const s = st(), now = Date.now()
+  write(s.status === 'running' ? C.pause(s, set(), now) : C.start(s, set(), now))
+}
+function finish(complete) {
+  const s = st(), now = Date.now()
+  const out = C.advance(s, set(), now, complete)
+  if (out.rows.length) save(K.log, load(K.log, []).concat(out.rows))
+  // The active task gets its pomodoro when a focus block really ran out, as on pomofocus.
+  if (complete && s.mode === 'focus') {
+    const id = load(K.active, null), list = tasks(), t = list.find(x => x.id === id)
+    if (t) { t.act++; save(K.tasks, list) }
+  }
+  write(out.state)
+  if (complete) { alarm(); const [title, body] = endText(out.state); notify(title, body) }
+  drawTasks()
+}
+// Two open copies must not both end the same block (that would log it twice): the Web Lock lets
+// one in, and it re-reads the state inside, so the second sees the block already ended.
+function finishIfDue() {
+  const run = () => { const s = st(); if (s.status === 'running' && s.endAt <= Date.now()) finish(true) }
+  if (navigator.locks) navigator.locks.request('focus-timer-end', run)
+  else run()
+}
+function skip() {
+  const s = st()
+  if (s.status === 'running' && !confirm('End this block now?')) return
+  finish(false)
+}
+function pickMode(mode) {
+  const s = st()
+  if (s.mode === mode) return
+  if (s.status === 'running' && !confirm('The timer is still running. Switch anyway?')) return
+  write(C.setMode(s, mode))
+}
+
+// ─── Drawing ────────────────────────────────────────────────────────────────
+const CYCLE_ICON = { sit: '🪑', stand: '🧍', walk: '🚶' }
+function draw() {
+  const s = st(), cfg = set(), now = Date.now(), left = C.left(s, cfg, now)
+  const running = s.status === 'running'
+  document.body.className = 'mode-' + s.mode + (running && cfg.darkRunning ? ' dark-run' : '') + (document.body.classList.contains('embedded') ? ' embedded' : '')
+  $('time').textContent = C.clock(left)
+  $('bar-fill').style.width = (100 - left / C.dur(s.mode, cfg) * 100) + '%'
+  $('btn-start').textContent = running ? 'PAUSE' : 'START'
+  $('btn-start').classList.toggle('on', running)
+  $('btn-skip').classList.toggle('show', s.status !== 'idle' || s.mode !== 'focus')
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === s.mode)))
+
+  const log = load(K.log, []), today = C.day(log, LocalDate.key())
+  $('msg-count').textContent = '#' + (today.sessions + (s.mode === 'focus' ? 1 : 0))
+  let text = MODE_TEXT[s.mode]
+  if (s.mode === 'focus' && s.stand) text = '🧍 Standing pomodoro'
+  if (s.walk) text = '🚶 Stand up and walk!'
+  $('msg-text').textContent = text
+  const banner = $('walk-banner')
+  banner.hidden = !s.walk
+  if (s.walk) banner.textContent = '🚶 You sat for ' + cfg.walkEvery + ' pomodoros. Walk for this break' + (cfg.standAfterWalk ? ', then stand for the next one.' : '.')
+
+  // Where we are in the cycle: done, now, still to come.
+  const pos = s.mode === 'focus' ? s.round + 1 : s.round
+  $('cycle').innerHTML = C.cycle(cfg).map(c => {
+    if (c.kind === 'walk') {
+      const cls = s.round > c.after || (s.walk && s.round === c.after) ? (s.walk && s.round === c.after ? 'now' : 'done') : ''
+      return '<span class="' + cls + '" title="Walk break">' + CYCLE_ICON.walk + '</span>'
+    }
+    const cls = c.n < pos || (c.n === pos && s.mode !== 'focus') ? 'done' : c.n === pos ? 'now' : ''
+    return '<span class="' + cls + '" title="Pomodoro ' + c.n + (c.kind === 'stand' ? ', standing' : ', sitting') + '">' + CYCLE_ICON[c.kind] + '</span>'
+  }).join('')
+
+  $('today').textContent = today.sessions
+    ? 'Today: ' + C.hm(today.focusMin) + ' focus · ' + today.sessions + ' 🍅' + (today.standMin ? ' · ' + C.hm(today.standMin) + ' standing' : '') + (today.walks ? ' · ' + today.walks + ' 🚶' : '')
+    : 'Today: no focus yet. Logged by itself when a pomodoro ends.'
+  if (document.body.classList.contains('embedded')) document.title = 'Focus timer'
+  else document.title = C.clock(left) + ' - ' + (s.mode === 'focus' ? 'Time to focus!' : 'Time for a break!')
+  drawFinish()
+}
+
+function drawFinish() {
+  const f = C.finishAt(tasks(), set(), st(), Date.now()), box = $('finish')
+  box.hidden = !f
+  if (!f) return
+  const at = new Date(f.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: !set().h24 })
+  box.innerHTML = 'Pomos: <b>' + f.act + '/' + f.est + '</b> Finish At: <b>' + esc(at) + '</b> (' + f.hours.toFixed(1) + 'h)'
+}
+
+let editing = null   // task id being edited, 'new' for the add form, null for none
+function drawTasks() {
+  const list = tasks(), active = load(K.active, null)
+  $('task-list').innerHTML = list.map(t => editing === t.id ? editor(t) :
+    '<li class="task' + (t.id === active ? ' active' : '') + (t.done ? ' done' : '') + '" data-id="' + esc(t.id) + '">' +
+    '<button type="button" class="tick" data-act="done" aria-label="Mark done">✓</button>' +
+    '<span class="t-title">' + esc(t.title) + (t.note ? '<span class="t-note">' + esc(t.note) + '</span>' : '') + '</span>' +
+    '<span class="t-count"><b>' + t.act + '</b>/' + t.est + '</span>' +
+    '<button type="button" class="t-edit" data-act="edit" aria-label="Edit task">⋮</button></li>').join('') +
+    (editing === 'new' ? editor({ id: 'new', title: '', est: 1, note: '' }) : '')
+  $('btn-add-task').hidden = editing === 'new'
+  const box = document.querySelector('.editor input[type=text]')
+  if (box) box.focus({ preventScroll: true })
+  drawFinish()
+}
+function editor(t) {
+  return '<li class="editor" data-id="' + esc(t.id) + '"><div class="e-body">' +
+    '<input type="text" maxlength="120" placeholder="What are you working on?" value="' + esc(t.title) + '">' +
+    '<span class="e-label">Est Pomodoros</span>' +
+    '<div class="est"><input type="number" min="1" max="99" value="' + (t.est || 1) + '"><button type="button" data-act="up" aria-label="More">▲</button><button type="button" data-act="down" aria-label="Fewer">▼</button></div>' +
+    (t.note ? '<textarea placeholder="Some notes...">' + esc(t.note) + '</textarea>' : '<button type="button" class="e-note-btn" data-act="note">+ Add Note</button>') +
+    '</div><div class="e-foot">' + (t.id === 'new' ? '' : '<button type="button" class="del" data-act="delete">Delete</button>') +
+    '<button type="button" class="cancel" data-act="cancel">Cancel</button><button type="button" class="save" data-act="save">Save</button></div></li>'
+}
+function saveEditor(li) {
+  const title = li.querySelector('input[type=text]').value.trim()
+  if (!title) return
+  const est = Math.max(1, Math.min(99, parseInt(li.querySelector('.est input').value, 10) || 1))
+  const note = (li.querySelector('textarea') || { value: '' }).value.trim()
+  const list = tasks()
+  if (li.dataset.id === 'new') {
+    const id = 't' + Date.now().toString(36)
+    list.push({ id, title, est, act: 0, done: false, note })
+    if (!load(K.active, null)) save(K.active, id)
+  } else Object.assign(list.find(x => x.id === li.dataset.id) || {}, { title, est, note })
+  save(K.tasks, list)
+  editing = null
+  drawTasks()
+}
+
+$('task-list').addEventListener('click', e => {
+  const li = e.target.closest('li'); if (!li) return
+  const act = (e.target.closest('[data-act]') || {}).dataset?.act, id = li.dataset.id
+  if (li.classList.contains('editor')) {
+    const est = li.querySelector('.est input')
+    if (act === 'up') est.value = Math.min(99, (+est.value || 0) + 1)
+    else if (act === 'down') est.value = Math.max(1, (+est.value || 2) - 1)
+    else if (act === 'note') e.target.outerHTML = '<textarea placeholder="Some notes..."></textarea>'
+    else if (act === 'cancel') { editing = null; drawTasks() }
+    else if (act === 'save') saveEditor(li)
+    else if (act === 'delete') { save(K.tasks, tasks().filter(t => t.id !== id)); editing = null; drawTasks() }
+    return
+  }
+  const list = tasks(), t = list.find(x => x.id === id); if (!t) return
+  if (act === 'done') { t.done = !t.done; save(K.tasks, list) }
+  else if (act === 'edit') editing = id
+  else save(K.active, id)
+  drawTasks()
+})
+$('task-list').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('.editor input')) saveEditor(e.target.closest('li'))
+  if (e.key === 'Escape' && e.target.closest('.editor')) { editing = null; drawTasks() }
+})
+$('btn-add-task').addEventListener('click', () => { editing = 'new'; drawTasks() })
+$('btn-tasks-menu').addEventListener('click', e => {
+  e.stopPropagation()
+  const m = $('tasks-menu'); m.hidden = !m.hidden
+  e.currentTarget.setAttribute('aria-expanded', String(!m.hidden))
+})
+document.addEventListener('click', () => { $('tasks-menu').hidden = true })
+$('tasks-menu').addEventListener('click', e => {
+  const what = (e.target.closest('[data-tasks]') || {}).dataset?.tasks
+  let list = tasks()
+  if (what === 'clear-done') list = list.filter(t => !t.done)
+  else if (what === 'clear-act') list.forEach(t => { t.act = 0 })
+  else if (what === 'clear-all') { if (!confirm('Delete every task?')) return; list = [] }
+  save(K.tasks, list)
+  drawTasks()
+})
+
+$('btn-start').addEventListener('click', toggle)
+$('btn-skip').addEventListener('click', skip)
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => pickMode(b.dataset.mode)))
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.target.closest('input, textarea, select, button, dialog')) return
+  e.preventDefault(); toggle()
+})
+
+// ─── Settings ───────────────────────────────────────────────────────────────
+const form = $('settings-form')
+function fillSettings() {
+  const s = set()
+  for (const el of form.elements) {
+    if (!el.name || !(el.name in s)) continue
+    if (el.type === 'checkbox') el.checked = !!s[el.name]
+    else el.value = String(s[el.name])
+  }
+  notifyNote()
+}
+function notifyNote() {
+  const p = 'Notification' in window ? Notification.permission : 'unsupported'
+  $('notify-note').textContent = p === 'granted' ? 'On: you get a pop-up when a block ends, even in another tab.'
+    : p === 'denied' ? 'Blocked in this browser. Allow notifications for this site to get pop-ups.'
+    : p === 'unsupported' ? 'This browser has no notifications.' : 'Tick the box to allow pop-ups when a block ends.'
+}
+form.addEventListener('change', e => {
+  const el = e.target, s = load(K.settings, {})
+  if (el.type === 'checkbox') s[el.name] = el.checked
+  else if (el.type === 'number' || el.type === 'range' || el.name === 'walkEvery') s[el.name] = Math.max(Number(el.min) || 0, Number(el.value) || 0)
+  else if (el.name === 'h24') s.h24 = el.value === 'true'
+  else s[el.name] = el.value
+  save(K.settings, s)
+  if (el.name === 'notify' && el.checked && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(notifyNote)
+  draw()
+})
+$('btn-settings').addEventListener('click', () => { fillSettings(); $('settings').showModal() })
+$('btn-test-sound').addEventListener('click', () => alarm(1))
+// The hub's corner panel opens settings through the URL hash.
+if (location.hash === '#settings') { fillSettings(); $('settings').showModal() }
+window.addEventListener('message', e => { if (e.origin === location.origin && e.data === 'focus-settings' && !$('settings').open) { fillSettings(); $('settings').showModal() } })
+
+// ─── Clock ──────────────────────────────────────────────────────────────────
+// A worker's timer keeps firing every second in a background tab, where the page's own timers are
+// slowed to once a minute; so the alarm rings on time while you are reading in another tab.
+let seconds = 0
+function onTick() {
+  const s = st(), cfg = set()
+  if (s.status === 'running') {
+    const left = s.endAt - Date.now()
+    if (left <= 0) return finishIfDue()
+    if (cfg.remindBefore > 0 && !s.reminded && left <= cfg.remindBefore * 60000) {
+      save(K.state, Object.assign(s, { reminded: true }))
+      alarm(1); notify('⏳ ' + cfg.remindBefore + ' min left', s.mode === 'focus' ? 'Wrap up this pomodoro.' : 'Break ends soon.')
+    }
+    seconds++
+    if (s.mode === 'focus' && (cfg.tick === 'fast' || (cfg.tick === 'slow' && seconds % 2 === 0))) tick()
+  }
+  draw()
+}
+try { new Worker('focus-tick.js').onmessage = onTick } catch (e) { setInterval(onTick, 1000) }
+window.addEventListener('storage', e => { if (e.key && e.key.startsWith('focus-')) { draw(); if (e.key !== K.state) drawTasks() } })
+document.addEventListener('pointerdown', audio, { once: true })
+draw()
+drawTasks()

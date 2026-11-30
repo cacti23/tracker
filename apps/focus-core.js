@@ -1,0 +1,100 @@
+// 🍅 The focus timer's rules, with no page code, so the tests can run them as they are.
+// A block is described by one status (idle | running | paused) plus its end time, never a ticking
+// counter: a reload, a closed tab or a sleeping laptop still knows exactly how much time is left.
+// `var` so it is a plain global on the page and in the tests' vm sandboxes.
+var FocusCore = (function () {
+  var KEYS = { state: 'focus-state-v1', log: 'focus-log-v1', tasks: 'focus-tasks-v1', active: 'focus-active-task-v1', settings: 'focus-settings-v1' }
+  // pomofocus's defaults, plus Adi's standing-desk cycle: sit for 3, walk, stand for the 4th, long break.
+  var DEFAULTS = {
+    focus: 25, short: 5, long: 15, longEvery: 4, autoBreaks: false, autoFocus: false,
+    walkEvery: 3, standAfterWalk: true,
+    alarm: 'bell', repeat: 1, volume: 60, tick: 'none',
+    h24: false, darkRunning: false, remindBefore: 0, notify: true,
+  }
+  var IDLE = { mode: 'focus', status: 'idle', endAt: 0, leftMs: 0, startedAt: 0, round: 0, walk: false, stand: false, reminded: false }
+
+  function assign() { return Object.assign.apply(null, [{}].concat([].slice.call(arguments))) }
+  function settings(saved) { return assign(DEFAULTS, saved || {}) }
+  function state(saved) { return assign(IDLE, saved || {}) }
+  function dur(mode, set) { return Math.max(1, Number(set[mode]) || DEFAULTS[mode]) * 60000 }
+  function left(s, set, now) {
+    if (s.status === 'running') return Math.max(0, s.endAt - now)
+    if (s.status === 'paused') return s.leftMs
+    return dur(s.mode, set)
+  }
+  function start(s, set, now) {
+    return assign(s, { status: 'running', endAt: now + left(s, set, now), startedAt: s.status === 'idle' ? now : s.startedAt })
+  }
+  function pause(s, set, now) { return assign(s, { status: 'paused', leftMs: left(s, set, now) }) }
+  // A tab click starts that mode fresh; the cycle position stays.
+  function setMode(s, mode) { return assign(IDLE, { mode: mode, round: s.round }) }
+  function hhmm(t) { var d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
+
+  // Ends the current block: complete = the clock ran out, else it was skipped. Returns the next block
+  // and the log rows to append, so the page never has to type a log entry.
+  function advance(s, set, now, complete) {
+    var rows = []
+    var began = s.status !== 'idle'
+    var t = began ? s.startedAt : now
+    var next
+    if (s.mode === 'focus') {
+      var min = complete ? Number(set.focus) : Math.floor((dur('focus', set) - left(s, set, now)) / 60000)
+      // A session belongs to the day it started, even when it ends after midnight.
+      if (began && min >= 1) rows.push({ type: 'focus', d: LocalDate.key(new Date(t)), at: hhmm(t), min: min, stand: !!s.stand, done: !!complete })
+      var round = began ? s.round + 1 : s.round
+      var walkEvery = Number(set.walkEvery) || 0
+      var mode = round > 0 && round % set.longEvery === 0 ? 'long' : 'short'
+      // The long break is already a rest away from the desk, so only a short break turns into a walk.
+      next = { mode: mode, round: round, walk: mode === 'short' && began && walkEvery > 0 && round % walkEvery === 0 }
+    } else {
+      if (s.walk) rows.push({ type: 'walk', d: LocalDate.key(new Date(t)), at: hhmm(t), done: !!complete })
+      next = { mode: 'focus', round: s.mode === 'long' ? 0 : s.round, stand: !!(s.walk && set.standAfterWalk) }
+    }
+    var fresh = assign(IDLE, next)
+    var auto = next.mode === 'focus' ? set.autoFocus : set.autoBreaks
+    return { state: auto ? start(fresh, set, now) : fresh, rows: rows }
+  }
+
+  // The sit / walk / stand plan for one cycle, for the row of icons under the timer.
+  function cycle(set) {
+    var out = [], n = Math.max(1, Number(set.longEvery) || 4), w = Number(set.walkEvery) || 0
+    for (var i = 1; i <= n; i++) {
+      var stand = set.standAfterWalk && w > 0 && i > 1 && (i - 1) % w === 0
+      out.push({ kind: stand ? 'stand' : 'sit', n: i })
+      if (w > 0 && i % w === 0 && i < n) out.push({ kind: 'walk', after: i })
+    }
+    return out
+  }
+
+  // pomofocus's "Finish At": pomodoros still estimated on open tasks, with the breaks between them.
+  function finishAt(tasks, set, s, now) {
+    var act = 0, est = 0, todo = 0
+    tasks.forEach(function (t) { act += t.act; est += t.est; if (!t.done) todo += Math.max(0, t.est - t.act) })
+    if (!tasks.length) return null
+    var ms = 0
+    for (var k = 1; k <= todo; k++) {
+      ms += dur('focus', set)
+      if (k < todo) ms += dur((s.round + k) % set.longEvery === 0 ? 'long' : 'short', set)
+    }
+    return { act: act, est: est, todo: todo, at: now + ms, hours: ms / 3600000 }
+  }
+
+  function day(log, key) {
+    var out = { focusMin: 0, sessions: 0, standMin: 0, walks: 0, walksSkipped: 0 }
+    log.forEach(function (r) {
+      if (r.d !== key) return
+      if (r.type === 'focus') { out.focusMin += r.min; out.sessions++; if (r.stand) out.standMin += r.min }
+      else if (r.type === 'walk') r.done ? out.walks++ : out.walksSkipped++
+    })
+    return out
+  }
+
+  function clock(ms) {
+    var s = Math.ceil(ms / 1000)
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0')
+  }
+  function hm(min) { return min >= 60 ? Math.floor(min / 60) + 'h ' + (min % 60) + 'm' : min + 'm' }
+
+  return { KEYS: KEYS, DEFAULTS: DEFAULTS, settings: settings, state: state, dur: dur, left: left, start: start, pause: pause,
+    setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, clock: clock, hm: hm }
+})()

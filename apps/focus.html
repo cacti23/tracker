@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#ba4949">
+<title>Focus timer</title>
+<link rel="icon" href="../icons/favicon-32.png" sizes="32x32">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" media="print" data-font-swap><script src="../js/font-swap.js"></script>
+<link rel="stylesheet" href="../css/hub.css">
+<link rel="stylesheet" href="focus.css">
+</head>
+<body class="mode-focus">
+<!-- 🍅 Focus timer (Adi, 2026-11-30): the pomofocus.io timer, plus a log that writes itself and a
+     sit / walk / stand cycle for a standing desk. All state is in localStorage on this device only. -->
+<div class="wrap">
+  <header class="top">
+    <h1 class="brand">🍅 Focus</h1>
+    <div class="top-btns">
+      <button type="button" class="ghost" id="btn-settings" title="Settings">⚙ Settings</button>
+    </div>
+  </header>
+  <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+
+  <section class="timer-card" aria-label="Timer">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-mode="focus">Pomodoro</button>
+      <button type="button" role="tab" data-mode="short">Short Break</button>
+      <button type="button" role="tab" data-mode="long">Long Break</button>
+    </div>
+    <div class="time" id="time" aria-live="off">25:00</div>
+    <div class="controls">
+      <button type="button" class="start" id="btn-start" title="Start / pause (Space)">START</button>
+      <button type="button" class="skip" id="btn-skip" title="Finish this block now" aria-label="Skip to next">⏭</button>
+    </div>
+  </section>
+
+  <div class="cycle" id="cycle" aria-label="This cycle"></div>
+  <p class="msg"><span id="msg-count">#1</span><br><span id="msg-text">Time to focus!</span></p>
+  <p class="walk-banner" id="walk-banner" hidden></p>
+  <p class="today" id="today"></p>
+
+  <section class="tasks" aria-label="Tasks">
+    <div class="tasks-head">
+      <span class="tasks-title">Tasks</span>
+      <div class="menu-wrap">
+        <button type="button" class="ghost sm" id="btn-tasks-menu" aria-haspopup="true" aria-expanded="false" title="Task options">⋮</button>
+        <div class="menu" id="tasks-menu" hidden>
+          <button type="button" data-tasks="clear-done">🗑 Clear finished tasks</button>
+          <button type="button" data-tasks="clear-act">↺ Clear act pomodoros</button>
+          <button type="button" data-tasks="clear-all">🗑 Clear all tasks</button>
+        </div>
+      </div>
+    </div>
+    <ul class="task-list" id="task-list"></ul>
+    <button type="button" class="add-task" id="btn-add-task">⊕ Add Task</button>
+    <div class="finish" id="finish" hidden></div>
+  </section>
+</div>
+
+<dialog class="settings" id="settings">
+  <form method="dialog" id="settings-form">
+    <div class="set-head"><strong>Settings</strong><button type="submit" class="ghost sm" aria-label="Close">✕</button></div>
+
+    <p class="set-group">⏱ Timer</p>
+    <p class="set-sub">Time (minutes)</p>
+    <div class="set-row three">
+      <label>Pomodoro<input type="number" min="1" max="180" name="focus"></label>
+      <label>Short Break<input type="number" min="1" max="60" name="short"></label>
+      <label>Long Break<input type="number" min="1" max="90" name="long"></label>
+    </div>
+    <label class="set-row">Auto Start Breaks<input type="checkbox" name="autoBreaks"></label>
+    <label class="set-row">Auto Start Pomodoros<input type="checkbox" name="autoFocus"></label>
+    <label class="set-row">Long Break interval<input type="number" min="1" max="12" name="longEvery"></label>
+
+    <p class="set-group">🚶 Move</p>
+    <label class="set-row">Walk break every (pomodoros)<select name="walkEvery"><option value="2">2</option><option value="3">3</option><option value="0">Off</option></select></label>
+    <label class="set-row">Stand for the pomodoro after a walk<input type="checkbox" name="standAfterWalk"></label>
+
+    <p class="set-group">🔔 Sound</p>
+    <label class="set-row">Alarm Sound<select name="alarm"><option value="bell">Bell</option><option value="digital">Digital</option><option value="chime">Chime</option><option value="wood">Wood</option><option value="none">None</option></select></label>
+    <label class="set-row">Repeat<input type="number" min="1" max="10" name="repeat"></label>
+    <label class="set-row">Volume<input type="range" min="0" max="100" name="volume"></label>
+    <label class="set-row">Ticking Sound<select name="tick"><option value="none">None</option><option value="fast">Ticking Fast</option><option value="slow">Ticking Slow</option></select></label>
+    <button type="button" class="ghost sm" id="btn-test-sound">▶ Test sound</button>
+
+    <p class="set-group">🎨 Theme</p>
+    <label class="set-row">Hour Format<select name="h24"><option value="false">12-hour</option><option value="true">24-hour</option></select></label>
+    <label class="set-row">Dark Mode when running<input type="checkbox" name="darkRunning"></label>
+
+    <p class="set-group">📣 Notification</p>
+    <label class="set-row">Reminder before the end (minutes, 0 = off)<input type="number" min="0" max="30" name="remindBefore"></label>
+    <label class="set-row">Browser notifications<input type="checkbox" name="notify"></label>
+    <p class="set-note" id="notify-note"></p>
+
+    <div class="set-foot"><button type="submit" class="ok">OK</button></div>
+  </form>
+</dialog>
+
+<script src="../js/dates.js"></script>
+<script src="focus-core.js"></script>
+<script src="focus.js"></script>
+<script src="../js/back-button.js"></script>
+</body>
+</html>
