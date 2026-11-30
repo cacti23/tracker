@@ -179,3 +179,9 @@ test('the hub shows running or paused, never the countdown', () => {
   assert.match(shell, /time\.textContent = on \? word : ''/)
   assert.match(shell, /document\.title = document\.title\.replace\(PREFIX, ''\)/, 'no countdown in the hub tab title')
 })
+
+test('the focus page has its own tomato favicon, not the hub one', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'apps', 'focus.html'), 'utf8')
+  assert.match(html, /<link rel="icon" href="\.\.\/icons\/focus\.svg"/)
+  assert.ok(fs.existsSync(path.join(ROOT, 'icons', 'focus.svg')))
+})
