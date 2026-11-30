@@ -36,8 +36,8 @@ test('hub snaps back any scroll a frame pushes onto its shell', { skip: SKIP }, 
     const top = await page.evaluate(() => document.getElementById('sysdesign-frame').getBoundingClientRect().top)
     // Something taller than the shell (a frame's scrollIntoView finds any slack like this), then a shift
     await page.evaluate(() => { document.body.style.paddingBottom = '300px'; window.scrollTo(0, 40) })
-    await page.waitForTimeout(200)
-    assert.equal(await page.evaluate(() => scrollY), 0)
+    await page.waitForTimeout(100)
+    assert.equal(await page.evaluate(() => scrollY), 0, 'snapped back at once, not slid back')
     assert.equal(await page.evaluate(() => document.getElementById('sysdesign-frame').getBoundingClientRect().top), top, 'the frame stays under the top bar')
   } finally { await browser.close(); server.close() }
 })

@@ -288,7 +288,7 @@ function _watchEmbedScroll(frame) {
 document.addEventListener('scroll', e => {
   if (!document.body.classList.contains('embed-view')) return
   const t = e.target === document ? document.scrollingElement : e.target
-  if (t?.scrollTop && (t.contains(document.querySelector('main')) || t.matches('main, [id^="view-"]'))) t.scrollTop = 0
+  if (t?.scrollTop && (t.contains(document.querySelector('main')) || t.matches('main, [id^="view-"]'))) t.scrollTo({ top: 0, behavior: 'instant' }) // html scrolls smoothly; no slide back
 }, true)
 function loadPapers() { loadEmbed('papers') }
 function loadVisuals() { loadEmbed('visuals') }
