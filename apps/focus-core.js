@@ -70,7 +70,7 @@ var FocusCore = (function () {
     return out
   }
 
-  // pomofocus's "Finish At": pomodoros still estimated on open tasks, with the breaks between them.
+  // "Done by": focus blocks still estimated on open tasks, with the breaks between them.
   function finishAt(tasks, set, s, now) {
     var act = 0, est = 0, todo = 0
     tasks.forEach(function (t) { act += t.act; est += t.est; if (!t.done) todo += Math.max(0, t.est - t.act) })

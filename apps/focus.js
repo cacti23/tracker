@@ -3,6 +3,10 @@
 // draws from the same stored state, so they always agree.
 'use strict'
 const C = FocusCore, K = C.KEYS
+// Same light/dark as the hub ('dsa-theme', dark by default), and follow it when the hub's toggle flips.
+function applyTheme() { let t = 'dark'; try { t = localStorage.getItem('dsa-theme') || 'dark' } catch (e) {} document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark' }
+applyTheme()
+window.addEventListener('storage', e => { if (e.key === 'dsa-theme') applyTheme() })
 const $ = id => document.getElementById(id)
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v } catch (e) { return d } }
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} }
@@ -10,7 +14,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const set = () => C.settings(load(K.settings, {}))
 const st = () => C.state(load(K.state, {}))
 const tasks = () => load(K.tasks, [])
-const MODE_TEXT = { focus: 'Time to focus!', short: 'Time for a break!', long: 'Time for a long break!' }
+const MODE_TEXT = { focus: 'Focus block', short: 'Short break', long: 'Long break' }
 
 if (window.top !== window.self) document.body.classList.add('embedded')
 
@@ -48,14 +52,14 @@ function notify(title, body) {
   try { new Notification(title, { body, icon: '../icons/icon-192.png', tag: 'focus-timer' }) } catch (e) {}
 }
 function endText(next) {
-  if (next.mode === 'focus') return next.stand ? ['🧍 Standing pomodoro', 'Stand at the desk for this one.'] : ['🍅 Time to focus!', 'Break is over.']
+  if (next.mode === 'focus') return next.stand ? ['🧍 Standing block', 'Stand at the desk for this one.'] : ['🍅 Focus block', 'Break is over.']
   if (next.walk) return ['🚶 Stand up and walk', 'You sat for a while. Walk for the whole break.']
   return next.mode === 'long' ? ['🛋 Long break', 'Nice cycle. Rest properly.'] : ['☕ Short break', 'Look away from the screen.']
 }
 
 // ─── Actions ────────────────────────────────────────────────────────────────
 function write(s) { save(K.state, s); draw() }
-// A soft click on START and PAUSE, like pomofocus's button: higher to start, lower to pause.
+// A soft click on Start and Pause: higher to start, lower to pause.
 function click(starting) { if (set().clickSound) tone(starting ? 660 : 440, 0, 0.08, 'triangle', set().volume / 100 * 0.6) }
 function toggle() {
   audio()
@@ -70,7 +74,7 @@ function finish(complete) {
   const active = tasks().find(t => t.id === load(K.active, null))
   out.rows.forEach(r => { if (r.type === 'focus' && active) r.task = active.title })
   if (out.rows.length) save(K.log, load(K.log, []).concat(out.rows))
-  // The active task gets its pomodoro when a focus block really ran out, as on pomofocus.
+  // The active task gets its block when a focus block really ran out, not when it was skipped.
   if (complete && s.mode === 'focus') {
     const id = load(K.active, null), list = tasks(), t = list.find(x => x.id === id)
     if (t) { t.act++; save(K.tasks, list) }
@@ -106,7 +110,7 @@ function draw() {
   document.body.className = 'mode-' + s.mode + (running && cfg.darkRunning ? ' dark-run' : '') + (document.body.classList.contains('embedded') ? ' embedded' : '')
   $('time').textContent = C.clock(left)
   $('bar-fill').style.width = (100 - left / C.dur(s.mode, cfg) * 100) + '%'
-  $('btn-start').textContent = running ? 'PAUSE' : 'START'
+  $('btn-start').textContent = running ? 'Pause' : 'Start'
   $('btn-start').classList.toggle('on', running)
   $('btn-skip').classList.toggle('show', s.status !== 'idle' || s.mode !== 'focus')
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === s.mode)))
@@ -116,12 +120,12 @@ function draw() {
   const log = load(K.log, []), today = C.day(log, LocalDate.key())
   $('msg-count').textContent = '#' + (today.sessions + (s.mode === 'focus' ? 1 : 0))
   let text = MODE_TEXT[s.mode]
-  if (s.mode === 'focus' && s.stand) text = '🧍 Standing pomodoro'
+  if (s.mode === 'focus' && s.stand) text = '🧍 Standing block'
   if (s.walk) text = '🚶 Stand up and walk!'
   $('msg-text').textContent = text
   const banner = $('walk-banner')
   banner.hidden = !s.walk
-  if (s.walk) banner.textContent = '🚶 You sat for ' + cfg.walkEvery + ' pomodoros. Walk for this break' + (cfg.standAfterWalk ? ', then stand for the next one.' : '.')
+  if (s.walk) banner.textContent = '🚶 You sat for ' + cfg.walkEvery + ' focus blocks. Walk for this break' + (cfg.standAfterWalk ? ', then stand for the next one.' : '.')
 
   // Where we are in the cycle: done, now, still to come.
   const pos = s.mode === 'focus' ? s.round + 1 : s.round
@@ -131,12 +135,12 @@ function draw() {
       return '<span class="' + cls + '" title="Walk break">' + CYCLE_ICON.walk + '</span>'
     }
     const cls = c.n < pos || (c.n === pos && s.mode !== 'focus') ? 'done' : c.n === pos ? 'now' : ''
-    return '<span class="' + cls + '" title="Pomodoro ' + c.n + (c.kind === 'stand' ? ', standing' : ', sitting') + '">' + CYCLE_ICON[c.kind] + '</span>'
+    return '<span class="' + cls + '" title="Focus block ' + c.n + (c.kind === 'stand' ? ', standing' : ', sitting') + '">' + CYCLE_ICON[c.kind] + '</span>'
   }).join('')
 
   drawStats(log)
   if (document.body.classList.contains('embedded')) document.title = 'Focus timer'
-  else document.title = C.clock(left) + ' - ' + (s.mode === 'focus' ? 'Time to focus!' : 'Time for a break!')
+  else document.title = C.clock(left) + ' · ' + (s.mode === 'focus' ? 'Focus' : 'Break')
   drawFinish()
 }
 
@@ -161,7 +165,7 @@ function dayName(d) {
 }
 function drawHistory(r) {
   const box = $('history')
-  if (!r.days.length) { box.innerHTML = '<p class="hist-empty">Nothing yet. Each pomodoro adds itself here when it ends.</p>'; return }
+  if (!r.days.length) { box.innerHTML = '<p class="hist-empty">Nothing yet. Each focus block adds itself here when it ends.</p>'; return }
   const open = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.d))
   const max = Math.max(...r.days.map(d => d.focusMin), 1)
   const shown = histAll ? r.days : r.days.slice(0, 14)
@@ -186,7 +190,7 @@ function drawFinish() {
   box.hidden = !f
   if (!f) return
   const at = new Date(f.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: !set().h24 })
-  box.innerHTML = 'Pomos: <b>' + f.act + '/' + f.est + '</b> Finish At: <b>' + esc(at) + '</b> (' + f.hours.toFixed(1) + 'h)'
+  box.innerHTML = 'Blocks: <b>' + f.act + '/' + f.est + '</b> · Done by <b>' + esc(at) + '</b> (' + f.hours.toFixed(1) + 'h)'
 }
 
 let editing = null   // task id being edited, 'new' for the add form, null for none
@@ -207,7 +211,7 @@ function drawTasks() {
 function editor(t) {
   return '<li class="editor" data-id="' + esc(t.id) + '"><div class="e-body">' +
     '<input type="text" maxlength="120" placeholder="What are you working on?" value="' + esc(t.title) + '">' +
-    '<span class="e-label">Est Pomodoros</span>' +
+    '<span class="e-label">Blocks needed</span>' +
     '<div class="est"><input type="number" min="1" max="99" value="' + (t.est || 1) + '"><button type="button" data-act="up" aria-label="More">▲</button><button type="button" data-act="down" aria-label="Fewer">▼</button></div>' +
     (t.note ? '<textarea placeholder="Some notes...">' + esc(t.note) + '</textarea>' : '<button type="button" class="e-note-btn" data-act="note">+ Add Note</button>') +
     '</div><div class="e-foot">' + (t.id === 'new' ? '' : '<button type="button" class="del" data-act="delete">Delete</button>') +
@@ -321,7 +325,7 @@ function onTick() {
     if (left <= 0) return finishIfDue()
     if (cfg.remindBefore > 0 && !s.reminded && left <= cfg.remindBefore * 60000) {
       save(K.state, Object.assign(s, { reminded: true }))
-      alarm(1); notify('⏳ ' + cfg.remindBefore + ' min left', s.mode === 'focus' ? 'Wrap up this pomodoro.' : 'Break ends soon.')
+      alarm(1); notify('⏳ ' + cfg.remindBefore + ' min left', s.mode === 'focus' ? 'Wrap up this block.' : 'Break ends soon.')
     }
     seconds++
     if (s.mode === 'focus' && (cfg.tick === 'fast' || (cfg.tick === 'slow' && seconds % 2 === 0))) tick()
