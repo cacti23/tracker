@@ -58,6 +58,26 @@
   })
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) show(false) })
   window.addEventListener('storage', function (e) { if (e.key && e.key.indexOf('focus-') === 0) paint() })
-  setInterval(paint, 1000)
+  // One-off (Adi, 2026-11-30): the 4 pomodoros he did that morning before this timer existed. Only on
+  // his signed-in account, with fixed ids, so a second device or a sync never adds them twice.
+  function seedOnce() {
+    if (document.body.dataset.signedInAs !== 'cacti23' || localStorage.getItem('focus-seed-2026-11-30')) return
+    var log
+    try { log = JSON.parse(localStorage.getItem('focus-log-v1')) || [] } catch (e) { return }
+    if (!log.some(function (r) { return String(r.id).indexOf('seed-2026-11-30-') === 0 })) {
+      for (var i = 0; i < 4; i++) log.push({ id: 'seed-2026-11-30-' + i, type: 'focus', d: '2026-11-30', at: '', min: 25, stand: false, done: true, manual: true, task: '30th November' })
+      localStorage.setItem('focus-log-v1', JSON.stringify(log))
+    }
+    // ...and his task for the day as he set it on pomofocus: "30th November", 4 of 20 done.
+    var tasks
+    try { tasks = JSON.parse(localStorage.getItem('focus-tasks-v1')) || [] } catch (e) { tasks = [] }
+    if (!tasks.some(function (t) { return t.id === 'seed-task-2026-11-30' })) {
+      tasks.unshift({ id: 'seed-task-2026-11-30', title: '30th November', est: 20, act: 4, done: false, note: '' })
+      localStorage.setItem('focus-tasks-v1', JSON.stringify(tasks))
+      localStorage.setItem('focus-active-task-v1', JSON.stringify('seed-task-2026-11-30'))
+    }
+    localStorage.setItem('focus-seed-2026-11-30', '1')
+  }
+  setInterval(function () { seedOnce(); paint() }, 1000)
   paint()
 })()

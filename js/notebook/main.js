@@ -141,7 +141,10 @@ const BACKUP_KEYS = [
   'google-log-reviews-v1',     // written by google/google-onsite-log.html: review count per experience
   'google-log-reviewed-at-v1',  // ...and the date of the last review
   'jobs-applications-v1',       // written by jobs/applications.html: one entry per job, merged job by job
-  'sd-quiz-practice-v1'         // written by sysdesign/my-questions.html: question ID → last self-grade, count, date (no question text)
+  'sd-quiz-practice-v1',        // written by sysdesign/my-questions.html: question ID → last self-grade, count, date (no question text)
+  // 🍅 written by apps/focus.html (the corner panel's iframe): the day log, tasks and settings follow Adi
+  // to every device. The running timer itself (focus-state-v1) stays per device: a block runs on one screen.
+  'focus-log-v1', 'focus-tasks-v1', 'focus-active-task-v1', 'focus-settings-v1'
 ]
 
 // Cloud sync (shared module in sync.js): reuse the BACKUP_KEYS allowlist.
@@ -155,7 +158,10 @@ if (window.DataSync) {
     // keys hold which set is on screen, not progress): still synced, but not "edits", so they
     // never make a stale device look edited and merge instead of fast-forwarding.
     noiseKeys: ['dsa-streak-v1', 'dsa-qp-state-v1', 'dsa-practice-session-v1'],
-    maxKeys: ['dsa-solve-counts-v1', 'google-log-reviews-v1']   // on conflict keep the larger count
+    maxKeys: ['dsa-solve-counts-v1', 'google-log-reviews-v1'],   // on conflict keep the larger count
+    // Two devices both edited the task list: union the tasks by id (a task's act count changes,
+    // so a whole-entry union would show the same task twice).
+    deepKeys: { 'focus-tasks-v1': 'id' }
   })
   // No Sync or Pull button: check the cloud on every open and whenever the person comes back
   // to the tab, so another device's edits show up by themselves (edits upload via autoPush).
