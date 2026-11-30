@@ -610,6 +610,23 @@ section.card, section.card h4, section.card h5, h3.lesson { scroll-margin-top: 1
 .dt th, .dt td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; white-space: nowrap; }
 .dt th { background: var(--chip); font-weight: 600; }
 .dt .dup { background: var(--red-bg); color: var(--red-fg); }
+.spot { margin: 14px 0; padding: 12px 14px; border: 2px solid var(--amber-fg); border-radius: 12px; background: color-mix(in srgb, var(--amber-bg) 55%, transparent); }
+.spot > .spot-h { font-size: var(--t-m); font-weight: 800; color: var(--amber-fg); margin-bottom: 6px; }
+.dt .key { background: var(--green-bg); color: var(--green-fg); font-weight: 700; }
+.iso-t { border-collapse: collapse; font-size: var(--t-s); margin: 6px 0 4px; min-width: 520px; width: 100%; }
+.iso-t th, .iso-t td { border: 1px solid var(--line); padding: 8px 10px; text-align: center; }
+.iso-t th { background: var(--chip); font-weight: 700; min-width: 110px; }
+.iso-t td:first-child { text-align: left; font-weight: 700; white-space: nowrap; }
+.iso-t td.ok { background: var(--green-bg); color: var(--green-fg); font-weight: 700; }
+.iso-t td.bad { background: var(--red-bg); color: var(--red-fg); font-weight: 700; }
+.tl-t { border-collapse: collapse; font-size: var(--t-s); margin: 6px 0 8px; width: 100%; }
+.tl-t th, .tl-t td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; line-height: 1.45; }
+.tl-t th { background: var(--chip); font-weight: 700; }
+.tl-t td:first-child { width: 2.2em; text-align: center; color: var(--muted); font-weight: 700; }
+.tl-t td.bad { background: var(--red-bg); color: var(--red-fg); font-weight: 600; }
+.tl-t td.ok { background: var(--green-bg); color: var(--green-fg); font-weight: 600; }
+.tl-t tr.res td { font-weight: 700; }
+.iso-t td small { display: block; font-weight: 500; font-size: var(--t-xs); color: var(--muted); }
 .dn-wrap { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: flex-start; }
 .tscroll { overflow-x: auto; max-width: 100%; }
 /* Wide-column rows (lesson image 3): row key, then that row's own columns */
@@ -6735,29 +6752,139 @@ CREATE TABLE posts (
   post_id INTEGER REFERENCES posts(id),
   PRIMARY KEY (user_id, post_id)
 );</pre>
-  <div class="info"><b>➕ Keeping a copied value in step</b> Storing a like count on <code>posts</code> is denormalization. A reader pointed out that a PostgreSQL <b>trigger</b> can update the copy automatically, in the same transaction as the like.</div>
+
+  <h5>⭐ Denormalization in practice: a stored <code>like_count</code></h5>
+  <div class="spot">
+    <div class="spot-h">🎯 Interview favourite: count once when someone likes, not every time someone looks</div>
+    <p class="bridge">The feed shows 20 posts, each with its number of likes. The <code>likes</code> table above already holds the answer. Two ways to read it:</p>
+    <div class="grid2">
+      <div class="k-red"><b>🐢 Count on every read</b><div class="star"><code>SELECT COUNT(*) FROM likes WHERE post_id = 42</code></div><div class="chk">Walks one index entry per like: 2 million likes = 2 million entries, for every viewer, every time</div><div class="chk">✅ Always exact: it counts the source of truth</div></div>
+      <div class="k-green"><b>⚡ Store the count</b><div class="star"><code>SELECT like_count FROM posts WHERE id = 42</code></div><div class="chk">Reads one number, whether the post has 3 likes or 3 million</div><div class="chk">⚠️ It's a copy, and you must keep it in step</div></div>
+    </div>
+    <div class="dn-wrap" role="img" aria-label="The likes table is the source of truth: alice, bob and carol liked post 42, alice liked post 7. The posts table keeps a copy of the count: post 42 has like_count 3, post 7 has like_count 1.">
+      <table class="dt"><caption>❤️ likes (source of truth)</caption><tr><th>user_id</th><th>post_id</th></tr><tr><td>alice</td><td>42</td></tr><tr><td>bob</td><td>42</td></tr><tr><td>carol</td><td>42</td></tr><tr><td>alice</td><td>7</td></tr></table>
+      <table class="dt"><caption>📝 posts (with a copy)</caption><tr><th>id</th><th>content</th><th>like_count</th></tr><tr><td>42</td><td>Hello!</td><td class="dup">3</td></tr><tr><td>7</td><td>Cat pic</td><td class="dup">1</td></tr></table>
+    </div>
+    <p class="figcap">🟥 Red = the duplicated value: <code>like_count</code> is <code>COUNT(*)</code> over <code>likes</code>, saved ahead of time.</p>
+    <ul class="lines roomy heads">
+      <li><b class="hd">📖 Why store it? A post is viewed far more often than it is liked</b>Counting at write time does the work once per like. Counting at read time does it once per view. In PostgreSQL, <code>COUNT(*)</code> has no stored total to read: because of MVCC, it must check every row is visible to you.</li>
+    </ul>
+    <p class="bridge">⚖️ Ups and downs. If you propose a stored count, say the downsides too.</p>
+    <ul class="lines roomy heads">
+      <li><b class="hd">✅ Reads cost the same at 3 likes or 3 million</b></li>
+      <li><b class="hd">1️⃣ Every like is now two writes</b>Insert into <code>likes</code>, and update <code>posts</code>.</li>
+      <li><b class="hd">2️⃣ The copy can drift from the truth</b>A bug, a code path that forgets the update, or a crash between the two writes leaves a wrong number.</li>
+      <li><b class="hd">3️⃣ A viral post's row gets hot</b>Every like updates the same <code>posts</code> row, and the row lock makes them wait in line.</li>
+    </ul>
+    <p class="bridge">🧹 Keeping the copy in step is <b>your</b> job, not the database's:<br>1️⃣ Insert the like and bump the count in <b>one transaction</b>, so both happen or neither<br>2️⃣ Or use a <b>trigger</b> on <code>likes</code>, so no code path can forget (a reader's tip)<br>3️⃣ For huge counts, buffer increments (e.g. Redis <code>INCR</code>) and write them in batches; the number lags a little<br>4️⃣ Safety net: a periodic job recounts from <code>likes</code> and fixes drift. <code>likes</code> is the truth, so <code>like_count</code> can always be rebuilt</p>
+<pre>BEGIN;
+INSERT INTO likes (user_id, post_id) VALUES (7, 42)
+  ON CONFLICT DO NOTHING;   -- a double tap adds no row
+UPDATE posts SET like_count = like_count + 1
+  WHERE id = 42;            -- only if the INSERT added a row
+COMMIT;</pre>
+    <div class="rem"><b>🎤 Say it</b> "I'll store <code>like_count</code> on posts, so the feed reads one number. <code>likes</code> stays the source of truth: I update the count in the same transaction and run a periodic recount to fix drift. For a viral post, I'd buffer increments in Redis."</div>
+    <p class="ana">🏟️ The stadium scoreboard. Nobody rewatches the match to count the goals each time a fan looks up: the scorekeeper changes the board when a goal happens. If he misses one, the match recording (<code>likes</code>) is the truth you fix it from. <span class="add">➕ analogy</span></p>
+  </div>
 
   <h5>🏦 ACID with one bank transfer</h5>
-  <div class="grid2">
-    <div class="k-blue"><b>⚛️ Atomicity: all or nothing</b><div class="chk">Crash after taking $100 from savings but before adding it to checking? The whole transfer rolls back.</div></div>
-    <div class="k-green"><b>📏 Consistency: rules always hold</b><div class="chk"><code>CHECK (balance &gt;= 0)</code>: a transfer that would go negative is rejected. In NoSQL you often code such rules yourself.</div></div>
-    <div class="k-amber"><b>🚧 Isolation: no mixing</b><div class="chk">Concurrent transactions don't see each other's half-done work. How strictly: the isolation level.</div></div>
-    <div class="k-purple"><b>💾 Durability: saved for good</b><div class="chk">"Committed" means the WAL is on disk (<a href="#sd-pg-writes">card ②</a>): it survives a crash.</div></div>
-  </div>
-  <div class="info"><b>ℹ️ ACID's C is not CAP's C</b> See <a href="#sd-cap-what">CAP Theorem</a>. The course admin: with asynchronous replicas PostgreSQL is not CAP-consistent; read from the primary, or use synchronous replication, to get there.</div>
-  <p class="bridge">Which anomalies each level allows. PostgreSQL accepts all four standard names but has three behaviours: Read Uncommitted acts as Read Committed, because MVCC never shows uncommitted data.</p>
-  <div class="tscroll"><table class="dt"><tr><th>Level</th><th>Dirty read</th><th>Non-repeatable</th><th>Phantom</th><th><span class="nogl">Serialization anomaly</span></th></tr><tr><td>Read Uncommitted</td><td>no in PG</td><td>possible</td><td>possible</td><td>possible</td></tr><tr><td>Read Committed</td><td>no</td><td>possible</td><td>possible</td><td>possible</td></tr><tr><td>Repeatable Read</td><td>no</td><td>no</td><td>no in PG</td><td>possible</td></tr><tr><td>Serializable</td><td>no</td><td>no</td><td>no</td><td>no</td></tr></table></div>
-  <p class="figcap">Swipe the table →</p>
+  <p class="bridge">Alice sends ₹500 to Bob. One transfer, two writes, wrapped in one transaction:</p>
+<pre>BEGIN;
+UPDATE accounts SET balance = balance - 500 WHERE id = 'alice';
+UPDATE accounts SET balance = balance + 500 WHERE id = 'bob';
+COMMIT;</pre>
+  <div class="tscroll"><table class="cidr-t ver-t wrap acid-t">
+    <tr><th>Letter</th><th>The promise</th><th>✅ In this transfer</th><th>❌ Without it</th></tr>
+    <tr><td>⚛️ Atomicity</td><td><b>All or nothing</b></td><td>The debit and the credit both happen, or neither does. A crash after the debit rolls the whole transfer back: Alice keeps her ₹500.</td><td>₹500 leaves Alice and never reaches Bob. The books no longer add up.</td></tr>
+    <tr><td>📏 Consistency</td><td><b>Valid state → valid state</b></td><td>Constraints and rules hold before and after: <code>CHECK (balance &gt;= 0)</code>, Bob's account must exist, total money is unchanged. A transfer that breaks one is rejected whole.</td><td>Alice at −₹200, or money sent to an account that doesn't exist.</td></tr>
+    <tr><td>🚧 Isolation</td><td><b>No interference</b></td><td>Two transfers from Alice at the same moment don't trip over each other. How fully they're kept apart depends on the <b>isolation level</b> (below).</td><td>Both read ₹600, both pass "enough money?", and Alice ends at −₹400.</td></tr>
+    <tr><td>💾 Durability</td><td><b>Committed = permanent</b></td><td><code>COMMIT</code> returns only after the WAL is on disk (<a href="#sd-pg-writes">card ②</a>). A power cut a second later loses nothing.</td><td>The app says "Sent ✅", the server restarts, and the transfer is gone.</td></tr>
+  </table></div>
   <ul class="lines roomy heads">
-    <li><b class="hd">👻 Dirty read: you see another transaction's uncommitted change</b></li>
-    <li><b class="hd">🔁 Non-repeatable read: the same row, read twice, has changed</b></li>
-    <li><b class="hd">➕ Phantom read: the same query, run twice, returns new rows</b></li>
-    <li><b class="hd">🧩 <span class="nogl">Serialization anomaly</span>: a result no one-at-a-time order could produce</b></li>
+    <li><b class="hd">⚛️ Atomicity is what stops half-done transfers</b>Until <code>COMMIT</code>, the changes are only provisional. Any error, crash or <code>ROLLBACK</code> undoes them all, so the books never show a debit without its credit.</li>
+    <li><b class="hd">📏 The database enforces only the rules you declare</b><code>CHECK</code>, <code>UNIQUE</code>, foreign keys. A rule that lives only in app code ("max ₹1 lakh a day") is yours to enforce. In NoSQL you often code even the basic ones yourself.</li>
   </ul>
+  <div class="rem"><b>✅ Remember</b> A = all or nothing · C = rules always hold · I = no interference · D = survives crashes.<br>🧠 A transfer must be <b>whole</b>, <b>legal</b>, <b>undisturbed</b> and <b>permanent</b>.</div>
+  <p class="ana">🏠 A notary registering a house sale. Both signatures or none (A). Only legal sales: no selling a house you don't own (C). One sale of that house at a time (I). Once it's in the land registry, a fire at the office doesn't undo it (D). <span class="add">➕ analogy</span></p>
+  <div class="info"><b>ℹ️ ACID's C is not CAP's C</b> See <a href="#sd-cap-what">CAP Theorem</a>. The course admin: with asynchronous replicas PostgreSQL is not CAP-consistent; read from the primary, or use synchronous replication, to get there.</div>
   <ul class="lines roomy heads">
     <li><b class="hd">⚡ <code>synchronous_commit = off</code> trades a little durability for speed</b>PostgreSQL replies before the WAL flush. A crash can lose the last moment of commits, but the database stays intact.</li>
   </ul>
   <p class="bridge">When does ACID matter?<br>1️⃣ 💳 Payments: always, or money is lost or spent twice<br>2️⃣ 🔐 Login and auth: probably, to avoid security holes<br>3️⃣ ❤️ Social likes: eventual consistency is usually fine<br>4️⃣ 📊 Analytics: speed often beats strictness</p>
+  <h5>🚦 Transaction isolation levels: how much can transactions see of each other?</h5>
+  <p class="bridge">A busy database runs many transactions at the same time. The <b>isolation level</b> decides how much one may see of the others' work while it runs. Too loose, and overlapping transactions read half-done or shifting data (the four surprises below). Too strict, and they wait or retry more, so throughput drops.</p>
+  <div class="spot">
+    <div class="spot-h">🐘 PostgreSQL: which surprises can still happen at each level</div>
+    <div class="tscroll"><table class="iso-t">
+      <tr><th>Level</th><th>👻 Dirty read</th><th>🔁 Non-repeatable read</th><th>➕ Phantom read</th><th>🧩 <span class="nogl">Serialization anomaly</span> (write skew)</th></tr>
+      <tr><td>Read Committed ⭐ default<small>also what you get if you ask for Read Uncommitted</small></td><td class="ok">✅ never</td><td class="bad">⚠️ can happen</td><td class="bad">⚠️ can happen</td><td class="bad">⚠️ can happen</td></tr>
+      <tr><td>Repeatable Read</td><td class="ok">✅ never</td><td class="ok">✅ never</td><td class="ok">✅ never</td><td class="bad">⚠️ can happen</td></tr>
+      <tr><td>Serializable</td><td class="ok">✅ never</td><td class="ok">✅ never</td><td class="ok">✅ never</td><td class="ok">✅ never<small>one transaction is aborted; retry it</small></td></tr>
+    </table></div>
+    <p class="figcap">Swipe the table → · Each surprise is explained with a timeline below.</p>
+  </div>
+  <div class="info"><b>📜 SQL standard vs 🐘 PostgreSQL: 4 names, 3 behaviours</b> The standard names four levels and says which surprises each must <b>at least</b> block. A database may block more, and PostgreSQL does:
+    <div class="tscroll"><table class="cidr-t ver-t wrap">
+      <tr><th>Level</th><th>📜 SQL standard: must block</th><th>🐘 PostgreSQL blocks</th></tr>
+      <tr><td>Read Uncommitted</td><td>nothing (dirty reads allowed)</td><td><b>Dirty reads too</b>: it runs exactly as Read Committed. MVCC never shows uncommitted data.</td></tr>
+      <tr><td>Read Committed</td><td>dirty reads</td><td>dirty reads (same)</td></tr>
+      <tr><td>Repeatable Read</td><td>dirty + non-repeatable reads (phantoms allowed)</td><td><b>Phantoms too</b>: the whole transaction reads one snapshot.</td></tr>
+      <tr><td>Serializable</td><td>all four</td><td>all four, by aborting one of the clashing transactions (error <code>40001</code>); your code retries</td></tr>
+    </table></div>
+    So in PostgreSQL, Read Uncommitted = Read Committed, which leaves three real behaviours. Repeatable Read can also abort with <code>40001</code> if you update a row someone changed after your snapshot.</div>
+
+  <p class="bridge">The four surprises. Each table is a timeline: time goes down, T1 and T2 run at the same moment, 🟥 red marks where it goes wrong.</p>
+
+  <h5>👻 Dirty read: you act on a change that never happened</h5>
+  <p class="bridge">T2 reads a value T1 hasn't committed. T1 then rolls back, so T2 decided on data that never existed. Alice has ₹1,000:</p>
+  <div class="tscroll"><table class="tl-t">
+    <tr><th>⏱</th><th>T1: transfer</th><th>T2: fraud check</th></tr>
+    <tr><td>1</td><td>Alice − ₹500 (not committed)</td><td></td></tr>
+    <tr><td>2</td><td></td><td class="bad">reads Alice: ₹500</td></tr>
+    <tr><td>3</td><td>fails → <code>ROLLBACK</code>: back to ₹1,000</td><td></td></tr>
+    <tr class="res"><td>4</td><td></td><td class="bad">flags "balance dropped" on money that never moved</td></tr>
+  </table></div>
+  <p class="ana">💬 Reading a friend's text while they're still typing it, then they delete it. 🛡️ <b>PostgreSQL: never</b>, at any level.</p>
+
+  <h5>🔁 Non-repeatable read: the same row, read twice, changes</h5>
+  <p class="bridge">T1 reads a row, T2 changes it and commits, T1 reads it again and gets a different value. Any logic that read it twice now disagrees with itself:</p>
+  <div class="tscroll"><table class="tl-t">
+    <tr><th>⏱</th><th>T1: checkout</th><th>T2: seller</th></tr>
+    <tr><td>1</td><td>reads price: ₹100, shows it on the invoice</td><td></td></tr>
+    <tr><td>2</td><td></td><td>sets price ₹120, <code>COMMIT</code></td></tr>
+    <tr><td>3</td><td class="bad">reads price again: ₹120, charges ₹120</td><td></td></tr>
+    <tr class="res"><td>4</td><td class="bad">invoice says ₹100, card charged ₹120</td><td></td></tr>
+  </table></div>
+  <p class="ana">💬 You check a price tag, turn round, and it's been relabelled. 🛡️ <b>PostgreSQL: blocked from Repeatable Read</b>: T1 keeps seeing ₹100 from its snapshot. Under Read Committed, each statement sees the latest commit.</p>
+
+  <h5>➕ Phantom read: the same query, run twice, finds new rows</h5>
+  <p class="bridge">No row T1 read was changed. Instead T2 inserts a new row that matches T1's <code>WHERE</code>, so T1's second query sees a "phantom":</p>
+  <div class="tscroll"><table class="tl-t">
+    <tr><th>⏱</th><th>T1: seat report for row A</th><th>T2: booking</th></tr>
+    <tr><td>1</td><td><code>COUNT(*)</code> bookings in row A → 8</td><td></td></tr>
+    <tr><td>2</td><td></td><td>books seat A9, <code>COMMIT</code></td></tr>
+    <tr><td>3</td><td class="bad"><code>SUM(price)</code> for row A → covers 9 bookings</td><td></td></tr>
+    <tr class="res"><td>4</td><td class="bad">report: "8 seats, revenue of 9"</td><td></td></tr>
+  </table></div>
+  <p class="ana">💬 You count people in a room, and someone walks in before you count again. 🛡️ <b>PostgreSQL: blocked from Repeatable Read</b> (the standard only promises it at Serializable).</p>
+
+  <h5>🧩 <span class="nogl">Serialization anomaly</span>: write skew with two doctors</h5>
+  <p class="bridge">Rule: <b>at least one doctor must be on call</b>. Alice and Bob are both on call, and both feel ill. Each transaction checks the rule, finds it safe, and goes off call:</p>
+  <div class="tscroll"><table class="tl-t">
+    <tr><th>⏱</th><th>T1: Alice</th><th>T2: Bob</th></tr>
+    <tr><td>1</td><td class="ok">count on call → 2 ✅ "I can leave"</td><td class="ok">count on call → 2 ✅ "I can leave"</td></tr>
+    <tr><td>2</td><td>Alice: on_call = false</td><td>Bob: on_call = false</td></tr>
+    <tr><td>3</td><td><code>COMMIT</code></td><td><code>COMMIT</code></td></tr>
+    <tr class="res"><td>4</td><td class="bad" colspan="2">0 doctors on call ❌ The rule is broken, though each check was true.</td></tr>
+  </table></div>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🤔 Why nothing stops it below Serializable</b>Each transaction wrote a <b>different</b> row, so there's no row lock clash. Each read its own snapshot, where 2 were on call. Run one after the other, Bob's check would see 1 and refuse.</li>
+    <li><b class="hd">🛠️ Two fixes</b>1️⃣ <b>Serializable</b>: PostgreSQL spots that T2 read what T1 changed, aborts one with <code>40001</code>, and the retry sees 1 on call and refuses<br>2️⃣ <b>Lock what you read</b>: <code>SELECT … WHERE on_call FOR UPDATE</code> locks both doctors' rows, so T2 waits for T1, then sees only Bob and refuses (<a href="#sd-pg-consistency">card ③</a>)</li>
+  </ul>
+  <p class="ana">💬 Two flatmates each see the other is home, so each goes out: the house is left empty. <span class="add">➕ analogy</span></p>
+
+  <div class="rem"><b>✅ Remember</b> In PostgreSQL:<br>1️⃣ Read Committed (default): no dirty reads; every statement sees the latest commits<br>2️⃣ Repeatable Read: one snapshot for the whole transaction: no changed rows, no phantoms<br>3️⃣ Serializable: also no write skew, but be ready to retry<br>🎤 For money or rules across rows, say "Serializable with retries, or a row lock with <code>FOR UPDATE</code>".</div>
+  <p class="ana">📝 An exam hall. Read Committed: you may look only at answers others have handed in, and they may hand in more while you work. Repeatable Read: you get a photocopy of the board when you start, so it can't change under you. Serializable: as if everyone sat the exam alone, one after another. (The standard's Read Uncommitted, peeking at a neighbour's scribbles, is never allowed in PostgreSQL.) <span class="add">➕ analogy</span></p>
 
   <h5>🗂️ SQL command types</h5>
   <div class="grid2">
