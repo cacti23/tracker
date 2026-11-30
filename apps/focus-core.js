@@ -9,7 +9,7 @@ var FocusCore = (function () {
   var DEFAULTS = {
     focus: 25, short: 5, long: 15, longEvery: 4, longBreak: false, autoBreaks: false, autoFocus: false,
     walkEvery: 3, standAfterWalk: true,
-    alarm: 'bell', repeat: 1, volume: 60, tick: 'none',
+    alarm: 'bell', repeat: 1, volume: 60, tick: 'none', clickSound: true,
     h24: false, darkRunning: false, remindBefore: 0, notify: true,
   }
   var IDLE = { mode: 'focus', status: 'idle', endAt: 0, leftMs: 0, startedAt: 0, round: 0, walk: false, stand: false, reminded: false }

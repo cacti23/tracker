@@ -164,3 +164,11 @@ test('Adi\'s 4 morning pomodoros of 30 Nov are added once, only on his account',
   assert.match(src, /for \(var i = 0; i < 4; i\+\+\) log\.push\(\{ id: 'seed-2026-11-30-' \+ i, type: 'focus', d: '2026-11-30'/)
   assert.match(src, /title: '30th November', est: 20, act: 4/)
 })
+
+test('sounds: a click on start and pause (on by default), the alarm when a block ends', () => {
+  assert.equal(C.settings().clickSound, true)
+  assert.equal(C.settings().alarm, 'bell')
+  const page = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
+  assert.match(page, /click\(starting\)/)
+  assert.match(page, /if \(complete\) \{ alarm\(\)/)
+})

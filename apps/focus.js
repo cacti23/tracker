@@ -55,10 +55,13 @@ function endText(next) {
 
 // ─── Actions ────────────────────────────────────────────────────────────────
 function write(s) { save(K.state, s); draw() }
+// A soft click on START and PAUSE, like pomofocus's button: higher to start, lower to pause.
+function click(starting) { if (set().clickSound) tone(starting ? 660 : 440, 0, 0.08, 'triangle', set().volume / 100 * 0.6) }
 function toggle() {
   audio()
-  const s = st(), now = Date.now()
-  write(s.status === 'running' ? C.pause(s, set(), now) : C.start(s, set(), now))
+  const s = st(), now = Date.now(), starting = s.status !== 'running'
+  click(starting)
+  write(starting ? C.start(s, set(), now) : C.pause(s, set(), now))
 }
 function finish(complete) {
   const s = st(), now = Date.now()
