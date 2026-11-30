@@ -62,7 +62,26 @@ document.addEventListener('click', e => {
   if (!dock || e.target.closest('#study-tools-toggle')) return
   if (!dock.contains(e.target) || e.target.closest('.nav-link')) toggleStudyTools(false)
 })
-document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleStudyTools(false) })
+// Search shows its shortcut in the platform's own spelling (⌘K on a Mac, Ctrl+K elsewhere).
+document.addEventListener('DOMContentLoaded', () => {
+  const box = document.getElementById('global-search-input')
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || '')
+  if (box) box.title = 'Search (' + (mac ? '⌘K' : 'Ctrl+K') + ')'
+})
+// Keyboard: Esc closes the dock, T toggles it, Ctrl/Cmd+K jumps to search (the usual app shortcut).
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') return toggleStudyTools(false)
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    const box = document.getElementById('global-search-input')
+    if (box) { e.preventDefault(); box.focus(); box.select() }
+    return
+  }
+  const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')
+  if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 't') {
+    const dock = document.getElementById('study-tools')
+    if (dock && dock.offsetParent) toggleStudyTools()
+  }
+})
 function _rememberAppsOpen(open) { try { localStorage.setItem('dsa-sidebar-apps-open', open ? '1' : '0') } catch (e) {} }
 function _clearNoteSearchOnEscape(_value, ev, input) {
   if (ev.key !== 'Escape') return
