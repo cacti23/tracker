@@ -30,3 +30,31 @@ test('bottom tab bar: every tab fills the bar, centred, clear of the 🧰 corner
     }
   } finally { await browser.close(); server.close() }
 })
+
+// Adi, 2026-11-30: scrolling an embedded page (System Design) tucks the bar away, but an empty strip
+// stayed at the bottom. The shell plus the bar's padding came to 100vh + 56px, so the outer page
+// scrolled too and slid the frame up. Shell + padding must be exactly one screen, bar shown or tucked.
+test('embedded page: no outer scroll, frame clears the bar, and fills the bottom once the bar tucks away', { skip: SKIP }, async () => {
+  const { server, base } = await startServer()
+  const { browser, context } = await openBrowser()
+  try {
+    const page = await context.newPage()
+    await page.setViewportSize({ width: 760, height: 900 })
+    await page.goto(base + '/')
+    await page.click('.hub-tabs button[data-mode="sd"]')
+    const frame = page.frameLocator('#sysdesign-frame')
+    await frame.locator('body').waitFor()
+    const measure = () => page.evaluate(() => {
+      const fr = [...document.querySelectorAll('iframe')].find(i => i.offsetParent)
+      return { docH: document.documentElement.scrollHeight, frameBottom: fr.getBoundingClientRect().bottom, dockBottom: document.getElementById('study-tools').getBoundingClientRect().bottom }
+    })
+    let m = await measure()
+    assert.equal(m.docH, 900, 'bar shown: the outer page does not scroll')
+    assert.ok(m.frameBottom <= 844, `bar shown: frame ends above the bar (bottom ${m.frameBottom})`)
+    await page.evaluate(() => document.body.classList.add('header-tucked'))
+    m = await measure()
+    assert.equal(m.docH, 900, 'bar tucked: the outer page does not scroll')
+    assert.ok(m.frameBottom > 860, `bar tucked: frame grows into the bar's space (bottom ${m.frameBottom})`)
+    assert.ok(m.dockBottom > 870, 'bar tucked: the 🧰 corner button drops to the corner')
+  } finally { await browser.close(); server.close() }
+})
