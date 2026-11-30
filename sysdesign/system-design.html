@@ -942,6 +942,7 @@ body.map-on .wrap { max-width: 1640px; }
 }
 @media (prefers-reduced-motion: reduce) { .gl-fab, #tracker-back-btn { transition: none !important; } }
 </style>
+<script src="../js/analytics.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#list">Skip to the notes</a>
@@ -7747,7 +7748,7 @@ document.querySelectorAll('.term').forEach(t => {
       })
       body.appendChild(el('div', 'sr-group', `📖 Glossary · ${hits.length}`))
     }
-    if (!hits.length) body.appendChild(el('p', 'gl-empty', 'No term yet. Ask in the thread and it gets added.'))
+    if (!hits.length) body.appendChild(el('p', 'gl-empty', 'No term yet. Suggest one with 💬 Feedback.'))
     hits.forEach(g => { const b = el('button', 'gl-item', g.t); b.type = 'button'; if (g.ctx) b.appendChild(el('span', 'gl-ctx', g.ctx)); b.appendChild(el('small', '', g.s)); b.onclick = () => show(g.id); body.appendChild(b) })
   }
   const show = id => {
@@ -7951,6 +7952,49 @@ setView(startView)
   }
   // 🧠 Quiz me: copies an interviewer prompt naming this section, to paste into the system design thread
   const LIVE = 'https://tracker-roan-nine.vercel.app/sysdesign/system-design.html'
+  // The revision bank lives in Adi's private repo, so only his signed-in browser gets those steps.
+  // Everyone else gets a bank the AI keeps in the chat itself, which works in any AI chat app.
+  const isOwner = () => { try { return localStorage.getItem('tracker-sync-login') === 'cacti23' } catch (e) { return false } }
+  const OWNER_QUIZ_BANK = `📚 7. REVISION BANK
+- 🔒 My quiz files live in my PRIVATE GitHub repo cacti23/sd-quiz-private (attach it to this session; same folder layout). After each batch: update the files, run "python3 scripts/tracker.py" (rebuilds TRACKER.md), then commit and push to main.
+- File: sd-quiz-private/sd-question-bank.md. Read it before you start.
+- After each batch and each deep question, update it. For each question or concept: topic · date practised · what I misunderstood or need to reinforce · whether I've shown understanding across different scenarios.
+- Concepts I understood in 2 different scenarios → mark 🟢 learned.
+- Prioritise concepts that need more practice. No scores or grades.
+- Never claim you updated the file unless you actually did.`
+  const OWNER_DRILL_BANK = `📚 7. REVISION BANK
+- 🔒 My drill files live in my PRIVATE GitHub repo cacti23/sd-quiz-private (attach it to this session; same folder layout). After each batch: update the files, run "python3 scripts/tracker.py" (rebuilds TRACKER.md), then commit and push to main.
+- File: sd-quiz-private/sd-drill-bank.md (drills only; the long quiz has its own bank). It holds only OPEN items, so it stays small. Read it before you start and follow its 🔑 Rules header.
+- One row per concept or fact (stable IDs like NET-C01), never one row per question. A repeat miss updates its row.
+- 🔑 Every keep-forever item gets a bank row: formulas in the 🧮 Formulas pile (IDs like API-M01), rules as concept rows, numbers as fact rows. Later drills ask them as a NEW scenario with new numbers, so I practise using them, not reciting them. 🪤 Traps come back as the tempting wrong option.
+- 🗃️ Question bank sd-quiz-private/drills/questions/<section>.md (one file per notes section, e.g. dm-databases.md; follow its header). After each batch, add ONE card per question: ID (e.g. DM-Q004), date, drill, round, concept ID, grade, times asked, last practised, 🔁 redo when ⚠️ / 🔧 / ⏭️, ⭐ core when it is a core idea (even if I got it right), and the full question word for word with its 🧩 facts and every option. End each card with a hidden answer: <details><summary>✅ Answer</summary> the ideal answer in the same story style as the explanation (data → what you notice → workload → pick; maths one step per line with units) </details>. Rapid answers go in the ⚡ Rapid answers block under the Rapid table. When an old question is asked again, update its card (times asked +1, last practised, grade, redo mark) instead of adding a new one. Rapid questions: one line each.
+- 🧭 Over time the question cards become the single source of truth: the ledger becomes an index that points to card IDs (put the card ID on each new ledger line). If the ledger, the cards and the bank disagree, the card wins.
+- 📒 Question ledger sd-quiz-private/drills/ledger.md: one line per question asked (date, drill, section, round, concept ID, short question, grade). Update it with the bank.
+- 🗂️ Section scoreboard (in the bank): one row per section drilled (🟥 / 🟨 / 🟩, last drilled, open rows, weakest). Update it at the end.
+- 🔁 Learned rows come back too: inside the 3 🔥 keep-warm slots, ask 1–2 rows from drills/learned.md whose Date is 10+ days ago, as a new scenario. Right → set its Date to today (next check in 10 days). Wrong → back into the bank as a concept row with Misses 1.
+- Pull only rows with Due ≤ today, oldest first, same section first. Miss → Due today; right → Due +7 days; 2/2 → move to drills/learned.md. Right first time → 🔥 keep-warm row, Due +14 days.
+- 🏁 At the end, write the drill's log (shape, result, 💡 remember list, per-question detail) to its own file sd-quiz-private/drills/drill-NN-<section>.md add one line to the bank's 📜 Drill index, and update the scoreboard. Never paste logs into the bank.
+- Update it after every batch and chain. Never claim you updated it unless you did.`
+  const PUBLIC_BANK = what => `📚 7. REVISION BANK
+- Keep a running revision list in this chat: one line per concept, with what I misunderstood and the date.
+- Concepts I got right in 2 different scenarios → mark 🟢 learned.
+- When I say "bank", show the list. At the end, put it in ONE code block so I can copy and keep it for my next ${what}.`
+  const OWNER_FLOWS = `🧭 1a. PICK THE FLOW FIRST (before the concept list)
+- Always start by reading this topic's file in my private repo: sd-quiz-private/drills/questions/<section>.md. Then tell me in one line which flow this is and why.
+- 🆕 Flow 1 · Brand-new topic (no file yet): drill as usual, create the topic file (copy the header and card shape of an existing file) and save each batch with its grades.
+- 📦 Flow 2 · Ready-made topic (the file has cards with Drill 0 and Times asked 0, written before any drill): ask those unseen ready-made questions first, then add new ones for what they don't cover. Put my grade on the SAME card (Drill number, round, grade, Times asked 1, Last practised): never write a second copy of a ready-made question.
+- ➕ Flow 3 · Topic I already drilled (I paste this ⚡ Drill prompt again, and the file already has cards from a past drill; or I say "new questions only"): git pull, read the whole file, list what it already covers (concepts and angles, one line each), then write only questions on what is not covered or on a clearly new angle (a new story, new numbers, an incident, an interviewer's pushback). Never ask a question that is already in the file, and never a reworded old one. We do the drill together; when the drill is finished, add all the new cards to the same file in one go (in this flow that replaces "save after each batch").
+- 🔄 Run "git pull" in sd-quiz-private before you read or write any file: my hub's 🔒 My questions page also writes into the cards.
+- 📊 Card grades include my practice on that page (Grade, Times asked, Last practised, 🔁 redo, Rapid rows; a page ❌ is saved as 🔧). Use them to find my weak spots.
+- 💾 Flows 1 and 2: save after each batch (cards, bank, ledger, then tracker.py and push, see 7).
+- 🧱 Keep the card format the page reads: the file title "# 🗃️ Question bank · TAG · \\\`sd-slug (Topic name)\\\`", the 📅 and 📊 meta lines, each option on its own "A) …" line, and an answer that opens with "**X. …" (the right letter in bold).
+- 🔒 Revising old questions happens on my hub's 🔒 My questions page (I do it myself there, not in a drill thread), so a drill spends its slots on learning, apart from the 🔁 / 🔥 revision slots in section 2.
+
+`
+  const ownerFlows = () => isOwner() ? OWNER_FLOWS : ''
+  const quizBank = () => isOwner() ? OWNER_QUIZ_BANK : PUBLIC_BANK('quiz')
+  const drillBank = () => isOwner() ? OWNER_DRILL_BANK : PUBLIC_BANK('drill')
+  const ownerHandoff = () => isOwner() ? '- 📤 Then offer to hand that list to my "Build system design notes" thread, which updates the notes page in a PR I approve.\n' : ''
   const quizPrompt = (where, cardId, id) => `🧠 SYSTEM DESIGN QUIZ
 Section: ${where}
 Source: cacti23/tracker → sysdesign/system-design.html, <section id="${cardId}">${id === cardId ? '' : ', the part under that heading'}
@@ -8067,13 +8111,7 @@ I want to meet the same concept many times through different scenarios. Example 
 - skip: show the ideal answer and explanation, then continue.
 If I ask my own question, answer it before continuing.
 
-📚 7. REVISION BANK
-- 🔒 My quiz files live in my PRIVATE GitHub repo cacti23/sd-quiz-private (attach it to this session; same folder layout). After each batch: update the files, run "python3 scripts/tracker.py" (rebuilds TRACKER.md), then commit and push to main.
-- File: sd-quiz-private/sd-question-bank.md. Read it before you start.
-- After each batch and each deep question, update it. For each question or concept: topic · date practised · what I misunderstood or need to reinforce · whether I've shown understanding across different scenarios.
-- Concepts I understood in 2 different scenarios → mark 🟢 learned.
-- Prioritise concepts that need more practice. No scores or grades.
-- Never claim you updated the file unless you actually did.
+${quizBank()}
 
 🏁 8. END-OF-SESSION SUMMARY (when I say "stop" or the session ends)
 1. Concepts covered.
@@ -8115,18 +8153,7 @@ Your priority is teaching, explaining and building my engineering intuition.
 - Default size 50. If the section is small, go deeper on each concept (new scenarios, edge cases) rather than repeat questions.
 - Extras beyond my notes are fine when they help. Tag them "➕ Beyond your notes".
 
-🧭 1a. PICK THE FLOW FIRST (before the concept list)
-- Always start by reading this topic's file in my private repo: sd-quiz-private/drills/questions/<section>.md. Then tell me in one line which flow this is and why.
-- 🆕 Flow 1 · Brand-new topic (no file yet): drill as usual, create the topic file (copy the header and card shape of an existing file) and save each batch with its grades.
-- 📦 Flow 2 · Ready-made topic (the file has cards with Drill 0 and Times asked 0, written before any drill): ask those unseen ready-made questions first, then add new ones for what they don't cover. Put my grade on the SAME card (Drill number, round, grade, Times asked 1, Last practised): never write a second copy of a ready-made question.
-- ➕ Flow 3 · Topic I already drilled (I paste this ⚡ Drill prompt again, and the file already has cards from a past drill; or I say "new questions only"): git pull, read the whole file, list what it already covers (concepts and angles, one line each), then write only questions on what is not covered or on a clearly new angle (a new story, new numbers, an incident, an interviewer's pushback). Never ask a question that is already in the file, and never a reworded old one. We do the drill together; when the drill is finished, add all the new cards to the same file in one go (in this flow that replaces "save after each batch").
-- 🔄 Run "git pull" in sd-quiz-private before you read or write any file: my hub's 🔒 My questions page also writes into the cards.
-- 📊 Card grades include my practice on that page (Grade, Times asked, Last practised, 🔁 redo, Rapid rows; a page ❌ is saved as 🔧). Use them to find my weak spots.
-- 💾 Flows 1 and 2: save after each batch (cards, bank, ledger, then tracker.py and push, see 7).
-- 🧱 Keep the card format the page reads: the file title "# 🗃️ Question bank · TAG · \`sd-slug (Topic name)\`", the 📅 and 📊 meta lines, each option on its own "A) …" line, and an answer that opens with "**X. …" (the right letter in bold).
-- 🔒 Revising old questions happens on my hub's 🔒 My questions page (I do it myself there, not in a drill thread), so a drill spends its slots on learning, apart from the 🔁 / 🔥 revision slots in section 2.
-
-📈 2. FOUR ROUNDS, EASY TO HARD
+${ownerFlows()}📈 2. FOUR ROUNDS, EASY TO HARD
 | Size | ⚡ Rapid | 🟢 Recall | 🟡 Connect | 🔴 Chains |
 | 50 | 40 | 20 | 10 | 2 chains × 10 steps |
 | 30 | 40 | 14 | 6 | 1 chain × 10 steps |
@@ -8225,19 +8252,7 @@ Your priority is teaching, explaining and building my engineering intuition.
 - stop: end the drill and show the summary.
 If I ask my own question, answer it before continuing.
 
-📚 7. REVISION BANK
-- 🔒 My drill files live in my PRIVATE GitHub repo cacti23/sd-quiz-private (attach it to this session; same folder layout). After each batch: update the files, run "python3 scripts/tracker.py" (rebuilds TRACKER.md), then commit and push to main.
-- File: sd-quiz-private/sd-drill-bank.md (drills only; the long quiz has its own bank). It holds only OPEN items, so it stays small. Read it before you start and follow its 🔑 Rules header.
-- One row per concept or fact (stable IDs like NET-C01), never one row per question. A repeat miss updates its row.
-- 🔑 Every keep-forever item gets a bank row: formulas in the 🧮 Formulas pile (IDs like API-M01), rules as concept rows, numbers as fact rows. Later drills ask them as a NEW scenario with new numbers, so I practise using them, not reciting them. 🪤 Traps come back as the tempting wrong option.
-- 🗃️ Question bank sd-quiz-private/drills/questions/<section>.md (one file per notes section, e.g. dm-databases.md; follow its header). After each batch, add ONE card per question: ID (e.g. DM-Q004), date, drill, round, concept ID, grade, times asked, last practised, 🔁 redo when ⚠️ / 🔧 / ⏭️, ⭐ core when it is a core idea (even if I got it right), and the full question word for word with its 🧩 facts and every option. End each card with a hidden answer: <details><summary>✅ Answer</summary> the ideal answer in the same story style as the explanation (data → what you notice → workload → pick; maths one step per line with units) </details>. Rapid answers go in the ⚡ Rapid answers block under the Rapid table. When an old question is asked again, update its card (times asked +1, last practised, grade, redo mark) instead of adding a new one. Rapid questions: one line each.
-- 🧭 Over time the question cards become the single source of truth: the ledger becomes an index that points to card IDs (put the card ID on each new ledger line). If the ledger, the cards and the bank disagree, the card wins.
-- 📒 Question ledger sd-quiz-private/drills/ledger.md: one line per question asked (date, drill, section, round, concept ID, short question, grade). Update it with the bank.
-- 🗂️ Section scoreboard (in the bank): one row per section drilled (🟥 / 🟨 / 🟩, last drilled, open rows, weakest). Update it at the end.
-- 🔁 Learned rows come back too: inside the 3 🔥 keep-warm slots, ask 1–2 rows from drills/learned.md whose Date is 10+ days ago, as a new scenario. Right → set its Date to today (next check in 10 days). Wrong → back into the bank as a concept row with Misses 1.
-- Pull only rows with Due ≤ today, oldest first, same section first. Miss → Due today; right → Due +7 days; 2/2 → move to drills/learned.md. Right first time → 🔥 keep-warm row, Due +14 days.
-- 🏁 At the end, write the drill's log (shape, result, 💡 remember list, per-question detail) to its own file sd-quiz-private/drills/drill-NN-<section>.md add one line to the bank's 📜 Drill index, and update the scoreboard. Never paste logs into the bank.
-- Update it after every batch and chain. Never claim you updated it unless you did.
+${drillBank()}
 
 🏁 8. END OF DRILL
 - 🗺️ Concept heatmap: each concept 🟢 / 🟡 / 🔴, with the trend vs last time for concepts drilled before (🔴→🟡), and how many rows moved to learned today.
@@ -8247,14 +8262,13 @@ If I ask my own question, answer it before continuing.
 - 🔑 Keep forever: one card with every 🔑 box from the drill in 4 groups (🧮 Formulas · 🧭 Decision rules · 🔢 Numbers to know · 🪤 Traps I fell into), one line each with this drill's example.
 - 💡 Remember from this drill: if I remember only 5 things, ranked, one sticky line each (principles and facts I didn't know or got wrong, e.g. "Silence = firewall, fast no = nobody listening, slow reply = server struggling"). What a principal would want me to still know in a month.
 - 📝 Update your notes: every fact or idea from this drill worth keeping in my notes, one line each, grouped by notes section (e.g. "AWS keeps 5 IPs per subnet", "NAT Gateway = private → out; Internet Gateway = public ↔ internet"). Check each against the notes page first and tag it ➕ missing or ✏️ there but unclear; leave out what the notes already say well. Put this list in ONE copy-ready block (a code block, so I can copy and paste it into my notes in one go), and include every 🔑 formula, decision rule and number from the Keep-forever card that my notes don't have yet.
-- 📤 Then offer to hand that list to my "Build system design notes" thread, which updates the notes page in a PR I approve.
-No score, no grade.`
+${ownerHandoff()}No score, no grade.`
 
   const copy = async (text, btn) => {
     try { await navigator.clipboard.writeText(text) } catch (e) {
       const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove()
     }
-    const was = btn.textContent; btn.textContent = btn.classList.contains('ico') ? '✓' : '✓ Copied: paste in the thread'; btn.classList.add('done')
+    const was = btn.textContent; btn.textContent = btn.classList.contains('ico') ? '✓' : (isOwner() ? '✓ Copied: paste in the thread' : '✓ Copied: paste it into ChatGPT, Claude or Gemini'); btn.classList.add('done')
     setTimeout(() => { btn.textContent = was; btn.classList.remove('done') }, 2500)
   }
   // Two modes per part: ⚡ Drill (fast, many small questions) and 🧠 Quiz me (the long, deep quiz)
@@ -8264,8 +8278,8 @@ No score, no grade.`
     b.onclick = e => { e.stopPropagation(); copy(prompt(where, cardId, id), b) }
     return b
   }
-  const DRILL_TIP = 'Copy a fast drill prompt: 20–50 small questions + scenarios in small steps'
-  const QUIZ_TIP = 'Copy the full quiz prompt: 20 quick checks + 5 deep questions'
+  const DRILL_TIP = 'Copies a prompt for a fast AI drill (20–50 small questions). Paste it into ChatGPT, Claude or Gemini.'
+  const QUIZ_TIP = 'Copies a prompt for a deep AI quiz (20 quick checks + 5 deep questions). Paste it into ChatGPT, Claude or Gemini.'
   cards.forEach(c => {
     const title = cardTitle(c), meta = c.querySelector(':scope > .meta'), whole = `${title} (whole card)`
     meta.appendChild(quizBtn('⚡ Drill this card', DRILL_TIP, drillPrompt, whole, c.id, c.id))

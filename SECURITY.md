@@ -15,6 +15,6 @@ You will get a reply within a few days.
 
 ## How your data is handled
 
-The app has no database and collects nothing. Progress stays in your browser's localStorage.
+The app has no database. It counts anonymous page views (Vercel Web Analytics: no cookies, no IDs) and nothing else. Progress stays in your browser's localStorage.
 If you sign in with GitHub, it syncs to a private gist in **your own** account, using a token
 that can only read and write gists. See `dsa/privacy.html` in the app (🔒 Privacy).

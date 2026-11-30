@@ -99,7 +99,8 @@ function setHubMode(m) {
   })
   // One search box: in System Design it searches the notes and glossary, elsewhere the problems.
   const search = document.getElementById('global-search-input')
-  if (search) search.placeholder = m === 'sd' ? '🔍 Search notes and terms…' : '🔍 Search problems…'
+  // Interviews and Jobs have no search of their own, so say plainly that the box searches DSA problems.
+  if (search) search.placeholder = m === 'sd' ? '🔍 Search notes and terms…' : m === 'dsa' ? '🔍 Search problems…' : '🔍 Search DSA problems…'
   // The System Design sidebar is drawn from the notes page, so load it as soon as the notebook
   // opens (from Paper Club too), not only when the notes themselves are shown.
   if (m === 'sd') {
