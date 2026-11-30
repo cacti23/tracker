@@ -59,13 +59,6 @@ var FocusCore = (function () {
     return { state: auto ? start(fresh, set, now) : fresh, rows: rows }
   }
 
-  // Pomodoros done away from the timer (another app, paper), added by hand: n rows of min minutes on day d.
-  function manual(d, n, min, task, now) {
-    var rows = []
-    for (var i = 0; i < n; i++) rows.push({ id: 'm' + now + '-' + i, type: 'focus', d: d, at: '', min: min, stand: false, done: true, manual: true, task: task || undefined })
-    return rows
-  }
-
   // The sit / walk / stand plan for one cycle, for the row of icons under the timer.
   function cycle(set) {
     var out = [], n = Math.max(1, Number(set.longEvery) || 4), w = Number(set.walkEvery) || 0
@@ -128,5 +121,5 @@ var FocusCore = (function () {
   function hm(min) { return min >= 60 ? Math.floor(min / 60) + 'h ' + (min % 60) + 'm' : min + 'm' }
 
   return { KEYS: KEYS, DEFAULTS: DEFAULTS, settings: settings, state: state, dur: dur, left: left, start: start, pause: pause,
-    setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, report: report, manual: manual, clock: clock, hm: hm }
+    setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, report: report, clock: clock, hm: hm }
 })()

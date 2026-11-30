@@ -136,11 +136,10 @@ test('the focus log, tasks and settings sync to GitHub; the running timer stays 
   assert.match(main, /deepKeys: \{ 'focus-tasks-v1': 'id' \}/)
 })
 
-test('pomodoros added by hand count like timed ones, and alike ones stay separate', () => {
-  const rows = C.manual('2026-11-30', 4, 25, 'POTD', 1000)
-  assert.equal(new Set(rows.map(r => r.id)).size, 4, 'own ids, so a sync union never folds them into one')
-  const r = C.report(rows, new Date(2026, 10, 30, 12).getTime())
-  assert.deepEqual([r.today.sessions, r.today.focusMin, r.streak], [4, 100, 1])
+// Adi, 2026-11-30: History fills itself; no form to add pomodoros by hand.
+test('no add-by-hand form: History is filled by the timer only', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'apps', 'focus.html'), 'utf8')
+  assert.doesNotMatch(html, /add-past|Add pomodoros/)
 })
 
 test('history: streak counts days in a row, and today still empty does not break it', () => {
