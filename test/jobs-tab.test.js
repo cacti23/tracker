@@ -75,13 +75,13 @@ test('Job sites filters, and My applications adds, re-statuses and deletes a job
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     await page.goto(base + '/jobs/jobs.html')
-    const all = await page.$$eval('.src', a => a.length)
+    const all = await page.$$eval('#tiers .src', a => a.length)
     await page.click('#where button[data-v="ww"]')
-    const ww = await page.$$eval('.src', a => a.length)
+    const ww = await page.$$eval('#tiers .src', a => a.length)
     assert.ok(ww > 0 && ww < all, 'the worldwide filter narrows the list')
     assert.equal(await page.evaluate(() => location.hash), '#ww')
     await page.click('#kind button[data-v="alert"]')
-    assert.ok(await page.$$eval('.src', a => a.length) <= 3)
+    assert.ok(await page.$$eval('#tiers .src', a => a.length) <= 3)
 
     await page.goto(base + '/jobs/applications.html')
     await page.fill('#f-company', 'Acme')
@@ -103,4 +103,9 @@ test('Job sites filters, and My applications adds, re-statuses and deletes a job
     assert.equal(await page.evaluate(() => localStorage.getItem('jobs-applications-v1')), '{}')
     assert.deepEqual(errors, [])
   } finally { await browser.close(); server.close() }
+})
+
+test('Job sites keeps a 🧰 tools card with JobHacker and the build-our-own idea (Adi, 2026-11-30)', () => {
+  const page = fs.readFileSync(path.join(ROOT, 'jobs', 'jobs.html'), 'utf8')
+  assert.match(page, /id="kit"[\s\S]*href="https:\/\/jobhacker\.space\/"[\s\S]*Idea for later/)
 })
