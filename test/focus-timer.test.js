@@ -196,3 +196,11 @@ test('the beat lands on the block end, so the alarm is not up to a second late',
   assert.equal(delay, 370, 'next beat waits for the end time\'s whole second')
   assert.ok(posted >= 2)
 })
+
+test('Pause keeps the mode colour in a break, never the filled-button text colour', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'apps', 'focus.css'), 'utf8')
+  // A break-only colour rule on .start outranks .start.on, so the outlined Pause went dark (dark theme)
+  // or white (light theme) on a see-through button.
+  assert.doesNotMatch(css, /body\.mode-(short|long) \.start(?!\.on|:not)[^{]*\{[^}]*color/)
+  assert.match(css, /\.start\.on \{[^}]*color: var\(--mode\)/)
+})
