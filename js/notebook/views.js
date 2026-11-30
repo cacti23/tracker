@@ -437,6 +437,7 @@ function loadDashboard() {
           '<span title="Cold-solve queue: questions due to (re)code from scratch">⌨️ <strong id="due-code-count">' + codeDue + '</strong> to code</span>' +
           '<span>' + streakText + '</span>' +
         '</div>' +
+        _dashBackupNudge(totalSolved) +
       '</div>' +
       '<div class="dash-daily" id="daily-question-panel"></div>' +
     '</section>'
@@ -463,6 +464,17 @@ function loadDashboard() {
         '</button>'
     }).join('') + '</div>'
   _renderQuickPractice()
+}
+
+// Someone with real progress and no sign-in has one copy, in this browser: clearing site data
+// loses it. Derived from the data (solved count + no token), so there is nothing to dismiss.
+function _dashBackupNudge(solved) {
+  let signedIn = false
+  try { signedIn = !!localStorage.getItem('tracker-sync-token') } catch (e) {}
+  if (signedIn || solved < 10) return ''
+  return '<p class="dash-backup">💾 Your ' + solved + ' solved problems live only in this browser. ' +
+    '<button type="button" class="dash-link" data-click="DataSync.account">Sign in with GitHub</button> or ' +
+    '<button type="button" class="dash-link" data-click="loadEmbed" data-args="' + Actions.attrArgs(['privacy']) + '">download a backup</button>.</p>'
 }
 
 // First-run panel for someone who has not touched a question yet. Shown while that is true,
