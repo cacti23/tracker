@@ -317,9 +317,10 @@ window.addEventListener('message', e => { if (e.origin === location.origin && e.
 // ─── Clock ──────────────────────────────────────────────────────────────────
 // A worker's timer keeps firing every second in a background tab, where the page's own timers are
 // slowed to once a minute; so the alarm rings on time while you are reading in another tab.
-let seconds = 0
+let seconds = 0, beats = null
 function onTick() {
   const s = st(), cfg = set()
+  if (beats) beats.postMessage(s.status === 'running' ? s.endAt : 0)
   if (s.status === 'running') {
     const left = s.endAt - Date.now()
     if (left <= 0) return finishIfDue()
@@ -332,7 +333,7 @@ function onTick() {
   }
   draw()
 }
-try { new Worker('focus-tick.js').onmessage = onTick } catch (e) { setInterval(onTick, 1000) }
+try { beats = new Worker('focus-tick.js'); beats.onmessage = onTick } catch (e) { setInterval(onTick, 1000) }
 window.addEventListener('storage', e => { if (e.key && e.key.startsWith('focus-')) { draw(); if (e.key !== K.state) drawTasks() } })
 document.addEventListener('pointerdown', audio, { once: true })
 draw()
