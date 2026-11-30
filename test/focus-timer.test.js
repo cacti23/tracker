@@ -185,3 +185,14 @@ test('the focus page has its own tomato favicon, not the hub one', () => {
   assert.match(html, /<link rel="icon" href="\.\.\/icons\/focus\.svg"/)
   assert.ok(fs.existsSync(path.join(ROOT, 'icons', 'focus.svg')))
 })
+
+test('the beat lands on the block end, so the alarm is not up to a second late', () => {
+  const vm = require('vm')
+  const src = fs.readFileSync(path.join(ROOT, 'apps', 'focus-tick.js'), 'utf8')
+  let now = 10000, delay = null, posted = 0
+  const box = { Date: { now: () => now }, postMessage: () => posted++, clearTimeout () {}, setTimeout: (f, ms) => { delay = ms } }
+  vm.runInNewContext(src, box)
+  box.onmessage({ data: now + 25 * 60000 + 370 })
+  assert.equal(delay, 370, 'next beat waits for the end time\'s whole second')
+  assert.ok(posted >= 2)
+})
