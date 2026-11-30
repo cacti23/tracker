@@ -75,7 +75,7 @@ const EMBEDS = {
   postmortems: { view: 'view-page',  frame: 'page-frame',    title: '🔥 Postmortems', src: 'papers/postmortems.html' },
   // Owner only: the page reads the questions from the private repo cacti23/sd-quiz-private.
   myquestions: { view: 'view-page',  frame: 'page-frame',    title: '🔒 My questions', src: 'sysdesign/my-questions.html' },
-  howto:      { view: 'view-page',    frame: 'page-frame',    title: '📖 How to use the DSA tracker', src: 'dsa/how-to-use.html' },
+  howto:      { view: 'view-page',    frame: 'page-frame',    title: '📖 How to use Interview Prep Hub', src: 'dsa/how-to-use.html' },
   jobs:       { view: 'view-page',    frame: 'page-frame',    title: '🔎 Job sites',    src: 'jobs/jobs.html', hub: 'jobs' },
   applications: { view: 'view-page',  frame: 'page-frame',    title: '📋 My applications', src: 'jobs/applications.html', hub: 'jobs' },
   jobfeed:    { view: 'view-page',    frame: 'page-frame',    title: '📡 Fresh feed',   src: 'jobs/feed.html', hub: 'jobs' },
@@ -140,7 +140,7 @@ function renderSdTree() {
     if (g) _sdTree.open = g.key
   }
   let html = '<div class="sd-by" role="group" aria-label="Order the lessons">' +
-    [['topics', 'By topic'], ['courses', 'By course']].map(([k, label]) =>
+    [['topics', 'By topic'], ['courses', 'Recommended flow']].map(([k, label]) =>
       '<button type="button" aria-pressed="' + (k === by) + '" data-click="sdTreeBy" data-args="' + Actions.attrArgs([k]) + '">' + label + '</button>').join('') +
     '</div>' +
     '<input type="search" class="form-control form-control-sm sd-filter" placeholder="Filter lessons" aria-label="Filter lessons" autocomplete="off" value="' + escHtml(_sdTree.filter) + '" data-input="sdTreeFilter" data-args=\'["$value"]\'>'
@@ -153,8 +153,6 @@ function renderSdTree() {
         ' data-click="sdOpenCard" data-args="' + Actions.attrArgs([by, g.key, c.id]) + '">' + escHtml(c.title) + '</button>').join('') +
     '</div>'
   }
-  html += '<button type="button" class="nav-link" id="nav-sd-map" data-click="sdOpenCard" data-args="' + Actions.attrArgs(['map']) + '">' +
-    '<span class="nav-topic-icon" aria-hidden="true">🗺️</span><span class="nav-topic-label">AWS map</span></button>'
   box.innerHTML = html
   _applySdFilter()
 }
@@ -207,7 +205,7 @@ function sdOpenCard(view, groupKey, cardId) {
   _sdTree.open = groupKey
   renderSdTree()
 }
-// "All notes": every topic (or the whole course), from the top
+// "All notes": every topic (or the whole recommended flow), from the top
 function sdAllNotes() {
   loadEmbed('sysdesign')
   const nav = _sdNav()

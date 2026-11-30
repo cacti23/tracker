@@ -14,7 +14,7 @@ const JOB_KINDS = { vc: '💰 Funded startups', board: '📋 Job boards', alert:
 
 const JOB_SOURCES = [
   // 💎 Tier 1: company pages and investor portfolio boards
-  { t: 1, k: 'board', n: 'Google Careers', f: ['on'], w: 'The main target. Set the location to India.', u: 'https://www.google.com/about/careers/applications/jobs/results/?location=India' },
+  { t: 1, k: 'board', n: 'Google Careers', f: ['on'], w: "Google's own job site. Set the location to India.", u: 'https://www.google.com/about/careers/applications/jobs/results/?location=India' },
   { t: 1, k: 'vc', n: 'YC jobs in India', f: ['in', 'on'], w: 'Y Combinator startups hiring in India. Skip posts tagged "Remote (US)".', u: 'https://www.ycombinator.com/jobs/location/india' },
   { t: 1, k: 'vc', n: 'a16z portfolio', f: ['ww', 'in', 'on'], w: '18k+ jobs at Andreessen Horowitz startups, Bengaluru roles included.', v: 'Location and Remote filters.', u: 'https://jobs.a16z.com' },
   { t: 1, k: 'vc', n: 'Sequoia portfolio', f: ['ww', 'on'], w: 'Jobs at Sequoia-backed companies.', v: 'Location and Remote filters.', u: 'https://jobs.sequoiacap.com/jobs/' },

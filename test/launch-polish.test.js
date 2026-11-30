@@ -33,7 +33,7 @@ test('feedback goes through a Google Form, and no email address is printed on th
 })
 
 test('page titles match the sidebar names', () => {
-  assert.match(read('dsa/how-to-use.html'), /<title>How to use the DSA tracker<\/title>/)
+  assert.match(read('dsa/how-to-use.html'), /<title>How to use Interview Prep Hub<\/title>/)
   assert.match(read('visuals/visuals.html'), /<title>DSA Visuals<\/title>/)
 })
 
