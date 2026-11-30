@@ -1,0 +1,69 @@
+'use strict'
+// 15 Dec 2026 public launch review: what a stranger sees must not be Adi's own workflow.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('fs')
+const path = require('path')
+const { startServer, openBrowser, ROOT, SKIP } = require('./prod-server')
+const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
+
+// The 🧠 Quiz / ⚡ Drill buttons copy a prompt. Only Adi's signed-in browser gets the steps that
+// use his private repo; a visitor's prompt keeps its revision list in the AI chat itself.
+async function copiedPrompts(owner) {
+  const { server, base } = await startServer()
+  const { browser, context } = await openBrowser()
+  try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
+    if (owner) await context.addInitScript(() => localStorage.setItem('tracker-sync-login', 'cacti23'))
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.goto(base + '/sysdesign/system-design.html')
+    const out = []
+    for (const label of ['⚡ Drill this card', '🧠 Quiz me on this card']) {
+      await page.locator('button.quiz-btn', { hasText: label }).first().click()
+      out.push(await page.evaluate(() => navigator.clipboard.readText()))
+    }
+    assert.deepEqual(errors, [])
+    return out
+  } finally { await browser.close(); server.close() }
+}
+
+test('a visitor\'s copied quiz and drill prompts never mention the private repo', { skip: SKIP }, async () => {
+  for (const text of await copiedPrompts(false)) {
+    assert.ok(text.length > 5000)
+    assert.doesNotMatch(text, /sd-quiz-private|Build system design notes|\$\{/)
+    assert.match(text, /REVISION BANK\n- Keep a running revision list in this chat/)
+  }
+})
+
+test('the owner still gets the private-repo prompts', { skip: SKIP }, async () => {
+  const [drill, quiz] = await copiedPrompts(true)
+  assert.match(drill, /PICK THE FLOW FIRST/)
+  assert.match(drill, /sd-quiz-private\/sd-drill-bank\.md/)
+  assert.match(quiz, /sd-quiz-private\/sd-question-bank\.md/)
+})
+
+test('the Interviews log speaks to visitors, not to its author', () => {
+  const html = read('google/google-onsite-log.html')
+  for (const own of ['to add<', 'Not added<', 'failed your Step', 'Target level for this prep', 'SDE2 → L3/L4']) {
+    assert.ok(!html.includes(own), own)
+  }
+})
+
+test('personal pages are kept out of search engines', () => {
+  for (const p of ['apps/gym-5day.html', 'apps/habits.html', 'sysdesign/my-questions.html']) {
+    assert.match(read(p), /<meta name="robots" content="noindex">/, p)
+    assert.ok(!read('sitemap.xml').includes(p), p)
+  }
+  assert.ok(!fs.existsSync(path.join(ROOT, 'docs/workout-plan-review.md')))
+})
+
+test('page counts load only on the live site, top window, same origin', () => {
+  const js = read('js/analytics.js')
+  assert.match(js, /\.vercel\\\.app\$/)
+  assert.match(js, /window\.top !== window/)
+  assert.match(js, /'\/_vercel\/insights\/script\.js'/)
+  assert.match(read('sw.js'), /startsWith\('\/_vercel\/'\)\) return/)
+  assert.match(read('index.html'), /<script src="js\/analytics\.js" defer><\/script>/)
+})
