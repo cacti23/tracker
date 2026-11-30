@@ -99,7 +99,7 @@ test('Finish At counts the pomodoros left on open tasks plus the breaks between 
 
 test('the hub has the corner timer and keeps it outside the notebooks', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-  assert.match(html, /id="focus-fab"/)
+  assert.match(html, /id="focus-fab-time"/, 'the countdown shows on the Study tools corner button')
   assert.match(html, /<iframe id="focus-frame"/)
   assert.match(html, /<script src="js\/focus-shell\.js"><\/script>/)
   assert.match(html, /id="nav-focus"(?![^>]*data-hub)/, 'a common tool: no data-hub, so both notebooks show it')
@@ -110,4 +110,19 @@ test('the hub has the corner timer and keeps it outside the notebooks', () => {
 test('focus data stays on this device (not in the synced keys)', () => {
   const main = fs.readFileSync(path.join(ROOT, 'js', 'notebook', 'main.js'), 'utf8')
   assert.doesNotMatch(main, /focus-(log|state|tasks|settings)/)
+})
+
+test('history: streak counts days in a row, and today still empty does not break it', () => {
+  const now = new Date(2026, 10, 30, 8, 0).getTime()
+  const row = (d, min) => ({ type: 'focus', d, at: '09:00', min, stand: false, done: true })
+  const log = [row('2026-11-27', 25), row('2026-11-28', 25), row('2026-11-29', 50), row('2026-11-25', 25)]
+  let r = C.report(log, now)
+  assert.equal(r.streak, 3, '27, 28, 29 in a row; 30 not started yet')
+  assert.equal(r.weekMin, 125)
+  assert.equal(r.totalMin, 125)
+  assert.deepEqual(plain(r.days.map(d => d.d)), ['2026-11-29', '2026-11-28', '2026-11-27', '2026-11-25'], 'newest first')
+  r = C.report(log.concat(row('2026-11-30', 25)), now)
+  assert.equal(r.streak, 4)
+  assert.equal(r.today.focusMin, 25)
+  assert.equal(C.report([row('2026-11-27', 25)], now).streak, 0, 'a missed day resets it')
 })

@@ -63,6 +63,9 @@ function toggle() {
 function finish(complete) {
   const s = st(), now = Date.now()
   const out = C.advance(s, set(), now, complete)
+  // Each focus row also keeps the active task's name, so the history says what the time went to.
+  const active = tasks().find(t => t.id === load(K.active, null))
+  out.rows.forEach(r => { if (r.type === 'focus' && active) r.task = active.title })
   if (out.rows.length) save(K.log, load(K.log, []).concat(out.rows))
   // The active task gets its pomodoro when a focus block really ran out, as on pomofocus.
   if (complete && s.mode === 'focus') {
@@ -126,13 +129,48 @@ function draw() {
     return '<span class="' + cls + '" title="Pomodoro ' + c.n + (c.kind === 'stand' ? ', standing' : ', sitting') + '">' + CYCLE_ICON[c.kind] + '</span>'
   }).join('')
 
-  $('today').textContent = today.sessions
-    ? 'Today: ' + C.hm(today.focusMin) + ' focus · ' + today.sessions + ' 🍅' + (today.standMin ? ' · ' + C.hm(today.standMin) + ' standing' : '') + (today.walks ? ' · ' + today.walks + ' 🚶' : '')
-    : 'Today: no focus yet. Logged by itself when a pomodoro ends.'
+  drawStats(log)
   if (document.body.classList.contains('embedded')) document.title = 'Focus timer'
   else document.title = C.clock(left) + ' - ' + (s.mode === 'focus' ? 'Time to focus!' : 'Time for a break!')
   drawFinish()
 }
+
+let statsKey = ''
+function drawStats(log) {
+  const r = C.report(log, Date.now())
+  const key = JSON.stringify([r.streak, r.today.focusMin, r.weekMin, r.totalMin])
+  if (key === statsKey) return
+  statsKey = key
+  const tile = (v, label) => '<div class="stat"><b>' + v + '</b><span>' + label + '</span></div>'
+  $('stats').innerHTML = tile('🔥 ' + r.streak, r.streak === 1 ? 'day streak' : 'days streak') + tile(C.hm(r.today.focusMin), 'today · ' + r.today.sessions + ' 🍅') +
+    tile(C.hm(r.weekMin), 'last 7 days') + tile(C.hm(r.totalMin), 'all time')
+  drawHistory(r)
+}
+let histAll = false
+function dayName(d) {
+  const today = LocalDate.key(), yest = LocalDate.key(LocalDate.addDays(new Date(), -1))
+  if (d === today) return 'Today'
+  if (d === yest) return 'Yesterday'
+  const [y, m, n] = d.split('-').map(Number)
+  return new Date(y, m - 1, n).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+}
+function drawHistory(r) {
+  const box = $('history')
+  if (!r.days.length) { box.innerHTML = '<p class="hist-empty">Nothing yet. Each pomodoro adds itself here when it ends.</p>'; return }
+  const open = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.d))
+  const max = Math.max(...r.days.map(d => d.focusMin), 1)
+  const shown = histAll ? r.days : r.days.slice(0, 14)
+  box.innerHTML = shown.map(d =>
+    '<details class="day" data-d="' + esc(d.d) + '"' + (open.has(d.d) ? ' open' : '') + '><summary>' +
+    '<span class="d-name">' + esc(dayName(d.d)) + '</span><span class="d-bar"><i style="width:' + Math.round(d.focusMin / max * 100) + '%"></i></span>' +
+    '<span class="d-sum">' + C.hm(d.focusMin) + ' · ' + d.sessions + ' 🍅' + (d.walks ? ' · ' + d.walks + ' 🚶' : '') + (d.standMin ? ' · 🧍 ' + C.hm(d.standMin) : '') + '</span></summary><ul>' +
+    d.rows.map(x => x.type === 'walk'
+      ? '<li' + (x.done ? '' : ' class="skip"') + '><span class="at">' + esc(x.at) + '</span>🚶 ' + (x.done ? 'Walk break' : 'Walk skipped') + '</li>'
+      : '<li' + (x.done ? '' : ' class="skip"') + '><span class="at">' + esc(x.at) + '</span>' + (x.stand ? '🧍' : '🍅') + ' ' + x.min + 'm' + (x.task ? ' · ' + esc(x.task) : '') + (x.done ? '' : ' (stopped early)') + '</li>').join('') +
+    '</ul></details>').join('') +
+    (r.days.length > 14 ? '<button type="button" class="hist-more" id="hist-more">' + (histAll ? 'Show fewer' : 'Show all ' + r.days.length + ' days') + '</button>' : '')
+}
+$('history').addEventListener('click', e => { if (e.target.id === 'hist-more') { histAll = !histAll; statsKey = ''; draw() } })
 
 function drawFinish() {
   const f = C.finishAt(tasks(), set(), st(), Date.now()), box = $('finish')

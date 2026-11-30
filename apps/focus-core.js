@@ -89,6 +89,27 @@ var FocusCore = (function () {
     return out
   }
 
+  // Everything the history needs, from the log alone: each day newest first, the streak (days in a row
+  // with at least one pomodoro, counted from today, or from yesterday while today is still empty),
+  // and totals for today, the last 7 days and all time.
+  function report(log, now) {
+    var byDay = {}
+    log.forEach(function (r) { (byDay[r.d] = byDay[r.d] || []).push(r) })
+    var days = Object.keys(byDay).sort().reverse().map(function (d) {
+      return assign(day(log, d), { d: d, rows: byDay[d].slice().sort(function (a, b) { return a.at < b.at ? -1 : 1 }) })
+    })
+    var today = LocalDate.key(new Date(now))
+    var has = function (d) { return !!byDay[d] && day(log, d).sessions > 0 }
+    var streak = 0, cur = new Date(now)
+    if (!has(today)) cur = LocalDate.addDays(cur, -1)
+    while (has(LocalDate.key(cur))) { streak++; cur = LocalDate.addDays(cur, -1) }
+    var weekMin = 0
+    for (var i = 0; i < 7; i++) weekMin += day(log, LocalDate.key(LocalDate.addDays(new Date(now), -i))).focusMin
+    var totalMin = 0
+    log.forEach(function (r) { if (r.type === 'focus') totalMin += r.min })
+    return { today: day(log, today), streak: streak, weekMin: weekMin, totalMin: totalMin, days: days }
+  }
+
   function clock(ms) {
     var s = Math.ceil(ms / 1000)
     return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0')
@@ -96,5 +117,5 @@ var FocusCore = (function () {
   function hm(min) { return min >= 60 ? Math.floor(min / 60) + 'h ' + (min % 60) + 'm' : min + 'm' }
 
   return { KEYS: KEYS, DEFAULTS: DEFAULTS, settings: settings, state: state, dur: dur, left: left, start: start, pause: pause,
-    setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, clock: clock, hm: hm }
+    setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, report: report, clock: clock, hm: hm }
 })()

@@ -1,9 +1,9 @@
-// 🍅 The hub's side of the focus timer: the corner button with the live countdown, and the panel that
-// holds apps/focus.html. The timer itself lives in that page and in localStorage (focus-state-v1);
+// 🍅 The hub's side of the focus timer: the countdown and streak on the 🧰 Study tools corner button,
+// and the panel that holds apps/focus.html. The timer itself lives in that page and in localStorage (focus-state-v1);
 // this file only reads the state, so the corner and the tab title show the same time as the timer.
 (function () {
   'use strict'
-  var fab = document.getElementById('focus-fab'), panel = document.getElementById('focus-panel')
+  var fab = document.getElementById('study-tools-toggle'), panel = document.getElementById('focus-panel')
   var frame = document.getElementById('focus-frame'), time = document.getElementById('focus-fab-time')
   if (!fab || !panel || !frame) return
   var ICON = { focus: '🍅', short: '☕', long: '🛋' }
@@ -14,7 +14,6 @@
   function ensureFrame() { if (!frame.getAttribute('src')) frame.setAttribute('src', 'apps/focus.html') }
   function show(open) {
     panel.hidden = !open
-    fab.setAttribute('aria-expanded', String(open))
     if (open) ensureFrame()
   }
 
@@ -24,17 +23,30 @@
     var left = s.status === 'running' ? Math.max(0, s.endAt - Date.now()) : s.status === 'paused' ? s.leftMs : 0
     var sec = Math.ceil(left / 1000), clock = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
     var icon = s.walk ? '🚶' : mode === 'focus' && s.stand ? '🧍' : ICON[mode] || '🍅'
-    fab.dataset.mode = on ? mode : ''
-    fab.dataset.status = s.status || 'idle'
-    fab.querySelector('.ff-icon').textContent = on ? icon : '🍅'
+    if (on) { fab.dataset.mode = mode; fab.dataset.status = s.status } else { delete fab.dataset.mode; delete fab.dataset.status }
+    fab.querySelector('.ff-icon').textContent = on ? icon : '🧰'
     time.textContent = on ? (s.status === 'paused' ? '⏸ ' : '') + clock : ''
-    fab.title = on ? 'Focus timer: ' + clock + ' left' : 'Focus timer'
+    fab.title = on ? 'Study tools (T) · focus timer: ' + clock + ' left' : 'Study tools (T)'
+    var live = document.getElementById('st-focus-live')
+    if (live) live.textContent = on ? clock : ''
+    stats()
     var base = document.title.replace(PREFIX, '')
     document.title = s.status === 'running' ? icon + ' ' + clock + ' · ' + base : base
     if (s.status === 'running') ensureFrame()
   }
 
-  fab.addEventListener('click', function () { show(panel.hidden) })
+  // The streak and today's hours, on top of the Study tools list, so they show from every notebook.
+  var statsKey = ''
+  function stats() {
+    var box = document.getElementById('st-focus-stats'), log
+    try { log = JSON.parse(localStorage.getItem('focus-log-v1')) || [] } catch (e) { log = [] }
+    if (!box || typeof FocusCore === 'undefined') return
+    var key = log.length + LocalDate.key()
+    if (key === statsKey) return
+    statsKey = key
+    var r = FocusCore.report(log, Date.now())
+    box.textContent = r.today.sessions || r.streak ? '🔥 ' + r.streak + ' · ' + FocusCore.hm(r.today.focusMin) + ' today' : ''
+  }
   var nav = document.getElementById('nav-focus')
   if (nav) nav.addEventListener('click', function () { show(true) })
   document.getElementById('focus-panel-close').addEventListener('click', function () { show(false) })

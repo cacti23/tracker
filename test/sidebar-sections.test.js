@@ -23,22 +23,20 @@ function sections() {
 
 // Adi, 2026-11-27 (navigation redesign): the main content comes first. Dashboard, then the topics,
 // then the study tools, which stay visible (they were moved out of a closed box on purpose, #268).
-test('DSA sidebar: Dashboard first, then Topics, then Study tools', () => {
+test('DSA sidebar: Dashboard first, then Topics (the study tools moved to the corner)', () => {
   const ids = Object.keys(sections()).filter(id => sections()[id].hub === 'dsa')
   assert.strictEqual(ids[0], 'nav-dashboard')
-  assert.ok(nav.indexOf('<div id="nav-topics"') < nav.indexOf('>Study tools</p>'), 'topics before tools')
-  assert.ok(nav.indexOf('id="nav-sd-tree"') < nav.indexOf('>Study tools</p>'), 'SD lessons before tools')
+  assert.ok(!nav.includes('>Study tools</p>'))
   assert.ok(!nav.includes('nav-howto'))
 })
 
-test('one Study tools heading: DSA items, System Design items, and Study Sites in both', () => {
-  const s = sections()
-  assert.match(nav, /<p class="sidebar-section-label">Study tools<\/p>/)
-  for (const id of ['nav-thoughts', 'nav-jsbuiltins', 'nav-visuals']) assert.deepStrictEqual([s[id].label, s[id].hub], ['Study tools', 'dsa'], id)
-  for (const id of ['nav-papers', 'nav-postmortems']) assert.deepStrictEqual([s[id].label, s[id].hub], ['Study tools', 'sd'], id)
-  assert.deepStrictEqual([s['nav-sites'].label, s['nav-sites'].hub], ['Study tools', null])
-  assert.match(nav, /<span class="nav-topic-label">DSA Visuals<\/span>/)
-  assert.ok(!/>Resources</.test(nav), 'no separate Resources heading')
+test('the corner list: DSA tools, System Design tools, and the common ones in both', () => {
+  const dock = HTML.slice(HTML.indexOf('<div id="study-tools" class="study-tools corner-dock">'))
+  const hub = id => { const m = dock.match(new RegExp('<button type="button" id="' + id + '"([^>]*)>')); const h = m[1].match(/data-hub="([a-z]+)"/); return h ? h[1] : null }
+  for (const id of ['nav-thoughts', 'nav-jsbuiltins', 'nav-visuals']) assert.strictEqual(hub(id), 'dsa', id)
+  for (const id of ['nav-papers', 'nav-postmortems', 'nav-myquestions']) assert.strictEqual(hub(id), 'sd', id)
+  for (const id of ['nav-focus', 'nav-sites']) assert.strictEqual(hub(id), null, id)
+  assert.match(dock, /<span class="nav-topic-label">DSA Visuals<\/span>/)
 })
 
 // Adi, 2026-11-26: a real interview loop mixes DSA, HLD, LLD and behavioral rounds, so interview
@@ -61,13 +59,17 @@ test('Privacy is in the sidebar footer with the "we collect nothing" line', () =
   assert.match(footer, /We collect nothing\. Your progress stays in your browser and your own GitHub\./)
 })
 
-// Adi, 2026-11-29: study tools are always one click away: a button pinned to the bottom of the
-// sidebar nav pops the list up, instead of the list sitting below every lesson.
-test('Study tools sit in a dock: a pinned toggle opens the list above it', () => {
-  const dock = nav.slice(nav.indexOf('<div id="study-tools"'))
-  assert.ok(dock.indexOf('>Study tools</p>') < dock.indexOf('id="study-tools-toggle"'), 'list, then the toggle')
+// Adi, 2026-11-30: every study tool sits behind one bottom-right corner button, outside the sidebar,
+// so it is one click (or hover, or T) away from any notebook. Section tools show only in their notebook.
+test('Study tools live in the bottom-right corner, not in the sidebar', () => {
+  assert.ok(!nav.includes('id="study-tools"'), 'no dock in the sidebar any more')
+  const dock = HTML.slice(HTML.indexOf('<div id="study-tools" class="study-tools corner-dock">'))
+  assert.ok(dock.length < HTML.length, 'the corner dock exists')
+  assert.ok(dock.indexOf('id="nav-focus"') < dock.indexOf('id="nav-sites"'), 'common tools first')
+  assert.ok(dock.indexOf('id="nav-sites"') < dock.indexOf('id="nav-thoughts"'), 'then the notebook tools')
   assert.match(dock, /id="study-tools-toggle"[^>]*data-click="toggleStudyTools"[^>]*aria-expanded="false"[^>]*aria-controls="study-tools-panel"/)
-  assert.match(HTML, /\.study-tools \{ position: sticky; bottom:/)
+  assert.match(HTML, /#study-tools\.corner-dock \{ position: fixed; right: 1\.5rem; bottom: 1\.5rem;/)
+  assert.match(HTML, /body:not\(\[data-hub-mode="sd"\]\) #study-tools \[data-hub="sd"\]/, 'SD tools only in System Design')
   assert.match(HTML, /\.study-tools:has\(\.study-tools-toggle\[aria-expanded="true"\]\) \.study-tools-panel \{ display: block;/)
   assert.match(HTML, /_rememberAppsOpen, toggleStudyTools,/, 'action is registered')
 })
