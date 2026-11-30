@@ -79,7 +79,7 @@ document.addEventListener('keydown', e => {
   const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')
   if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 't') {
     const dock = document.getElementById('study-tools')
-    if (dock && dock.offsetParent) toggleStudyTools()
+    if (dock && dock.getClientRects().length) toggleStudyTools()
   }
 })
 function _rememberAppsOpen(open) { try { localStorage.setItem('dsa-sidebar-apps-open', open ? '1' : '0') } catch (e) {} }

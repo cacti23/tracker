@@ -1,0 +1,128 @@
+'use strict'
+// 🍅 Focus timer (Adi, 2026-11-30): the pomofocus timer, a log that writes itself, and his
+// standing-desk cycle (sit for 3 pomodoros, walk, stand for the 4th, long break).
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('fs')
+const path = require('path')
+const vm = require('vm')
+
+const ROOT = path.join(__dirname, '..')
+function core() {
+  const sb = {}
+  vm.createContext(sb)
+  for (const f of ['js/dates.js', 'apps/focus-core.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sb)
+  return vm.runInContext('FocusCore', sb)
+}
+const C = core()
+// Values made in the vm sandbox have its prototypes, so compare them as plain data.
+const plain = v => JSON.parse(JSON.stringify(v))
+const MIN = 60000
+
+// Runs one focus block to its end and returns the next state and the rows it logged.
+function runFocus(s, set, now) {
+  s = C.start(s, set, now)
+  return C.advance(s, set, now + set.focus * MIN, true)
+}
+
+test('defaults match pomofocus: 25 / 5 / 15, long break every 4', () => {
+  const set = C.settings()
+  assert.deepEqual([set.focus, set.short, set.long, set.longEvery], [25, 5, 15, 4])
+})
+
+test('the cycle is sit, sit, sit, walk break, stand, then a long break', () => {
+  const set = C.settings()
+  assert.deepEqual(plain(C.cycle(set).map(c => c.kind)), ['sit', 'sit', 'sit', 'walk', 'stand'])
+  let s = C.state(), now = new Date(2026, 10, 30, 9, 0).getTime()
+  const seen = []
+  for (let i = 0; i < 4; i++) {
+    seen.push(s.stand ? 'stand' : 'sit')
+    const out = runFocus(s, set, now); now += set.focus * MIN
+    s = out.state
+    seen.push(s.mode + (s.walk ? '+walk' : ''))
+    s = C.advance(C.start(s, set, now), set, now + C.dur(s.mode, set), true).state
+    now += C.dur(s.mode, set)
+  }
+  assert.deepEqual(seen, ['sit', 'short', 'sit', 'short', 'sit', 'short+walk', 'stand', 'long'])
+  assert.equal(s.round, 0, 'a long break starts a fresh cycle')
+  assert.equal(s.stand, false)
+})
+
+test('every finished pomodoro logs itself on the day it started, even past midnight', () => {
+  const set = C.settings()
+  const start = new Date(2026, 10, 30, 23, 50).getTime()
+  const out = runFocus(C.state(), set, start)
+  assert.equal(out.rows.length, 1)
+  assert.deepEqual(plain(out.rows[0]), { type: 'focus', d: '2026-11-30', at: '23:50', min: 25, stand: false, done: true })
+})
+
+test('a skipped pomodoro logs the whole minutes it ran; one never started logs nothing', () => {
+  const set = C.settings(), now = Date.now()
+  const s = C.start(C.state(), set, now)
+  const out = C.advance(s, set, now + 10 * MIN + 30000, false)
+  assert.equal(out.rows[0].min, 10)
+  assert.equal(out.rows[0].done, false)
+  assert.equal(C.advance(C.state(), set, now, false).rows.length, 0)
+})
+
+test('walk breaks log whether you walked or skipped it', () => {
+  const set = C.settings(), now = Date.now()
+  const walk = C.state({ mode: 'short', walk: true, round: 3 })
+  assert.equal(C.advance(C.start(walk, set, now), set, now + 5 * MIN, true).rows[0].done, true)
+  assert.equal(C.advance(walk, set, now, false).rows[0].done, false)
+  const day = C.day([{ type: 'focus', d: 'x', min: 25, stand: true }, { type: 'walk', d: 'x', done: true }, { type: 'focus', d: 'y', min: 25 }], 'x')
+  assert.deepEqual(plain(day), { focusMin: 25, sessions: 1, standMin: 25, walks: 1, walksSkipped: 0 })
+})
+
+test('the timer keeps its end time, so a reload or pause knows exactly what is left', () => {
+  const set = C.settings(), now = Date.now()
+  const s = C.start(C.state(), set, now)
+  assert.equal(C.left(s, set, now + 7 * MIN), 18 * MIN)
+  const p = C.pause(s, set, now + 7 * MIN)
+  assert.equal(C.left(p, set, now + 60 * MIN), 18 * MIN, 'a paused block does not run down')
+  assert.equal(C.start(p, set, now + 60 * MIN).endAt, now + 78 * MIN)
+})
+
+test('auto start settings start the next block by themselves', () => {
+  const set = C.settings({ autoBreaks: true }), now = Date.now()
+  const out = runFocus(C.state(), set, now)
+  assert.equal(out.state.status, 'running')
+  assert.equal(C.settings().autoBreaks, false)
+})
+
+test('Finish At counts the pomodoros left on open tasks plus the breaks between them', () => {
+  const set = C.settings(), now = 0
+  const f = C.finishAt([{ est: 3, act: 1, done: false }, { est: 1, act: 1, done: true }], set, C.state(), now)
+  assert.deepEqual([f.act, f.est, f.todo], [2, 4, 2])
+  assert.equal(f.at, (25 + 5 + 25) * MIN)
+})
+
+test('the hub has the corner timer and keeps it outside the notebooks', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+  assert.match(html, /id="focus-fab-time"/, 'the countdown shows on the Study tools corner button')
+  assert.match(html, /<iframe id="focus-frame"/)
+  assert.match(html, /<script src="js\/focus-shell\.js"><\/script>/)
+  assert.match(html, /id="nav-focus"(?![^>]*data-hub)/, 'a common tool: no data-hub, so both notebooks show it')
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')
+  for (const f of ['js/focus-shell.js', 'apps/focus.html', 'apps/focus-core.js', 'apps/focus.js', 'apps/focus-tick.js', 'apps/focus.css']) assert.ok(sw.includes("'" + f + "'"), f + ' is cached for offline')
+})
+
+test('focus data stays on this device (not in the synced keys)', () => {
+  const main = fs.readFileSync(path.join(ROOT, 'js', 'notebook', 'main.js'), 'utf8')
+  assert.doesNotMatch(main, /focus-(log|state|tasks|settings)/)
+})
+
+test('history: streak counts days in a row, and today still empty does not break it', () => {
+  const now = new Date(2026, 10, 30, 8, 0).getTime()
+  const row = (d, min) => ({ type: 'focus', d, at: '09:00', min, stand: false, done: true })
+  const log = [row('2026-11-27', 25), row('2026-11-28', 25), row('2026-11-29', 50), row('2026-11-25', 25)]
+  let r = C.report(log, now)
+  assert.equal(r.streak, 3, '27, 28, 29 in a row; 30 not started yet')
+  assert.equal(r.weekMin, 125)
+  assert.equal(r.totalMin, 125)
+  assert.deepEqual(plain(r.days.map(d => d.d)), ['2026-11-29', '2026-11-28', '2026-11-27', '2026-11-25'], 'newest first')
+  r = C.report(log.concat(row('2026-11-30', 25)), now)
+  assert.equal(r.streak, 4)
+  assert.equal(r.today.focusMin, 25)
+  assert.equal(C.report([row('2026-11-27', 25)], now).streak, 0, 'a missed day resets it')
+})
