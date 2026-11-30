@@ -281,6 +281,15 @@ function _watchEmbedScroll(frame) {
     }, { passive: true })
   })
 }
+// An embedded page fills exactly one screen, so the shell around it never needs to scroll. But
+// scrollIntoView inside a frame also scrolls every box around the frame, overflow: hidden or not,
+// which slid the frame up under the top bar (SD search panel header hidden, Adi 2026-11-30).
+// Put any such shift straight back.
+document.addEventListener('scroll', e => {
+  if (!document.body.classList.contains('embed-view')) return
+  const t = e.target === document ? document.scrollingElement : e.target
+  if (t?.scrollTop && (t.contains(document.querySelector('main')) || t.matches('main, [id^="view-"]'))) t.scrollTo({ top: 0, behavior: 'instant' }) // html scrolls smoothly; no slide back
+}, true)
 function loadPapers() { loadEmbed('papers') }
 function loadVisuals() { loadEmbed('visuals') }
 

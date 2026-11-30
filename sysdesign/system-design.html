@@ -7871,6 +7871,11 @@ document.querySelectorAll('.term').forEach(t => {
     const hits = GLOSSARY.filter(g => !words || all(g.t + ' ' + (g.ctx || '') + ' ' + g.aka + ' ' + g.s, wordRe))
       .map(g => [words ? gScore(g) : 0, g]).sort((a, b) => b[0] - a[0] || a[1].t.localeCompare(b[1].t)).map(x => x[1])
     body.innerHTML = ''
+    // Glossary first, notes after (Adi, 2026-11-30): a word has a few terms but dozens of note
+    // matches, so terms listed after the notes sat 30+ rows down where nobody saw them.
+    if (words) body.appendChild(el('div', 'sr-group', `📖 Glossary · ${hits.length}`))
+    if (!hits.length) body.appendChild(el('p', 'gl-empty', 'No term yet. Suggest one with 💬 Feedback.'))
+    hits.forEach(g => { const b = el('button', 'gl-item', g.t); b.type = 'button'; if (g.ctx) b.appendChild(el('span', 'gl-ctx', g.ctx)); b.appendChild(el('small', '', g.s)); b.onclick = () => show(g.id); body.appendChild(b) })
     if (words) {
       const notes = searchNotes(ws)
       body.appendChild(el('div', 'sr-group', `📍 In the notes · ${notes.length}${notes.length === 40 ? '+' : ''}`))
@@ -7881,10 +7886,8 @@ document.querySelectorAll('.term').forEach(t => {
         if (h.path) b.appendChild(el('small', '', h.path))
         b.onclick = () => jump(h.el); body.appendChild(b)
       })
-      body.appendChild(el('div', 'sr-group', `📖 Glossary · ${hits.length}`))
     }
-    if (!hits.length) body.appendChild(el('p', 'gl-empty', 'No term yet. Suggest one with 💬 Feedback.'))
-    hits.forEach(g => { const b = el('button', 'gl-item', g.t); b.type = 'button'; if (g.ctx) b.appendChild(el('span', 'gl-ctx', g.ctx)); b.appendChild(el('small', '', g.s)); b.onclick = () => show(g.id); body.appendChild(b) })
+    body.scrollTop = 0
   }
   const show = id => {
     const g = byId[id]; if (!g) return list()
