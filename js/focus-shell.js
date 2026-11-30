@@ -1,12 +1,14 @@
-// 🍅 The hub's side of the focus timer: the countdown and streak on the 🧰 Study tools corner button,
-// and the panel that holds apps/focus.html. The timer itself lives in that page and in localStorage (focus-state-v1);
-// this file only reads the state, so the corner and the tab title show the same time as the timer.
+// 🍅 The hub's side of the focus timer: a running / paused mark and the streak on the 🧰 Study tools corner
+// button, and the panel that holds apps/focus.html. The timer itself lives in that page and in localStorage
+// (focus-state-v1). Adi (2026-11-30) keeps the timer pinned in its own tab, so the hub shows only WHETHER it
+// runs, never the time left: no countdown on the button, its tooltip, the tools list or the tab title.
 (function () {
   'use strict'
   var fab = document.getElementById('study-tools-toggle'), panel = document.getElementById('focus-panel')
   var frame = document.getElementById('focus-frame'), time = document.getElementById('focus-fab-time')
   if (!fab || !panel || !frame) return
   var ICON = { focus: '🍅', short: '☕', long: '🛋' }
+  // Older versions put the countdown in the hub's tab title; strip it if a page still carries one.
   var PREFIX = /^(🍅|☕|🛋|🚶|🧍) \d+:\d\d · /u
 
   function read(k) { try { return JSON.parse(localStorage.getItem(k)) || {} } catch (e) { return {} } }
@@ -18,20 +20,18 @@
   }
 
   function paint() {
-    var s = read('focus-state-v1'), set = Object.assign({ focus: 25, short: 5, long: 15 }, read('focus-settings-v1'))
+    var s = read('focus-state-v1')
     var mode = s.mode || 'focus', on = s.status === 'running' || s.status === 'paused'
-    var left = s.status === 'running' ? Math.max(0, s.endAt - Date.now()) : s.status === 'paused' ? s.leftMs : 0
-    var sec = Math.ceil(left / 1000), clock = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
     var icon = s.walk ? '🚶' : mode === 'focus' && s.stand ? '🧍' : ICON[mode] || '🍅'
+    var word = s.status === 'paused' ? 'Paused' : 'Running'
     if (on) { fab.dataset.mode = mode; fab.dataset.status = s.status } else { delete fab.dataset.mode; delete fab.dataset.status }
     fab.querySelector('.ff-icon').textContent = on ? icon : '🧰'
-    time.textContent = on ? (s.status === 'paused' ? '⏸ ' : '') + clock : ''
-    fab.title = on ? 'Study tools (T) · focus timer: ' + clock + ' left' : 'Study tools (T)'
+    time.textContent = on ? word : ''
+    fab.title = on ? 'Study tools (T) · focus timer ' + word.toLowerCase() : 'Study tools (T)'
     var live = document.getElementById('st-focus-live')
-    if (live) live.textContent = on ? clock : ''
+    if (live) live.textContent = on ? '● ' + word.toLowerCase() : ''
     stats()
-    var base = document.title.replace(PREFIX, '')
-    document.title = s.status === 'running' ? icon + ' ' + clock + ' · ' + base : base
+    document.title = document.title.replace(PREFIX, '')
     if (s.status === 'running') ensureFrame()
   }
 

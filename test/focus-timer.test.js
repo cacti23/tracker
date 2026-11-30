@@ -120,7 +120,7 @@ test('Finish At counts the pomodoros left on open tasks plus the breaks between 
 
 test('the hub has the corner timer and keeps it outside the notebooks', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-  assert.match(html, /id="focus-fab-time"/, 'the countdown shows on the Study tools corner button')
+  assert.match(html, /id="focus-fab-time"/, 'the running mark shows on the Study tools corner button')
   assert.match(html, /<iframe id="focus-frame"/)
   assert.match(html, /<script src="js\/focus-shell\.js"><\/script>/)
   assert.match(html, /id="nav-focus"(?![^>]*data-hub)/, 'a common tool: no data-hub, so both notebooks show it')
@@ -170,4 +170,12 @@ test('sounds: a click on start and pause (on by default), the alarm when a block
   const page = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
   assert.match(page, /click\(starting\)/)
   assert.match(page, /if \(complete\) \{ alarm\(\)/)
+})
+
+// Adi, 2026-11-30: the timer lives pinned in its own tab; the hub only says whether it runs, never the time left.
+test('the hub shows running or paused, never the countdown', () => {
+  const shell = fs.readFileSync(path.join(ROOT, 'js', 'focus-shell.js'), 'utf8')
+  assert.doesNotMatch(shell, /endAt|leftMs|padStart/, 'the hub never works out the time left')
+  assert.match(shell, /time\.textContent = on \? word : ''/)
+  assert.match(shell, /document\.title = document\.title\.replace\(PREFIX, ''\)/, 'no countdown in the hub tab title')
 })
