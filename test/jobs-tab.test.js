@@ -25,7 +25,7 @@ test('Jobs is a fourth tab, and its sidebar shows only its own pages', () => {
   assert.match(HTML, /id="nav-jobs" data-hub="jobs" data-click="loadEmbed" data-args='\["jobs"\]'/)
   assert.match(HTML, /id="nav-applications" data-hub="jobs" data-click="loadEmbed" data-args='\["applications"\]'/)
   assert.match(CSS, /body\[data-hub-mode="jobs"\] #sidebar \.sidebar-nav > :not\(\[data-hub="jobs"\]\)/)
-  assert.match(CSS, /grid-template-columns: repeat\(4, 1fr\)/, 'four tabs in the phone bottom bar')
+  assert.match(CSS, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, 'four tabs in the phone bottom bar')
 })
 
 test('the Jobs tab opens Job sites, and a reload stays there', () => {
