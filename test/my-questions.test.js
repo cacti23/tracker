@@ -160,3 +160,53 @@ test('no access: the diagnosis names the sign-in type and what the app can see, 
   assert.match(lines.join('\n'), /Contents permission: none/)
   assert.doesNotMatch(lines.join('\n'), /secret/)
 })
+
+// Adi, 2026-11-29: practise here instead of in chat. Pick a topic, take a test, grade yourself;
+// results stay as IDs + grades in 'sd-quiz-practice-v1' (synced through the gist, never text).
+require('vm').runInThisContext(read('js/dates.js'))
+
+test('practice: a newer self-grade overrides the repo card, a newer drill result wins back', () => {
+  const [, r2, q1] = MQ.parseFile('example.md', FILE).items
+  let p = MQ.record({}, 'XX-Q001', '✅', '2026-11-29')
+  p = MQ.record(p, 'XX-Q001', '✅', '2026-11-29')
+  assert.deepEqual(p['XX-Q001'], { g: '✅', n: 2, last: '2026-11-29' })
+  const q = MQ.withPractice(q1, p)
+  assert.equal(q.grade, '✅'); assert.equal(q.redo, false); assert.equal(q.times, 4); assert.equal(q.core, true)
+  const miss = MQ.withPractice(r2, MQ.record({}, 'XX-R002', '❌', '2026-11-29'))
+  assert.equal(miss.redo, true)
+  const older = MQ.withPractice(q1, MQ.record({}, 'XX-Q001', '✅', '2026-11-20'))
+  assert.equal(older.grade, '⚠️', 'the drill on 2026-11-28 is newer than the page grade')
+})
+
+test('practice: options, answer letter, smart test order, topic numbers', () => {
+  const po = MQ.parseOptions('**Q3**\n\n**Which?** *Pick one*\n\nA) Postgres\n\nB) Redis')
+  assert.deepEqual(po.options.map((o) => o.k), ['A', 'B'])
+  assert.doesNotMatch(po.stem, /Q3|Postgres/)
+  assert.equal(MQ.parseOptions('Just say it.').options.length, 0)
+  assert.equal(MQ.answerKey('**B. Postgres, one transaction.**'), 'B')
+  assert.equal(MQ.answerKey('**False.**'), '')
+  const now = '2026-11-29'
+  const list = [
+    { id: 'fresh', grade: '✅', times: 1, last: '2026-11-28' }, { id: 'old', grade: '✅', times: 1, last: '2026-11-01' },
+    { id: 'miss', grade: '⚠️', times: 1, last: '2026-11-25', redo: true }, { id: 'never', times: 0, last: '2026-11-29' }
+  ]
+  assert.deepEqual(MQ.smartPick(list, 4, now, () => 0.5).map((x) => x.id), ['miss', 'never', 'old', 'fresh'])
+  assert.equal(MQ.smartPick(list, 2, now).length, 2)
+  // Due: miss tomorrow, ⚠️ in 3 days, ✅ in 7, ✅ 3+ times in 14; never asked = now.
+  assert.equal(MQ.dueIn({ grade: '❌', times: 1, last: '2026-11-28' }, now), 0)
+  assert.equal(MQ.dueIn({ grade: '⚠️', times: 1, last: '2026-11-28' }, now), 2)
+  assert.equal(MQ.dueIn({ grade: '✅', times: 1, last: '2026-11-28' }, now), 6)
+  assert.equal(MQ.dueIn({ grade: '✅', times: 3, last: '2026-11-28' }, now), 13)
+  assert.equal(MQ.dueIn({ times: 0 }, now), 0)
+  const s = MQ.topicStats([{ grade: '✅', times: 1, last: now }, { grade: '⚠️', times: 1, redo: true, core: true, last: '2026-11-01' }], now)
+  assert.deepEqual([s.n, s.ok, s.redo, s.core, s.due, s.pct, s.last], [2, 1, 1, 1, 1, 50, now])
+  assert.deepEqual(MQ.topicName('# 🗃️ Question bank · DM · `sd-dm-databases (data modeling: which database)`', 'dm'), { tag: 'DM', name: 'Data modeling: which database' })
+})
+
+test('practice results sync with the hub and hold no question text', () => {
+  assert.match(read('js/notebook/main.js'), /'sd-quiz-practice-v1'/)
+  assert.equal(MQ.PKEY, 'sd-quiz-practice-v1')
+  const page = read('sysdesign/my-questions.html')
+  assert.match(page, /<script src="\.\.\/js\/dates\.js"><\/script>\s*<script src="my-questions.js">/)
+  for (const id of ['mq-topics', 'mq-topic-grid', 'mq-session', 'mq-start', 'mq-nav']) assert.match(page, new RegExp('id="' + id + '"'))
+})
