@@ -67,3 +67,16 @@ test('page counts load only on the live site, top window, same origin', () => {
   assert.match(read('sw.js'), /startsWith\('\/_vercel\/'\)\) return/)
   assert.match(read('index.html'), /<script src="js\/analytics\.js" defer><\/script>/)
 })
+
+// The focus timer used to copy another product's look (red screen, "Time to focus!", START).
+// It now uses the hub's tokens and its own words, and follows the hub's light/dark choice.
+test('the focus timer uses the hub look and its own words', () => {
+  const css = read('apps/focus.css'), html = read('apps/focus.html'), js = read('apps/focus.js')
+  assert.doesNotMatch(css, /#[0-9a-f]{3,6}\b/i, 'colours come from hub tokens only')
+  for (const own of ['Time to focus!', "'START'", 'Pomodoro<', 'Finish At', 'pomofocus']) {
+    assert.ok(!(html + js).includes(own), own)
+  }
+  assert.match(js, /localStorage\.getItem\('dsa-theme'\)/)
+  assert.match(html, /class="cycle-hint"/)
+  assert.match(html, /<nav class="hub-bar"/)
+})
