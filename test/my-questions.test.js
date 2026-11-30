@@ -169,7 +169,7 @@ test('practice: a newer self-grade overrides the repo card, a newer drill result
   const [, r2, q1] = MQ.parseFile('example.md', FILE).items
   let p = MQ.record({}, 'XX-Q001', '✅', '2026-11-29')
   p = MQ.record(p, 'XX-Q001', '✅', '2026-11-29')
-  assert.deepEqual(p['XX-Q001'], { g: '✅', n: 2, last: '2026-11-29' })
+  assert.deepEqual(p['XX-Q001'], { g: '✅', n: 2, u: 2, last: '2026-11-29' })
   const q = MQ.withPractice(q1, p)
   assert.equal(q.grade, '✅'); assert.equal(q.redo, false); assert.equal(q.times, 4); assert.equal(q.core, true)
   const miss = MQ.withPractice(r2, MQ.record({}, 'XX-R002', '❌', '2026-11-29'))
@@ -209,4 +209,51 @@ test('practice results sync with the hub and hold no question text', () => {
   const page = read('sysdesign/my-questions.html')
   assert.match(page, /<script src="\.\.\/js\/dates\.js"><\/script>\s*<script src="my-questions.js">/)
   for (const id of ['mq-topics', 'mq-topic-grid', 'mq-session', 'mq-start', 'mq-nav']) assert.match(page, new RegExp('id="' + id + '"'))
+})
+
+// Adi, 2026-11-30: page grades go back into the private repo's cards, so the drill thread
+// (which reads only the repo) sees misses from the page too.
+test('write-back: page grades update card meta, redo mark and Rapid row; the header example is left alone', () => {
+  const res = MQ.applyGrades(FILE, {
+    'XX-Q001': { g: '✅', u: 1, last: '2026-11-30' },
+    'XX-Q002': { g: '❌', u: 2, last: '2026-11-30' },
+    'XX-R001': { g: '⚠️', u: 1, last: '2026-11-30' }
+  })
+  assert.deepEqual(res.done.sort(), ['XX-Q001', 'XX-Q002', 'XX-R001'])
+  assert.match(res.text, /### XX-Q001 · ⭐ core\n📅[^\n]*\n📊 Grade: ✅ · Times asked: 3 · Last practised: 2026-11-30/)
+  assert.match(res.text, /### XX-Q002 · 🔁 redo\n📅[^\n]*\n📊 Grade: 🔧 · Times asked: 3 · Last practised: 2026-11-30/)
+  assert.match(res.text, /\| XX-R001 🔁 \| 2026-11-27 \| 3 \| XX-F01 \| ⚠️ \| 2 \| 🆕 Name a colour\. \|/)
+  assert.match(res.text, /```\n### XX-Q001 · 🔁 redo\n📅 First asked: YYYY/, 'the card-shape example is untouched')
+  const again = MQ.parseFile('example.md', res.text).items
+  assert.equal(again.find((i) => i.id === 'XX-Q001').redo, false)
+  assert.equal(again.find((i) => i.id === 'XX-R001').redo, true)
+})
+
+test('write-back: one commit per file, only unsaved grades, and a saved grade is not counted twice', async () => {
+  const mem = { ...OWNER_LS }
+  const ls = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v) } }
+  let p = MQ.record({}, 'XX-Q002', '❌', '2026-11-30')
+  p = MQ.record(p, 'XX-Q002', '❌', '2026-11-30')
+  mem[MQ.PKEY] = JSON.stringify(p)
+  const items = MQ.parseFile('example.md', FILE).items
+  const puts = []
+  const fetch = async (url, o = {}) => {
+    if (o.method === 'PUT') { puts.push(JSON.parse(o.body)); return { ok: true, status: 200 } }
+    return { ok: true, status: 200, json: async () => ({ sha: 'abc', content: Buffer.from(FILE).toString('base64') }) }
+  }
+  const res = await MQ.saveGrades({ localStorage: ls, fetch }, items)
+  assert.deepEqual(res, { state: 'ok', saved: 1 })
+  assert.equal(puts.length, 1)
+  assert.equal(puts[0].sha, 'abc')
+  assert.match(Buffer.from(puts[0].content, 'base64').toString(), /XX-Q002 · 🔁 redo\n📅[^\n]*\n📊 Grade: 🔧 · Times asked: 3/)
+  const after = JSON.parse(mem[MQ.PKEY])['XX-Q002']
+  assert.equal(after.u, 0); assert.equal(after.n, 2)
+  assert.deepEqual(await MQ.saveGrades({ localStorage: ls, fetch }, items), { state: 'none', saved: 0 })
+  // After the card holds the grade, the page adds nothing on top.
+  const card = MQ.parseFile('example.md', Buffer.from(puts[0].content, 'base64').toString()).items.find((i) => i.id === 'XX-Q002')
+  assert.equal(MQ.withPractice(card, JSON.parse(mem[MQ.PKEY])).times, 3)
+  const denied = async (url, o = {}) => o.method === 'PUT' ? { ok: false, status: 403 } : fetch(url, o)
+  mem[MQ.PKEY] = JSON.stringify(MQ.record(JSON.parse(mem[MQ.PKEY]), 'XX-Q002', '✅', '2026-11-30'))
+  assert.equal((await MQ.saveGrades({ localStorage: ls, fetch: denied }, items)).state, 'noperm')
+  assert.equal(JSON.parse(mem[MQ.PKEY])['XX-Q002'].u, 1, 'kept for a later try')
 })
