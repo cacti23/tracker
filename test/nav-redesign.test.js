@@ -91,13 +91,23 @@ test('picking a lesson opens the notes at that card, in its topic', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ['map'])
 })
 
-test('By course lists the course lessons', () => {
+test('Recommended flow lists the lessons in study order', () => {
   const { sandbox, getElement } = withFakeNotes('courses')
   evalIn(sandbox, 'renderSdTree()')
   const html = getElement('nav-sd-tree').innerHTML
   assert.match(html, /03 · Caching/)
   assert.doesNotMatch(html, />Sharding</)
-  assert.match(html, /aria-pressed="true"[^>]*>By course</)
+  assert.match(html, /aria-pressed="true"[^>]*>Recommended flow</)
+  // The AWS map is a study tool now, not a row of the lesson tree
+  assert.doesNotMatch(html, /nav-sd-map/)
+})
+
+test('the AWS map opens from Study tools, and visitors never see "course" as a way to browse', () => {
+  const hub = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+  const tools = hub.slice(hub.indexOf('id="study-tools-panel"'), hub.indexOf('id="study-tools-toggle"'))
+  assert.match(tools, /id="nav-sd-map" data-hub="sd" data-click="sdOpenCard" data-args='\["map"\]'/)
+  const sd = fs.readFileSync(path.join(ROOT, 'sysdesign', 'system-design.html'), 'utf8')
+  assert.doesNotMatch(sd, /🎓 Courses|by course\b|course admin|➕ my /i)
 })
 
 test('in System Design the one search box searches the notes, not the problems', () => {

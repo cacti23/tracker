@@ -92,7 +92,7 @@ test('card header: title alone, then one meta line with the two buttons; section
         indexOpen: document.getElementById('index').open }
     })
     assert.equal(m.capKids, 1, 'only the title in the heading')
-    assert.match(m.where, /^Networking · 🎓 02/)
+    assert.match(m.where, /^Networking · 🧭 02/)
     assert.equal(m.cardBtns, 2)
     assert.deepEqual(m.bandIcons, [['⚡', true], ['🧠', true]])
     assert.equal(m.indexOpen, false, 'the Index starts closed, so the first card is on the first screen')
