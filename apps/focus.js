@@ -55,10 +55,13 @@ function endText(next) {
 
 // ─── Actions ────────────────────────────────────────────────────────────────
 function write(s) { save(K.state, s); draw() }
+// A soft click on START and PAUSE, like pomofocus's button: higher to start, lower to pause.
+function click(starting) { if (set().clickSound) tone(starting ? 660 : 440, 0, 0.08, 'triangle', set().volume / 100 * 0.6) }
 function toggle() {
   audio()
-  const s = st(), now = Date.now()
-  write(s.status === 'running' ? C.pause(s, set(), now) : C.start(s, set(), now))
+  const s = st(), now = Date.now(), starting = s.status !== 'running'
+  click(starting)
+  write(starting ? C.start(s, set(), now) : C.pause(s, set(), now))
 }
 function finish(complete) {
   const s = st(), now = Date.now()
@@ -107,6 +110,8 @@ function draw() {
   $('btn-start').classList.toggle('on', running)
   $('btn-skip').classList.toggle('show', s.status !== 'idle' || s.mode !== 'focus')
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === s.mode)))
+  // With long breaks off, the tab goes too, unless a long break is already running.
+  document.querySelector('.tabs [data-mode=long]').hidden = !cfg.longBreak && s.mode !== 'long'
 
   const log = load(K.log, []), today = C.day(log, LocalDate.key())
   $('msg-count').textContent = '#' + (today.sessions + (s.mode === 'focus' ? 1 : 0))
@@ -174,21 +179,6 @@ $('history').addEventListener('click', e => {
   if (e.target.id === 'hist-more') { histAll = !histAll; statsKey = ''; draw() }
   const del = e.target.closest('[data-del]')
   if (del) { e.preventDefault(); save(K.log, load(K.log, []).filter(r => r.id !== del.dataset.del)); statsKey = ''; draw() }
-})
-// ＋ Add pomodoros: a past day's sessions done away from the timer.
-const past = $('add-past')
-function showPast(open) {
-  past.hidden = !open
-  $('btn-add-past').setAttribute('aria-expanded', String(open))
-  if (open) { past.d.value = LocalDate.key(); past.n.value = 1; past.min.value = set().focus; past.task.value = ''; past.n.focus() }
-}
-$('btn-add-past').addEventListener('click', () => showPast(past.hidden))
-$('add-past-cancel').addEventListener('click', () => showPast(false))
-past.addEventListener('submit', e => {
-  e.preventDefault()
-  const n = Math.max(1, Math.min(20, parseInt(past.n.value, 10) || 1)), min = Math.max(1, parseInt(past.min.value, 10) || set().focus)
-  save(K.log, load(K.log, []).concat(C.manual(past.d.value, n, min, past.task.value.trim(), Date.now())))
-  showPast(false); statsKey = ''; draw()
 })
 
 function drawFinish() {
