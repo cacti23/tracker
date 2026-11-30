@@ -25,13 +25,34 @@ function runFocus(s, set, now) {
   return C.advance(s, set, now + set.focus * MIN, true)
 }
 
-test('defaults match pomofocus: 25 / 5 / 15, long break every 4', () => {
+test('defaults match pomofocus: 25 / 5 / 15, cycle of 4, long break off', () => {
   const set = C.settings()
-  assert.deepEqual([set.focus, set.short, set.long, set.longEvery], [25, 5, 15, 4])
+  assert.deepEqual([set.focus, set.short, set.long, set.longEvery, set.longBreak], [25, 5, 15, 4, false])
 })
 
-test('the cycle is sit, sit, sit, walk break, stand, then a long break', () => {
-  const set = C.settings()
+function runCycle(set) {
+  let s = C.state(), now = new Date(2026, 10, 30, 9, 0).getTime()
+  const seen = []
+  for (let i = 0; i < 4; i++) {
+    seen.push(s.stand ? 'stand' : 'sit')
+    s = runFocus(s, set, now).state; now += set.focus * MIN
+    seen.push(s.mode + (s.walk ? '+walk' : ''))
+    s = C.advance(C.start(s, set, now), set, now + C.dur(s.mode, set), true).state
+    now += C.dur(s.mode, set)
+  }
+  return { seen, s }
+}
+
+// Adi, 2026-11-30: he never takes the long break, so it is off unless he turns it on.
+test('long breaks are off by default: the cycle ends on a short break and starts again sitting', () => {
+  const { seen, s } = runCycle(C.settings())
+  assert.deepEqual(seen, ['sit', 'short', 'sit', 'short', 'sit', 'short+walk', 'stand', 'short'])
+  assert.deepEqual([s.round, s.stand], [0, false])
+  assert.equal(C.finishAt([{ est: 5, act: 0, done: false }], C.settings(), C.state(), 0).at, (5 * 25 + 4 * 5) * MIN, 'no 15-minute break in Finish At')
+})
+
+test('the cycle is sit, sit, sit, walk break, stand, then a long break (when turned on)', () => {
+  const set = C.settings({ longBreak: true })
   assert.deepEqual(plain(C.cycle(set).map(c => c.kind)), ['sit', 'sit', 'sit', 'walk', 'stand'])
   let s = C.state(), now = new Date(2026, 10, 30, 9, 0).getTime()
   const seen = []

@@ -107,6 +107,8 @@ function draw() {
   $('btn-start').classList.toggle('on', running)
   $('btn-skip').classList.toggle('show', s.status !== 'idle' || s.mode !== 'focus')
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === s.mode)))
+  // With long breaks off, the tab goes too, unless a long break is already running.
+  document.querySelector('.tabs [data-mode=long]').hidden = !cfg.longBreak && s.mode !== 'long'
 
   const log = load(K.log, []), today = C.day(log, LocalDate.key())
   $('msg-count').textContent = '#' + (today.sessions + (s.mode === 'focus' ? 1 : 0))

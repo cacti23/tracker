@@ -4,9 +4,10 @@
 // `var` so it is a plain global on the page and in the tests' vm sandboxes.
 var FocusCore = (function () {
   var KEYS = { state: 'focus-state-v1', log: 'focus-log-v1', tasks: 'focus-tasks-v1', active: 'focus-active-task-v1', settings: 'focus-settings-v1' }
-  // pomofocus's defaults, plus Adi's standing-desk cycle: sit for 3, walk, stand for the 4th, long break.
+  // pomofocus's defaults, plus Adi's standing-desk cycle: sit for 3, walk, stand for the 4th. Adi never
+  // takes the long break (2026-11-30), so it is off by default: the cycle then ends on a short break.
   var DEFAULTS = {
-    focus: 25, short: 5, long: 15, longEvery: 4, autoBreaks: false, autoFocus: false,
+    focus: 25, short: 5, long: 15, longEvery: 4, longBreak: false, autoBreaks: false, autoFocus: false,
     walkEvery: 3, standAfterWalk: true,
     alarm: 'bell', repeat: 1, volume: 60, tick: 'none',
     h24: false, darkRunning: false, remindBefore: 0, notify: true,
@@ -44,12 +45,14 @@ var FocusCore = (function () {
       if (began && min >= 1) rows.push({ id: 'f' + t, type: 'focus', d: LocalDate.key(new Date(t)), at: hhmm(t), min: min, stand: !!s.stand, done: !!complete })
       var round = began ? s.round + 1 : s.round
       var walkEvery = Number(set.walkEvery) || 0
-      var mode = round > 0 && round % set.longEvery === 0 ? 'long' : 'short'
-      // The long break is already a rest away from the desk, so only a short break turns into a walk.
-      next = { mode: mode, round: round, walk: mode === 'short' && began && walkEvery > 0 && round % walkEvery === 0 }
+      var cycleEnd = round > 0 && round % set.longEvery === 0
+      var mode = cycleEnd && set.longBreak ? 'long' : 'short'
+      // The break that ends a cycle is never a walk: the next pomodoro starts a fresh cycle sitting.
+      next = { mode: mode, round: round, walk: !cycleEnd && began && walkEvery > 0 && round % walkEvery === 0 }
     } else {
       if (s.walk) rows.push({ id: 'w' + t, type: 'walk', d: LocalDate.key(new Date(t)), at: hhmm(t), done: !!complete })
-      next = { mode: 'focus', round: s.mode === 'long' ? 0 : s.round, stand: !!(s.walk && set.standAfterWalk) }
+      var ended = s.mode === 'long' || (s.round > 0 && s.round % set.longEvery === 0)
+      next = { mode: 'focus', round: ended ? 0 : s.round, stand: !!(s.walk && set.standAfterWalk) }
     }
     var fresh = assign(IDLE, next)
     var auto = next.mode === 'focus' ? set.autoFocus : set.autoBreaks
@@ -82,7 +85,7 @@ var FocusCore = (function () {
     var ms = 0
     for (var k = 1; k <= todo; k++) {
       ms += dur('focus', set)
-      if (k < todo) ms += dur((s.round + k) % set.longEvery === 0 ? 'long' : 'short', set)
+      if (k < todo) ms += dur(set.longBreak && (s.round + k) % set.longEvery === 0 ? 'long' : 'short', set)
     }
     return { act: act, est: est, todo: todo, at: now + ms, hours: ms / 3600000 }
   }
