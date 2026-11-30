@@ -204,9 +204,11 @@
   function readPractice(ls) { try { return JSON.parse(ls.getItem(PKEY) || '{}') || {} } catch (e) { return {} } }
   function savePractice(ls, p) { try { ls.setItem(PKEY, JSON.stringify(p)) } catch (e) {} }
   function today(d) { return root.LocalDate.key(d) }   // js/dates.js: the local day, not UTC
+  // u = grades not yet written into the repo card (older records predate write-back: all of n).
+  function unsaved(r) { return r.u == null ? (r.n || 0) : r.u }
   function record(p, id, g, day) {
-    var r = p[id] || { n: 0 }
-    p[id] = { g: g, n: (r.n || 0) + 1, last: day }
+    var r = p[id] || { n: 0, u: 0 }
+    p[id] = { g: g, n: (r.n || 0) + 1, u: unsaved(r) + 1, last: day }
     return p
   }
   // The question as it stands now: the repo card, with this page's newer self-grade on top.
@@ -216,7 +218,7 @@
     if (!r || (it.last && r.last < it.last)) return it
     var o = {}
     for (var k in it) o[k] = it[k]
-    o.grade = r.g; o.last = r.last; o.times = (it.times || 0) + r.n
+    o.grade = r.g; o.last = r.last; o.times = (it.times || 0) + unsaved(r)   // saved grades are already in the card's count
     o.redo = r.g !== '✅'
     o.practised = r
     return o
@@ -247,6 +249,78 @@
     var a = list.slice(), r = rnd || Math.random
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t }
     return a.slice(0, n)
+  }
+
+  // ─── Write-back: page grades go into the private repo's cards ────────────────
+  // One record of every grade, so the drill thread (which reads only the repo) sees page misses too.
+  // ❌ is written as the drill's 🔧 (missed), so the repo keeps one grade vocabulary.
+  function repoGrade(g) { return g === '❌' ? '🔧' : g }
+  // Apply { ID: { g, u, last } } to one question file's text. Returns { text, done: [ids] }.
+  function applyGrades(text, grades) {
+    var lines = String(text).split('\n'), done = [], fence = false
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i]
+      if (/^```/.test(l)) { fence = !fence; continue }
+      if (fence) continue
+      var c = /^### ([A-Z]+-Q\d+)(.*)$/.exec(l)
+      if (c && grades[c[1]]) {
+        var gr = grades[c[1]], core = /core/.test(c[2])
+        lines[i] = '### ' + c[1] + (gr.g !== '✅' ? ' · 🔁 redo' : '') + (core ? ' · ⭐ core' : '')
+        for (var j = i + 1; j < Math.min(i + 4, lines.length); j++) {
+          var m = /^(.*)Grade: (\S+) · Times asked: (\d+) · Last practised: (\S+)(.*)$/.exec(lines[j])
+          if (m) { lines[j] = m[1] + 'Grade: ' + repoGrade(gr.g) + ' · Times asked: ' + (+m[3] + gr.u) + ' · Last practised: ' + gr.last + m[5]; done.push(c[1]); break }
+        }
+        continue
+      }
+      var r = /^\| ([A-Z]+-R\d+)([^|]*?) \| (\S+) \| ([^|]+?) \| (\S+) \| (\S+) \| (\d+) \| (.*) \|\s*$/.exec(l)
+      if (r && grades[r[1]]) {
+        var g2 = grades[r[1]], marks = (/⭐/.test(r[2]) ? ' ⭐' : '') + (g2.g !== '✅' ? ' 🔁' : '')
+        lines[i] = '| ' + r[1] + marks + ' | ' + r[3] + ' | ' + r[4] + ' | ' + r[5] + ' | ' + repoGrade(g2.g) + ' | ' + (+r[7] + g2.u) + ' | ' + r[8] + ' |'
+        done.push(r[1])
+      }
+    }
+    return { text: lines.join('\n'), done: done }
+  }
+  function b64decode(b) { return decodeURIComponent(escape(atob(String(b).replace(/\s/g, '')))) }
+  function b64encode(t) { return btoa(unescape(encodeURIComponent(t))) }
+
+  // Push every unsaved page grade into its question file: one commit per file that changed.
+  // items: the loaded questions (to know each ID's file). Resolves { state: 'ok'|'none'|'noperm'|'error', saved }.
+  function saveGrades(deps, items) {
+    var c = creds(deps.localStorage)
+    if (!c.token || c.login !== OWNER) return Promise.resolve({ state: 'none', saved: 0 })
+    var p = readPractice(deps.localStorage), bySec = {}
+    items.forEach(function (it) {
+      var r = p[it.id]
+      if (r && unsaved(r) > 0) (bySec[it.section] = bySec[it.section] || {})[it.id] = { g: r.g, u: unsaved(r), last: r.last }
+    })
+    var secs = Object.keys(bySec)
+    if (!secs.length) return Promise.resolve({ state: 'none', saved: 0 })
+    var h = { Authorization: 'token ' + c.token, Accept: 'application/vnd.github+json' }
+    var saved = 0
+    function one(sec, retry) {
+      var url = API + '/repos/' + REPO + '/contents/' + DIR + '/' + encodeURIComponent(sec + '.md')
+      return deps.fetch(url, { headers: h }).then(function (r) {
+        if (!r.ok) throw { status: r.status }
+        return r.json()
+      }).then(function (f) {
+        var res = applyGrades(b64decode(f.content), bySec[sec])
+        if (!res.done.length) return
+        var body = JSON.stringify({ message: 'Practice on the hub: ' + res.done.length + ' grade' + (res.done.length > 1 ? 's' : '') + ' (' + sec + ')', content: b64encode(res.text), sha: f.sha })
+        return deps.fetch(url, { method: 'PUT', headers: h, body: body }).then(function (r) {
+          if (r.status === 409 && !retry) return one(sec, true)   // the drill thread pushed meanwhile: re-read and re-apply
+          if (!r.ok) throw { status: r.status }
+          // Mark only what was sent as saved; a grade added while this ran stays unsaved.
+          var now = readPractice(deps.localStorage)
+          res.done.forEach(function (id) { if (now[id]) now[id].u = Math.max(0, unsaved(now[id]) - bySec[sec][id].u) })
+          savePractice(deps.localStorage, now)
+          saved += res.done.length
+        })
+      })
+    }
+    return secs.reduce(function (pr, sec) { return pr.then(function () { return one(sec) }) }, Promise.resolve())
+      .then(function () { return { state: 'ok', saved: saved } })
+      .catch(function (e) { return { state: e && (e.status === 403 || e.status === 404) ? 'noperm' : 'error', saved: saved } })
   }
 
   // "# 🗃️ Question bank · DM · `sd-dm-databases (data modeling: which database)`" → tag + name.
@@ -299,7 +373,7 @@
   }
 
   root.MyQuestions = { OWNER: OWNER, REPO: REPO, PKEY: PKEY, md: md, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc,
-    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, smartPick: smartPick }
+    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, smartPick: smartPick, applyGrades: applyGrades, saveGrades: saveGrades }
   if (typeof module !== 'undefined' && module.exports) module.exports = root.MyQuestions
 
 
@@ -406,10 +480,41 @@
   function grade(id, g) {
     savePractice(LS, record(readPractice(LS), id, g, f.now))
     refresh()
+    clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 15000)   // batch a few grades into one commit
+  }
+  // Repo write-back state, shown next to the stats: 'idle' | 'saving' | 'saved' | 'noperm' | 'error'.
+  var saveTimer = null, saveState = 'idle'
+  function saveNow() {
+    clearTimeout(saveTimer)
+    if (saveState === 'saving') return
+    saveState = 'saving'; showSave()
+    saveGrades({ localStorage: LS, fetch: fetch.bind(window) }, repoItems).then(function (res) {
+      saveState = res.state === 'ok' || res.state === 'none' ? 'saved' : res.state
+      if (res.state === 'ok') {
+        // The repo now holds these grades: fold them into the loaded cards so counts stay right.
+        var p = readPractice(LS)
+        repoItems = repoItems.map(function (it) {
+          var r = p[it.id]
+          if (!r || unsaved(r) || !r.last || (it.last && r.last < it.last)) return it
+          var o = {}; for (var k in it) o[k] = it[k]
+          o.grade = repoGrade(r.g); o.redo = r.g !== '✅'; if (it.kind === 'card') o.last = r.last
+          return o
+        })
+      }
+      refresh(); showSave()
+    })
+  }
+  function showSave() {
+    var p = readPractice(LS), wait = Object.keys(p).reduce(function (n, k) { return n + unsaved(p[k]) }, 0)
+    var msg = saveState === 'saving' ? '⏳ Saving grades to your repo…'
+      : saveState === 'noperm' ? '🔑 Grades are saved on this device only. To save them into your repo, give the GitHub App <b>Contents: Read and write</b>, then sign in again.'
+      : saveState === 'error' ? '⚠️ Could not save grades to your repo. They are kept here and will be retried.'
+      : wait ? '⏳ ' + wait + ' grade' + (wait > 1 ? 's' : '') + ' waiting to save to your repo' : '☁️ All grades saved in your repo'
+    $('mq-save').innerHTML = msg
   }
   function act(a) {
     if (a === 'reveal') { sess.revealed = true; renderQ() }
-    else if (a === 'end') { view = sess && sess.from || 'topics'; sess = null; refresh(); show() }
+    else if (a === 'end') { view = sess && sess.from || 'topics'; sess = null; refresh(); show(); saveNow() }
     else if (a === 'again') { var ids = sess.results.filter(function (x) { return x.g !== '✅' }).map(function (x) { return x.id }); start(all.filter(function (x) { return ids.indexOf(x.id) >= 0 })) }
     else if (a === 'new') start(smartPick(sess.pool, size, f.now))
   }
@@ -452,6 +557,7 @@
     chips('mq-grade', 'grade', [['all', 'Any grade'], ['✅', '✅'], ['⚠️', '⚠️'], ['🔧', '🔧'], ['❌', '❌'], ['⏭️', '⏭️']])
     chips('mq-size', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50']])
     $('mq-stats').hidden = false
+    showSave(); saveNow()   // grades left from an earlier visit go up now
     chips('mq-tsize', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50']])
     show()
   })
@@ -494,7 +600,7 @@
       var g = t.getAttribute('data-grade'), id = sess.list[sess.i].id
       grade(id, g); sess.results.push({ id: id, g: g })
       sess.i++; sess.picked = ''; sess.revealed = false
-      if (sess.i >= sess.list.length) view = 'summary'
+      if (sess.i >= sess.list.length) { view = 'summary'; saveNow() }
       show(); window.scrollTo(0, 0); return
     }
     act(t.getAttribute('data-s'))
