@@ -68,7 +68,7 @@
   }
 
   // ── 3. Location reader ──────────────────────────────────────────────────────
-  const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur|ist)\b/
+  const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur)\b/
   const ANY = /\b(anywhere|worldwide|world-wide|global(ly)?|any (time ?zone|country|location)|work from anywhere)\b/
   const REGION = /\b(apac|asia(-pacific)?|emea|latam)\b/
   // Plain "us" is left out on purpose ("join us"); "Remote (US)" still matches as "remote us".
