@@ -27,6 +27,26 @@ async function activate(file, existing) {
 
 const ALL = ['tracker-cache-v0', 'tracker-cache-v1', 'habits-cache-v4', 'habits-cache-v5', 'someone-else']
 
+
+test('offline app shells precache the self-hosted font CSS and font files', () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8')
+  const habits = fs.readFileSync(path.join(__dirname, '..', 'apps', 'habits-sw.js'), 'utf8')
+  for (const asset of [
+    'css/fonts.css',
+    'fonts/AtkinsonHyperlegible-Regular.woff2',
+    'fonts/AtkinsonHyperlegible-Bold.woff2',
+    'fonts/AtkinsonHyperlegible-Italic.woff2',
+    'fonts/AtkinsonHyperlegible-BoldItalic.woff2',
+  ]) assert.ok(main.includes(asset), asset)
+  for (const asset of [
+    '../css/fonts.css',
+    '../fonts/AtkinsonHyperlegible-Regular.woff2',
+    '../fonts/AtkinsonHyperlegible-Bold.woff2',
+    '../fonts/AtkinsonHyperlegible-Italic.woff2',
+    '../fonts/AtkinsonHyperlegible-BoldItalic.woff2',
+  ]) assert.ok(habits.includes(asset), asset)
+})
+
 test('main service worker keeps the habits cache', async () => {
   const deleted = await activate('sw.js', ALL)
   assert.deepStrictEqual(deleted, ['tracker-cache-v0'])
