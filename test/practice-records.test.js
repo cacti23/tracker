@@ -99,6 +99,29 @@ test('a corrupt stored record is never overwritten by a write', () => {
 })
 
 
+
+test('corrupt DSA revision, recent-log and code-force records are left untouched', () => {
+  const { sandbox, localStorage } = loadApp()
+  const keys = ['dsa-revise-v1', 'dsa-recent-log-v1', 'dsa-code-force-v1', 'dsa-streak-v1']
+  keys.forEach(k => localStorage.setItem(k, '{bad'))
+
+  sandbox.markRevised('LC_1', 'solid')
+  sandbox.logRecent('LC_1', 'solid')
+  sandbox.setCodeForced('LC_1', true)
+  sandbox.markPracticed('LC_1')
+
+  keys.forEach(k => assert.equal(localStorage.getItem(k), '{bad', k))
+  assert.deepEqual(sandbox.getRecentLog(), [])
+  assert.equal(sandbox.markRevised('LC_1', 'solid'), null)
+})
+
+test('a parsed but invalid streak shape is not replaced with a fresh streak', () => {
+  const { sandbox, localStorage } = loadApp()
+  localStorage.setItem('dsa-streak-v1', '[]')
+  sandbox.markPracticed('LC_1')
+  assert.equal(localStorage.getItem('dsa-streak-v1'), '[]')
+})
+
 test('practice progress writes warn and preserve the previous data when storage is full', () => {
   const { sandbox, localStorage } = loadApp()
   const alerts = []
