@@ -2855,6 +2855,7 @@ GET  /bookings/{id}          # one booking</pre>
   <p class="bridge">A <b>BFF</b> (Backend for Frontend) is one small backend per client type. The mobile BFF and the web BFF each call the internal services and return exactly what their own screens need. Plain REST, no query language.</p>
   <div class="flow"><span>📱 Mobile app</span><i>→</i><span>🧱 Mobile BFF</span><i>→</i><span>👤 Users · 📦 Orders · 💳 Payments</span></div>
   <div class="flow"><span>💻 Web app</span><i>→</i><span>🧱 Web BFF</span><i>→</i><span>👤 Users · 📦 Orders · 💳 Payments</span></div>
+  <p class="bridge">⚖️ Ups and downs. If you propose a BFF, say the downsides too.</p>
   <ul class="lines roomy heads">
     <li><b class="hd">✅ Up: each client gets its own shape, with plain REST</b>No schema, no query parsing, and each frontend team can own its BFF.</li>
     <li><b class="hd">1️⃣ Down: one more service per client type</b>Three client types = three BFFs to build, deploy and watch.</li>
@@ -6487,7 +6488,7 @@ WHERE search_vector @@ to_tsquery('food')
   <p class="bridge">Picking the index type isn't the whole story. Two strategies can make reads dramatically faster.</p>
 
   <h5>📦 Covering Indexes: answer from the index alone</h5>
-  <p class="bridge">Using an index normally takes two steps:<br>1️⃣ Look up the value in the index to find the row's location<br>2️⃣ Fetch the row from the table for the other columns<br>A <b>covering index</b> stores the needed columns inside the index, so step 2 disappears.</p>
+  <p class="bridge">Using an index normally takes two steps:<br>1️⃣ Look up the value in the index to find the row's address<br>2️⃣ Go to the table and fetch the row, for the columns the index doesn't hold<br>A <b>covering index</b> also carries the extra columns the query needs, so step 2 disappears. PostgreSQL calls this an <b>index-only scan</b>. (The idea with a picture: <a href="#sd-idx-patterns--covering-indexes">Indexing · Covering Indexes</a>.)</p>
 <pre>-- A common query in the app:
 SELECT title, created_at FROM posts
 WHERE user_id = 123
@@ -6496,12 +6497,22 @@ ORDER BY created_at DESC;
 -- Covering index with everything it needs
 CREATE INDEX idx_posts_user_include
 ON posts(user_id) INCLUDE (title, created_at);</pre>
+  <div class="grid2">
+    <div class="k-amber"><b>🐢 Plain index on <code>user_id</code></b><div class="star">One entry: <code>123 → row address</code></div><div class="chk">Has title? ❌ created_at? ❌</div><div class="chk">So for each of the user's 100 posts, open the table: <b>100 extra trips</b></div></div>
+    <div class="k-green"><b>⚡ Covering: <code>… INCLUDE (title, created_at)</code></b><div class="star">One entry: <code>123 · "Hello" · Jan 3 → row address</code></div><div class="chk">Has title? ✅ created_at? ✅</div><div class="chk">Answered from the index. <b>The table is never opened.</b></div></div>
+  </div>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🏷️ <code>INCLUDE</code> columns ride along, but you can't search or sort by them</b>Only the key column (<code>user_id</code>) is used to find and order entries. The included ones are just carried, so the index stays small at the top levels.</li>
+    <li><b class="hd">🧹 In PostgreSQL, "never opens the table" holds only for pages marked all-visible</b>Because of MVCC, PostgreSQL must still check the table for pages with recent changes. <code>VACUUM</code> keeps that visibility map up to date, so on a busy table the gain can be smaller. <span class="add">➕ not in the article</span></li>
+  </ul>
+  <div class="info"><b>➕ Fact-check: a better index for this exact query</b> With <code>created_at</code> only in <code>INCLUDE</code>, PostgreSQL still has to sort the user's posts by date. <code>ON posts(user_id, created_at DESC) INCLUDE (title)</code> finds them <b>and</b> returns them already in order, still without touching the table.</div>
+  <p class="bridge">⚖️ Ups and downs. The lesson's note sums it up: faster reads, paid for with space and write speed. If you propose a covering index, say the downsides too.</p>
   <ul class="lines roomy heads">
     <li><b class="hd">✅ Up: the whole query is answered without touching the table</b></li>
-    <li><b class="hd">1️⃣ Down: the index takes more space</b>It now carries copies of title and created_at.</li>
-    <li><b class="hd">2️⃣ Down: writes get slightly slower</b>Those copies must be updated too.</li>
+    <li><b class="hd">1️⃣ Down: the index takes more space</b>Every entry now carries a copy of <code>title</code> and <code>created_at</code>.</li>
+    <li><b class="hd">2️⃣ Down: writes get slightly slower</b>Changing a post's title now also rewrites its index entry.</li>
   </ul>
-  <p class="ana">🏦 An index card that already shows the balance: no trip to the ledger for the most common question. <span class="add">➕ analogy</span></p>
+  <p class="ana">📇 A library card that already shows the book's summary: you read it at the card drawer and never walk to the shelf. But every card is bigger, and when a summary changes, the card must be rewritten too. <span class="add">➕ analogy</span></p>
 
   <h5>✂️ Partial Indexes: index only the rows you query</h5>
   <p class="bridge">Most queries look for active users, not deleted ones. So index only those.</p>
