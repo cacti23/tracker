@@ -33,6 +33,16 @@ The feed defaults to jobs posted in the last 7 days, with 30-day and all-active 
 
 A generic `Global` or `APAC` location label is not treated as proof of India eligibility. Worldwide/anywhere wording alone is not enough: the feed includes such a role only when a verified employer-wide policy says it hires anywhere. India and India-city locations remain eligible.
 
+## Phase 3 candidate matching
+
+The live feed now keeps only target SWE role families: full-stack, backend, frontend and general software engineering. Staff, Principal, Lead, management, support, QA/testing, developer-relations, network/SRE/DevOps and other clearly non-target titles are excluded by default.
+
+- Seniority is classified separately as SWE II, SWE III, Senior or Unspecified.
+- The feed detects TypeScript, JavaScript, Node.js, React, REST APIs, microservices and MongoDB only when the published job description mentions them.
+- “Not mentioned” means absent from the available job text; it does **not** mean the employer requires the skill or that the candidate lacks it.
+- If an ATS source does not provide a job description, skill fit is explicitly “not assessed”.
+- Current committed snapshot: 44 title-matched roles from 11 companies; 13 were posted in the last 30 days at snapshot time. Three newly added sources are awaiting their first scheduled refresh.
+
 ## Candidate matching profile
 
 Approximately 4.5 years; TypeScript / JavaScript, Node.js, React, REST APIs and microservices. Target roles: SWE II / SWE III / Senior Software Engineer, Full-stack, Backend, and relevant Frontend. Locations: India on-site/hybrid, remote India, and worldwide remote only when India eligibility is explicit.
