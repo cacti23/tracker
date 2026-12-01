@@ -27,7 +27,7 @@ var FocusCore = (function () {
     s.short = bounded(saved.short, 1, 60, DEFAULTS.short)
     s.long = bounded(saved.long, 1, 90, DEFAULTS.long)
     s.longEvery = bounded(saved.longEvery, 1, 12, DEFAULTS.longEvery)
-    s.walkEvery = [0, 2, 3].indexOf(Number(saved.walkEvery)) >= 0 ? Number(saved.walkEvery) : DEFAULTS.walkEvery
+    s.walkEvery = saved.walkEvery != null && [0, 2, 3].indexOf(Number(saved.walkEvery)) >= 0 ? Number(saved.walkEvery) : DEFAULTS.walkEvery
     s.repeat = bounded(saved.repeat, 1, 10, DEFAULTS.repeat)
     s.volume = bounded(saved.volume, 0, 100, DEFAULTS.volume)
     s.remindBefore = bounded(saved.remindBefore, 0, 30, DEFAULTS.remindBefore)
@@ -49,10 +49,10 @@ var FocusCore = (function () {
     var round = Number(s.round)
     s.round = Number.isFinite(round) && round >= 0 ? Math.floor(round) : 0
     if (s.status === 'running') {
-      if (!Number.isFinite(Number(s.endAt)) || Number(s.endAt) <= 0 || !Number.isFinite(Number(s.startedAt)) || Number(s.startedAt) < 0) return assign(IDLE)
+      if (s.endAt == null || s.startedAt == null || !Number.isFinite(Number(s.endAt)) || Number(s.endAt) <= 0 || !Number.isFinite(Number(s.startedAt)) || Number(s.startedAt) < 0) return assign(IDLE)
       s.endAt = Number(s.endAt); s.startedAt = Number(s.startedAt)
     } else if (s.status === 'paused') {
-      if (!Number.isFinite(Number(s.leftMs)) || Number(s.leftMs) < 0 || !Number.isFinite(Number(s.startedAt)) || Number(s.startedAt) < 0) return assign(IDLE)
+      if (s.leftMs == null || s.startedAt == null || !Number.isFinite(Number(s.leftMs)) || Number(s.leftMs) < 0 || !Number.isFinite(Number(s.startedAt)) || Number(s.startedAt) < 0) return assign(IDLE)
       s.leftMs = Number(s.leftMs); s.startedAt = Number(s.startedAt)
     } else {
       s.endAt = 0; s.leftMs = 0; s.startedAt = 0
