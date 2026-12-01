@@ -3,7 +3,7 @@
 (function () {
   'use strict'
   const SEEN_KEY = 'jobs-feed-last-visit-v1'
-  const WHERE = { ww: '🌍 Remote worldwide', in: '🇮🇳 Remote India', on: '🏢 India on-site' }
+  const WHERE = { ww: '🌍 Global wording — verify India', in: '🇮🇳 Remote India', on: '🏢 India on-site' }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   const state = { where: 'all', q: '', age: '30', fit: 'fit', feed: null, lastVisit: null }
   const APPS_KEY = 'jobs-applications-v1'
