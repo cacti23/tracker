@@ -191,7 +191,7 @@ test('structure: skip link first, main landmark, heading levels, pressed state o
       chips: [...document.querySelectorAll('#chips button')].map(b => b.getAttribute('aria-pressed')).filter(v => v === 'true').length,
       views: document.querySelector('#views button[data-view=topics]').getAttribute('aria-pressed'),
     }))
-    assert.deepEqual(m, { first: 'Skip to the notes', main: true, h4: '3', h5: '4', chips: 1, views: 'true' })
+    assert.deepEqual(m, { first: 'Skip to the explanation', main: true, h4: '3', h5: '4', chips: 1, views: 'true' })
   })
 })
 
