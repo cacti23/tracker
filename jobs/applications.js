@@ -67,9 +67,10 @@
     const all=load(),job=all[sel.dataset.id]
     if(job&&job.status!==sel.value){
       const now=new Date().toISOString()
+      const previousStatus=job.status
       job.status=sel.value
       if(!Array.isArray(job.history))job.history=[]
-      if(!job.history.length&&job.status)job.history.push({status:job.status,at:job.added||now})
+      if(!job.history.length&&previousStatus)job.history.push({status:previousStatus,at:job.added||now})
       job.history.push({status:sel.value,at:now})
       job.updated=now
       if(sel.value==='📨 Applied'&&!job.applied)job.applied=LocalDate.key()
