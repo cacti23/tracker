@@ -1,7 +1,7 @@
 (function () {
   'use strict'
   const SEEN_KEY = 'jobs-feed-last-visit-v1'
-  const WHERE = { ww: '🌍 Remote worldwide', in: '🇮🇳 Remote India', on: '🏢 India on-site' }
+  const WHERE = { ww: '🌍 Remote worldwide', in: '🇮🇳 Remote India', on: '🏢 India on-site / hybrid' }
   const esc = s => String(s == null ? '' : s).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]))
   const state = { where: 'all', age: '7', role: 'all', level: 'all', q: '', feed: null, lastVisit: null }
 
