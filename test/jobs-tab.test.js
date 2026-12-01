@@ -41,7 +41,7 @@ test('the Jobs tab opens Job sites, and a reload stays there', () => {
 test('applications sync across devices, merged job by job', () => {
   const { sandbox } = loadAppWithDom()
   assert.ok(evalIn(sandbox, 'BACKUP_KEYS').includes('jobs-applications-v1'))
-  assert.match(fs.readFileSync(path.join(ROOT, 'jobs', 'applications.js'), 'utf8'), /const KEY = 'jobs-applications-v1'/)
+  assert.match(fs.readFileSync(path.join(ROOT, 'jobs', 'applications.js'), 'utf8'), /const KEY\\s*=\\s*'jobs-applications-v1'/)
 })
 
 test('every source has a tier, a known place, a type and an https link, listed once', () => {
