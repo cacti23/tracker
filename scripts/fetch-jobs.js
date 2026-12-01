@@ -75,7 +75,12 @@ function build(companies, results, previous, now) {
   const status = []
   companies.forEach((c, i) => {
     const r = results[i]
-    if (r.error) { status.push({ company: c.name, ok: false, error: r.error }); return }
+    if (r.error) {
+      const lastKnown = ((previous && previous.jobs) || []).filter(j => j.company === c.name)
+      status.push({ company: c.name, ok: false, error: r.error, kept: lastKnown.length, stale: true })
+      for (const j of lastKnown) byUrl.set(j.url, Object.assign({}, j, { stale: true }))
+      return
+    }
     const normalized = normalize(c.ats, r.data, c.token)
     const kept = normalized.map(j => keep(j, c)).filter(Boolean)
     status.push({ company: c.name, ok: true, total: normalized.length, kept: kept.length })
