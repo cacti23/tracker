@@ -6737,12 +6737,26 @@ COMMIT;</pre>
 SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
 -- same code as before...
 COMMIT;</pre>
-  <p class="bridge">PostgreSQL has three isolation levels:</p>
+  <p class="bridge"><b>📖 What an isolation level is.</b> While your transaction runs, other transactions keep committing. The isolation level decides <b>which of their commits you can see</b>, and when. PostgreSQL has three levels.</p>
+  <p class="bridge"><b>💻 Example.</b> Alice's balance is ₹1,000. T1 makes a report and reads her balance twice. In between, T2 deposits ₹500 and commits:</p>
+  <div class="tscroll"><table class="tl-t">
+    <tr><th>⏱</th><th>T1: report</th><th>T2: deposit</th></tr>
+    <tr><td>1</td><td>reads Alice's balance</td><td></td></tr>
+    <tr><td>2</td><td></td><td>balance + ₹500 → ₹1,500, <code>COMMIT</code></td></tr>
+    <tr><td>3</td><td>reads Alice's balance again</td><td></td></tr>
+  </table></div>
+  <p class="bridge"><b>🔍 What T1 sees at each level:</b></p>
+  <div class="tscroll"><table class="tl-t">
+    <tr><th>Level</th><th>1st read</th><th>2nd read</th><th>Why</th></tr>
+    <tr><td>1️⃣ Read Committed ⭐ default</td><td>₹1,000</td><td class="bad">₹1,500</td><td>Each <b>query</b> takes a fresh snapshot of what's committed, so the 2nd read sees T2's deposit. The same query gave two answers: a <b>non-repeatable read</b>.</td></tr>
+    <tr><td>2️⃣ Repeatable Read</td><td>₹1,000</td><td class="ok">₹1,000</td><td>The <b>whole transaction</b> uses one snapshot, taken at its first query. T2's commit came later, so T1 never sees it. New matching rows never appear either (no phantoms), which is stricter than the SQL standard asks.</td></tr>
+    <tr><td>3️⃣ Serializable</td><td>₹1,000</td><td class="ok">₹1,000</td><td>Same single snapshot, <b>plus</b> PostgreSQL watches what each transaction read and wrote. If the result couldn't happen with the two run one after the other, it aborts one (error <code>40001</code>) and your app retries it.</td></tr>
+  </table></div>
   <ul class="lines roomy heads">
-    <li><b class="hd">1️⃣ Read Committed (the default): each query sees what was committed before that query began</b>A later query in the same transaction can see newer commits. So the same query, run twice, can return different results (a non-repeatable read). Fast.</li>
-    <li><b class="hd">2️⃣ Repeatable Read: one snapshot for the whole transaction</b>The same query always returns the same rows. In PostgreSQL no new matching rows appear either (no phantom reads), which is stricter than the SQL standard. So you may not need Serializable where other databases would. <span class="add">➕ the snapshot is taken at the first query, not at BEGIN</span></li>
-    <li><b class="hd">3️⃣ Serializable: as if the transactions ran one after another</b>Prevents every anomaly. The cost: retry logic in your app.</li>
+    <li><b class="hd">🤔 If Repeatable Read already shows ₹1,000 twice, why Serializable?</b>Because a snapshot only freezes what you <b>read</b>. Two transactions can each read a safe-looking snapshot and then write different rows that together break a rule. Only Serializable catches that: see the <a href="#sd-pg-consistency--serialization-anomaly-write-skew-with-tw">two doctors</a> below.</li>
+    <li><b class="hd">⚖️ Stricter = safer, but more waiting and retries</b>Read Committed is fast and the default. Repeatable Read is often enough in PostgreSQL, so you may not need Serializable where other databases would. Serializable costs retry logic in your app.</li>
   </ul>
+  <p class="ana">📺 Read Committed = watching live TV: every glance shows the latest. Repeatable Read = a photo taken at your first glance: it never changes while you work. Serializable = the same photo, plus a referee who cancels your work if it clashes with someone else's, so you start again. <span class="add">➕ analogy</span></p>
   <div class="info"><b>➕ Fact-check: a reader's correction is wrong</b> One reader suggested Read Committed can <b>not</b> see commits that land after the transaction started. It can: each <b>query</b> takes a fresh snapshot. "Never sees them" is Repeatable Read. The article is right.</div>
 
   <h5>⚖️ Row lock or Serializable?</h5>
