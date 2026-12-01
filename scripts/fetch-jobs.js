@@ -15,7 +15,7 @@ global.window = global.window || {}
 require(path.join(ROOT, 'jobs', 'tools.js'))
 const { readLocation } = global.window.JobTools
 
-const NOT_TARGET = /\b(manager|director|principal|staff|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|intern(ship)?)\b/i
+const NOT_TARGET = /\b(manager|director|principal|staff|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
 function roleFit(title) {
   const t = String(title || '')
   if (NOT_TARGET.test(t)) return null
@@ -24,7 +24,7 @@ function roleFit(title) {
   if (/\b(front[ -]?end|frontend|react engineer)\b/i.test(t)) return { category: 'Frontend', reason: 'Title explicitly matches frontend/React engineering.' }
   if (/\b(product engineer)\b/i.test(t)) return { category: 'Product engineering', reason: 'Product engineering is adjacent to full-stack work; review the stack.' }
   if (/\b(platform engineer)\b/i.test(t)) return { category: 'Platform (adjacent)', reason: 'Platform engineering may fit backend experience; review infrastructure requirements.' }
-  if (/\b(software engineer|software developer|sde[ -]?[123]?|swe[ -]?[123]?)\b/i.test(t)) return { category: 'Software engineering', reason: 'General software-engineering title; inspect the role description for stack fit.' }
+  if (/\b(software development engineer|software engineer|software developer|sde\s*(?:[123]|i{1,3})?|swe\s*(?:[123]|i{1,3})?)\b/i.test(t)) return { category: 'Software engineering', reason: 'General software-engineering title; inspect the role description and level for fit.' }
   return null
 }
 const MAX_JOBS = 500
