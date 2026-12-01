@@ -1,4 +1,4 @@
-// 🏢 Saved company sources. Careers links were reviewed as directory leads on 2026-11-29.
+// 🏢 Saved company career sources for review.
 // where: on = saved source points to an India office; in = remote-first source (verify India per role).
 const JOB_COMPANIES = [
   { n: 'Google', where: 'on', city: 'Bengaluru, Hyderabad, Pune, Gurugram', u: 'https://www.google.com/about/careers/applications/jobs/results/?location=India' },
