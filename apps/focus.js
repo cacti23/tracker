@@ -25,7 +25,7 @@ const tasks = () => {
     }))
 }
 const log = () => {
-  const value = log()
+  const value = load(K.log, [])
   if (!Array.isArray(value)) return []
   return value.filter(r => r && typeof r === 'object' && !Array.isArray(r) &&
     typeof r.id === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(r.d) &&
