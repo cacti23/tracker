@@ -20,18 +20,17 @@
     background:var(--card);color:var(--ink);text-decoration:none;min-width:0;
     transition:transform .15s,box-shadow .15s,border-color .15s}
   .tile:hover{transform:translateY(-2px);border-color:var(--accent-line);box-shadow:0 6px 20px #0000001a}
-  /* Screenshot: 16:10, top of the page, so the site's header shows */
+  /* A local preview card avoids sending every visited site URL to a third-party screenshot service. */
   .shot{position:relative;aspect-ratio:16/10;background:var(--code-bg);border-bottom:1px solid var(--rule);overflow:hidden}
-  .shot img.full{width:100%;height:100%;object-fit:cover;object-position:top;display:block;opacity:0;transition:opacity .3s}
-  .shot img.full.ready{opacity:1}
   .shot .fallback{position:absolute;inset:0;display:grid;place-items:center;font-size:2.4rem}
+  .shot .preview-domain{position:absolute;left:12px;right:12px;bottom:12px;text-align:center;color:var(--muted);font-size:.78rem;overflow-wrap:anywhere}
   .body{padding:10px 12px 12px;display:grid;gap:4px;min-width:0}
   .name{display:flex;align-items:center;gap:7px;font-weight:700;min-width:0}
   .name img{width:16px;height:16px;flex:none;border-radius:3px}
   .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tag{font-size:.72rem;font-weight:600;color:var(--accent)}
   .use{font-size:.86rem;color:var(--muted)}
-  @media (prefers-reduced-motion:reduce){.tile,.shot img.full{transition:none}.tile:hover{transform:none}}
+  @media (prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
 </style>
 <link rel="stylesheet" href="notes-dark.css"/>
 <script src="../js/notes-theme.js"></script>
@@ -78,25 +77,12 @@ let current = 'All'
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e }
 
-// Screenshots come live from WordPress mShots (free, no key). The first request for a site
-// returns a small "generating" placeholder, so retry a few times until the real 800px shot arrives.
-const SHOT_W = 800, SHOT_H = 500
+// Local preview only: don't send a user's browsing choices through a third-party screenshot endpoint.
 function shot(s) {
   const box = el('div', 'shot')
-  const fb = el('div', 'fallback', s.icon)
-  const img = el('img', 'full')
-  img.alt = ''
-  img.loading = 'lazy'
-  img.width = SHOT_W
-  img.height = SHOT_H
-  let tries = 0
-  const src = () => `https://s.wordpress.com/mshots/v1/${encodeURIComponent(s.url)}?w=${SHOT_W}&h=${SHOT_H}` + (tries ? `&r=${tries}` : '')
-  img.onload = () => {
-    if (img.naturalWidth === SHOT_W) { img.classList.add('ready'); fb.remove() }
-    else if (++tries <= 6) setTimeout(() => { img.src = src() }, 3000)
-  }
-  img.src = src()
-  box.append(fb, img)
+  const icon = el('div', 'fallback', s.icon)
+  icon.setAttribute('aria-hidden', 'true')
+  box.append(icon, el('div', 'preview-domain', new URL(s.url).host))
   return box
 }
 
@@ -115,12 +101,7 @@ function tile(s) {
   }
   const body = el('div', 'body')
   const name = el('div', 'name')
-  const fav = el('img')
-  fav.alt = ''
-  fav.width = fav.height = 16
-  fav.src = `https://www.google.com/s2/favicons?domain=${new URL(s.url).host}&sz=32`
-  fav.onerror = () => fav.remove()
-  name.append(fav, el('span', '', s.name))
+  name.append(el('span', '', s.name))
   body.append(name, el('div', 'tag', `${s.cat} › ${s.sub}`), el('div', 'use', s.use))
   a.append(shot(s), body)
   return a
