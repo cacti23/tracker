@@ -61,7 +61,7 @@ test('every source has a tier, a known place, a type and an https link, listed o
 })
 
 test('job pages run only their own script files (no inline scripts to pin in the CSP)', () => {
-  for (const f of ['jobs.html', 'applications.html', 'inventory.html']) {
+  for (const f of ['jobs.html', 'companies.html', 'feed.html', 'applications.html', 'inventory.html', 'tools.html']) {
     const page = fs.readFileSync(path.join(ROOT, 'jobs', f), 'utf8')
     assert.doesNotMatch(page, /<script>/, f)
     assert.match(page, /class="skip-link"/, f + ' has keyboard skip navigation')
