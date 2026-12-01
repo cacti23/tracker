@@ -91,6 +91,16 @@ test('candidate matching explains title, seniority and skills without guessing',
   assert.equal(matchRole({ title: 'Senior Software Engineer in Test' }), null)
 })
 
+test('committed feed snapshot contains only candidate-matched roles', () => {
+  const snapshot = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'feed.json'), 'utf8'))
+  assert.ok(snapshot.jobs.length > 0)
+  for (const job of snapshot.jobs) {
+    assert.ok(job.match, job.title + ' has no match explanation')
+    assert.ok(['Full-stack', 'Backend', 'Frontend', 'Software Engineering'].includes(job.match.category))
+  }
+  assert.equal(snapshot.jobs.filter(j => j.where === 'ww' && /\\b(apac|asia)\\b/i.test(j.location || '')).length, 0)
+})
+
 test('the feed is newest first, keeps first-seen times, and survives a company that fails', () => {
   const companies = [{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Down', ats: 'ashby' }]
   const prev = { jobs: [
