@@ -18,7 +18,7 @@
     const qdr = hours <= 1 ? 'h' : hours <= 24 ? 'd' : 'w'
     const place = where === 'ww' ? 'Worldwide' : 'India'
     const wt = where === 'on' ? '1%2C3' : '2'
-    const atsPlace = where === 'ww' ? '(remote OR anywhere OR worldwide)' : where === 'in' ? '(remote) (India OR APAC)' : '(Bengaluru OR Bangalore OR Hyderabad OR Pune OR Gurugram OR Mumbai OR Chennai OR Noida)'
+    const atsPlace = where === 'ww' ? '(remote) (India OR "open to India" OR "work from India")' : where === 'in' ? '(remote) India' : '(Bengaluru OR Bangalore OR Hyderabad OR Pune OR Gurugram OR Mumbai OR Chennai OR Noida)'
     const ats = '(site:boards.greenhouse.io OR site:job-boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:myworkdayjobs.com) "' + q + '" ' + atsPlace
     const links = [
       { n: 'Company hiring systems via Google', tier: 1, why: 'Jobs straight from Greenhouse, Lever, Ashby, Workday pages: the source, not a repost.', u: 'https://www.google.com/search?q=' + enc(ats) + '&tbs=qdr:' + qdr },
