@@ -29,3 +29,12 @@ test('inventory documentation does not imply unverified India eligibility', () =
   assert.match(readme, /does not automatically prove India eligibility/i)
   assert.match(readme, /No A\/B\/C priority has been assigned yet/i)
 })
+
+test('priority review has explicit evidence tiers and application-time caveats', () => {
+  const review = fs.readFileSync(path.join(__dirname, '..', 'jobs', 'inventory', 'priority-review.md'), 'utf8')
+  assert.match(review, /## A — check first/)
+  assert.match(review, /## B — strong watchlist/)
+  assert.match(review, /## C — monitor/)
+  assert.match(review, /Availability can change before the application start date/i)
+  assert.match(review, /only apply when the individual job is explicitly Global or its country list includes India/i)
+})
