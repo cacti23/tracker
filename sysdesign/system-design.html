@@ -6737,6 +6737,22 @@ COMMIT;</pre>
 SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
 -- same code as before...
 COMMIT;</pre>
+  <div class="rem"><b>🎤 How to explain isolation levels in an interview: anomalies first, then levels.</b>
+  <p class="bridge"><b>Step 1: name the 4 things that can go wrong</b> when two transactions run at once.</p>
+  <ol>
+    <li>👻 <b>Dirty read</b>: you read a change that is later rolled back, so it never happened. <a href="#sd-pg-consistency--dirty-read-you-act-on-a-change-that-neve">see it</a></li>
+    <li>🔁 <b>Non-repeatable read</b>: you read the <b>same row</b> twice and get two values. <a href="#sd-pg-consistency--non-repeatable-read-the-same-row-read-tw">see it</a></li>
+    <li>➕ <b>Phantom read</b>: you run the <b>same query</b> twice and new rows appear. <a href="#sd-pg-consistency--phantom-read-the-same-query-run-twice-fi">see it</a></li>
+    <li>🧩 <b>Write skew</b>: each transaction reads safe data and writes a <b>different</b> row, but together they break a rule. Two doctors on call, both go off, 0 left. <a href="#sd-pg-consistency--serialization-anomaly-write-skew-with-tw">see it</a></li>
+  </ol>
+  <p class="bridge"><b>Step 2: each level is "which of these it blocks".</b></p>
+  <ol>
+    <li><b>Read Committed</b> (PostgreSQL default): blocks 👻. Each query sees the latest commits, so 🔁 ➕ 🧩 can happen.</li>
+    <li><b>Repeatable Read</b>: blocks 👻 🔁 ➕ (one snapshot for the whole transaction). 🧩 can still happen.</li>
+    <li><b>Serializable</b>: blocks all 4. It aborts one of the clashing transactions, and the app retries. On retry, Bob sees only 1 doctor on call and stays.</li>
+  </ol>
+  <p class="bridge"><b>Step 3: the trade-off.</b> Each level up blocks more anomalies but costs more retries or waiting. Pick the lowest level that blocks the anomaly your feature cares about.</p>
+  </div>
   <p class="bridge"><b>📖 What an isolation level is.</b> While your transaction runs, other transactions keep committing. The isolation level decides <b>which of their commits you can see</b>, and when. PostgreSQL has three levels.</p>
   <p class="bridge"><b>💻 Example.</b> Alice's balance is ₹1,000. T1 makes a report and reads her balance twice. In between, T2 deposits ₹500 and commits:</p>
   <div class="tscroll"><table class="tl-t">
