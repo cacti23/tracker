@@ -97,7 +97,7 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     const now = new Date().toISOString()
-    const feed = build([{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }], [{ data: GH }, { data: LEVER }], null, now)
+    const feed = build([{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Gamma', ats: 'ashby' }], [{ data: GH }, { data: LEVER }, { data: ASHBY }], null, now)
     await page.route('**/jobs/feed.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(feed) }))
     await page.addInitScript(() => localStorage.setItem('jobs-feed-last-visit-v1', '2026-01-01T00:00:00Z'))
     await page.goto(base + '/jobs/feed.html')
