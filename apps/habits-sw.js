@@ -1,5 +1,5 @@
 const CACHE = 'habits-cache-v5';
-const ASSETS = ['habits.html', '../css/apps.css', '../js/dates.js', '../js/sync.js', '../js/back-button.js', 'habits-manifest.json', '../icons/icon-192.png', '../icons/icon-512.png'];
+const ASSETS = ['habits.html', '../css/apps.css', '../css/fonts.css', '../fonts/AtkinsonHyperlegible-Regular.woff2', '../fonts/AtkinsonHyperlegible-Bold.woff2', '../fonts/AtkinsonHyperlegible-Italic.woff2', '../fonts/AtkinsonHyperlegible-BoldItalic.woff2', '../js/dates.js', '../js/sync.js', '../js/back-button.js', 'habits-manifest.json', '../icons/icon-192.png', '../icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
