@@ -41,7 +41,7 @@ The live feed now keeps only target SWE role families: full-stack, backend, fron
 - The feed detects TypeScript, JavaScript, Node.js, React, REST APIs, microservices and MongoDB only when the published job description mentions them. Fit labels: Strong = 2+ skills mentioned; Good = 1; Good title match = target role family; Possible = generic SWE title.
 - “Not mentioned” means absent from the available job text; it does **not** mean the employer requires the skill or that the candidate lacks it.
 - If an ATS source does not provide a job description, skill fit is explicitly “not assessed”.
-- Current committed snapshot: 44 title-matched roles from 11 companies; 13 were posted in the last 30 days at snapshot time. Three newly added sources are awaiting their first scheduled refresh.
+- Current committed snapshot (2026-12-01): 44 title-matched roles from 11 companies; 1 was posted in the last 7 days and 13 in the last 30 days. Three newly added sources are awaiting their first scheduled refresh.
 
 ## Candidate matching profile
 
