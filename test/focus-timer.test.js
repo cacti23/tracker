@@ -230,3 +230,23 @@ test('the walk icon counts as done once the standing block after it has begun', 
   const js = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
   assert.match(js, /s\.round === c\.after && s\.mode === 'focus'\) \? 'done'/)
 })
+
+test('a new day starts a fresh cycle, unless a block is still running', () => {
+  const set = C.settings()
+  const day1 = new Date(2026, 11, 1, 22).getTime(), day2 = new Date(2026, 11, 2, 9).getTime()
+  const after = runFocus(C.state({}, set, day1), set, day1).state
+  assert.equal(after.day, LocalKey(day1), 'the block end stamps the day')
+  assert.equal(C.state(after, set, day1).round, 1, 'same day keeps the count')
+  const next = C.state(after, set, day2)
+  assert.deepEqual([next.round, next.mode, next.status], [0, 'focus', 'idle'], 'next morning starts at block 1')
+  const late = C.start(C.state({ round: 2, day: LocalKey(day1) }, set, day1), set, day1)
+  assert.equal(C.state(late, set, day2).round, 2, 'a block running past midnight is left alone')
+})
+function LocalKey(t) { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
+
+test('the tab icon is red while focus runs, green in a break, grey otherwise', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
+  assert.match(js, /const key = s\.status === 'running' \? s\.mode : 'off'/)
+  assert.match(js, /ICON_FILL = \{ focus: '#e5484d', short: '#30a46c', long: '#12a594', off: '#8b8d98' \}/)
+  assert.match(js, /document\.querySelector\('link\[rel=icon\]'\)\.href = 'data:image\/svg\+xml,'/)
+})
