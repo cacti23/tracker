@@ -22,7 +22,11 @@ const LEVER = [
 ]
 const ASHBY = { jobs: [
   { title: 'Platform Engineer', location: 'Remote', secondaryLocations: [{ location: 'APAC' }], isRemote: true, isListed: true, jobUrl: 'https://jobs.ashbyhq.com/acme/x', publishedAt: '2026-11-25T00:00:00Z' },
-  { title: 'Software Engineer', location: 'Remote (US)', isRemote: true, isListed: true, jobUrl: 'https://jobs.ashbyhq.com/acme/y', publishedAt: '2026-11-25T00:00:00Z' }
+  { title: 'Software Engineer', location: 'Remote (US)', isRemote: true, isListed: true, jobUrl: 'https://jobs.ashbyhq.com/acme/y', publishedAt: '2026-11-25T00:00:00Z' },
+  { title: 'Backend Engineer', location: 'Remote, Global', isRemote: true, isListed: true, jobUrl: 'https://jobs.ashbyhq.com/acme/z', publishedAt: '2026-11-25T00:00:00Z' }
+] }
+const SMARTRECRUITERS = { content: [
+  { id: '12345', name: 'Software Engineer', location: { city: 'Bengaluru', region: 'Karnataka', country: 'India' }, releasedDate: '2026-11-29T05:00:00Z' }
 ] }
 
 test('each hiring system is read into the same shape', () => {
@@ -34,6 +38,10 @@ test('each hiring system is read into the same shape', () => {
   assert.equal(l[0].posted, '2026-11-27T00:00:00.000Z')
   const a = normalize('ashby', ASHBY)
   assert.match(a[0].location, /APAC/)
+  const sr = normalize('smartrecruiters', SMARTRECRUITERS, 'Freshworks')
+  assert.equal(sr[0].title, 'Software Engineer')
+  assert.match(sr[0].location, /Bengaluru, Karnataka, India/)
+  assert.match(sr[0].url, /jobs\.smartrecruiters\.com\/Freshworks\/12345-software-engineer/)
   assert.throws(() => normalize('workday', {}))
 })
 
@@ -43,9 +51,12 @@ test('only engineering roles you can take from India are kept', () => {
     ['Senior Software Engineer, Backend', 'on'],
     ['Systems Engineer', 'on'],
     ['Backend Engineer', 'on'],
-    ['Full Stack Developer', 'in'],
-    ['Platform Engineer', 'ww']
+    ['Full Stack Developer', 'in']
   ])
+  const global = normalize('ashby', ASHBY)[2]
+  assert.equal(keep(global), null, 'Global is not enough without a verified company policy')
+  assert.equal(keep(global, { remoteEligibility: 'worldwide' }).where, 'ww')
+  assert.equal(keep(normalize('ashby', ASHBY)[0], { remoteEligibility: 'worldwide' }), null, 'APAC is not the same as worldwide')
 })
 
 test('the feed is newest first, keeps first-seen times, and survives a company that fails', () => {
@@ -55,7 +66,9 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
   assert.equal(feed.jobs[0].title, 'Senior Software Engineer, Backend')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/a')).firstSeen, '2026-11-27T01:00:00Z')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/b')).firstSeen, '2026-11-29T09:00:00Z')
-  assert.deepEqual(feed.sources.map(s => s.ok), [true, true, false])\n  assert.equal(feed.jobs.filter(j => j.url.endsWith('/1')).length, 1, 'duplicate URLs are collapsed')
+  assert.deepEqual(feed.sources.map(s => s.ok), [true, true, false])
+  assert.equal(feed.jobs.filter(j => j.url.endsWith('/1')).length, 1, 'duplicate URLs are collapsed')
+  assert.equal(feed.jobs.filter(j => j.url.endsWith('/1')).length, 1, 'duplicate URLs are collapsed')
   const xml = rss(feed, 'https://example.com/')
   assert.match(xml, /<item><title>Acme: Senior Software Engineer, Backend \(🏢 India on-site\)<\/title>/)
   assert.doesNotMatch(xml, /Remote - US/)
@@ -64,7 +77,11 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
 test('the watchlist names real systems, and the workflow refreshes every 3 hours without a vNNN commit', () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
   assert.ok(list.length >= 10)
-  for (const c of list) assert.ok(['greenhouse', 'lever', 'ashby', 'smartrecruiters'].includes(c.ats) && c.name && c.token, JSON.stringify(c))\n  assert.ok(list.some(c => c.name === 'Freshworks' && c.ats === 'smartrecruiters'))\n  assert.ok(list.some(c => c.name === 'Mindtickle' && c.ats === 'lever'))\n  assert.ok(list.some(c => c.name === 'Zscaler' && c.ats === 'greenhouse'))\n  assert.equal(list.find(c => c.name === 'Supabase').remoteEligibility, 'worldwide')
+  for (const c of list) assert.ok(['greenhouse', 'lever', 'ashby', 'smartrecruiters'].includes(c.ats) && c.name && c.token, JSON.stringify(c))
+  assert.ok(list.some(c => c.name === 'Freshworks' && c.ats === 'smartrecruiters'))
+  assert.ok(list.some(c => c.name === 'Mindtickle' && c.ats === 'lever'))
+  assert.ok(list.some(c => c.name === 'Zscaler' && c.ats === 'greenhouse'))
+  assert.equal(list.find(c => c.name === 'Supabase').remoteEligibility, 'worldwide')
   const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'jobs-feed.yml'), 'utf8')
   assert.match(wf, /cron: '17 \*\/3 \* \* \*'/)
   assert.match(wf, /node scripts\/fetch-jobs\.js/)
