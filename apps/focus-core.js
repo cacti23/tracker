@@ -15,13 +15,50 @@ var FocusCore = (function () {
   var IDLE = { mode: 'focus', status: 'idle', endAt: 0, leftMs: 0, startedAt: 0, round: 0, walk: false, stand: false, reminded: false, day: '' }
 
   function assign() { return Object.assign.apply(null, [{}].concat([].slice.call(arguments))) }
-  function settings(saved) { return assign(DEFAULTS, saved || {}) }
+  function bounded(value, min, max, fallback) {
+    if (value == null || (typeof value !== 'number' && typeof value !== 'string') || String(value).trim() === '') return fallback
+    var n = Number(value)
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback
+  }
+  function settings(saved) {
+    saved = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}
+    var s = assign(DEFAULTS, saved)
+    s.focus = bounded(saved.focus, 1, 180, DEFAULTS.focus)
+    s.short = bounded(saved.short, 1, 60, DEFAULTS.short)
+    s.long = bounded(saved.long, 1, 90, DEFAULTS.long)
+    s.longEvery = bounded(saved.longEvery, 1, 12, DEFAULTS.longEvery)
+    s.walkEvery = [0, 2, 3].indexOf(Number(saved.walkEvery)) >= 0 ? Number(saved.walkEvery) : DEFAULTS.walkEvery
+    s.repeat = bounded(saved.repeat, 1, 10, DEFAULTS.repeat)
+    s.volume = bounded(saved.volume, 0, 100, DEFAULTS.volume)
+    s.remindBefore = bounded(saved.remindBefore, 0, 30, DEFAULTS.remindBefore)
+    if (['bell', 'digital', 'chime', 'wood', 'none'].indexOf(s.alarm) < 0) s.alarm = DEFAULTS.alarm
+    if (['none', 'fast', 'slow'].indexOf(s.tick) < 0) s.tick = DEFAULTS.tick
+    ;['longBreak', 'autoBreaks', 'autoFocus', 'standAfterWalk', 'clickSound', 'h24', 'darkRunning', 'notify'].forEach(function (k) {
+      if (typeof saved[k] !== 'boolean') s[k] = DEFAULTS[k]
+    })
+    return s
+  }
   // round = focus blocks done in this cycle. Clicking the Focus tab in the break after a full cycle
   // skipped the reset, so the count ran on past the cycle (5, 6, ... all shown done); any such
   // count folds back into one cycle here. The break that ends a cycle keeps it full.
   // A new day starts a fresh cycle (sitting, block 1), unless a block is still running past midnight.
   function state(saved, set, now) {
-    var s = assign(IDLE, saved || {}), n = Math.max(1, Number((set || DEFAULTS).longEvery) || 4)
+    var s = saved && typeof saved === 'object' && !Array.isArray(saved) ? assign(IDLE, saved) : assign(IDLE)
+    var n = Math.max(1, Number((set || DEFAULTS).longEvery) || 4)
+    if (['focus', 'short', 'long'].indexOf(s.mode) < 0 || ['idle', 'running', 'paused'].indexOf(s.status) < 0) return assign(IDLE)
+    var round = Number(s.round)
+    s.round = Number.isFinite(round) && round >= 0 ? Math.floor(round) : 0
+    if (s.status === 'running') {
+      if (!Number.isFinite(Number(s.endAt)) || Number(s.endAt) <= 0 || !Number.isFinite(Number(s.startedAt)) || Number(s.startedAt) < 0) return assign(IDLE)
+      s.endAt = Number(s.endAt); s.startedAt = Number(s.startedAt)
+    } else if (s.status === 'paused') {
+      if (!Number.isFinite(Number(s.leftMs)) || Number(s.leftMs) < 0 || !Number.isFinite(Number(s.startedAt)) || Number(s.startedAt) < 0) return assign(IDLE)
+      s.leftMs = Number(s.leftMs); s.startedAt = Number(s.startedAt)
+    } else {
+      s.endAt = 0; s.leftMs = 0; s.startedAt = 0
+    }
+    s.walk = s.walk === true; s.stand = s.stand === true; s.reminded = s.reminded === true
+    s.day = typeof s.day === 'string' ? s.day : ''
     if (now && s.day && s.status !== 'running' && s.day !== LocalDate.key(new Date(now))) return assign(IDLE)
     if (s.round >= n && !(s.mode !== 'focus' && s.round === n)) s.round = s.mode === 'focus' ? s.round % n : (s.round - 1) % n + 1
     return s
