@@ -962,6 +962,7 @@ body.map-on .wrap { max-width: 1640px; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 12px; font-size: var(--t-s); color: var(--muted); }
 .meta .where { margin-right: auto; }
 .meta .quiz-btn { margin-left: 0; vertical-align: 0; }
+h3.lesson .quiz-btn { text-transform: none; letter-spacing: normal; }
 /* 1.3 Section bands: the practice buttons shrink to two small icons, full strength only when you point at the band */
 .card > h4 .quiz-btn.ico { margin-left: 6px; padding: 1px 7px; font-size: var(--t-m); opacity: .55; transition: opacity .15s; }
 .card > h4:hover .quiz-btn.ico, .card > h4:focus-within .quiz-btn.ico, .card > h4 .quiz-btn.ico.done { opacity: 1; }
@@ -8283,9 +8284,13 @@ setView(startView)
   const quizBank = () => isOwner() ? OWNER_QUIZ_BANK : PUBLIC_BANK('quiz')
   const drillBank = () => isOwner() ? OWNER_DRILL_BANK : PUBLIC_BANK('drill')
   const ownerHandoff = () => isOwner() ? '- 📤 Then offer to hand that list to my "Build system design notes" thread, which updates the notes page in a PR I approve.\n' : ''
+  // A whole lesson passes its card ids as a list, so one drill or quiz covers every card in it
+  const srcOf = (cardId, id) => Array.isArray(cardId)
+    ? `every card of this section, in order: ${cardId.map(c => `<section id="${c}">`).join(', ')}. Cover all of them; each question belongs to the card it comes from`
+    : `<section id="${cardId}">${id === cardId ? '' : ', the part under that heading'}`
   const quizPrompt = (where, cardId, id) => `🧠 SYSTEM DESIGN QUIZ
 Section: ${where}
-Source: cacti23/tracker → sysdesign/system-design.html, <section id="${cardId}">${id === cardId ? '' : ', the part under that heading'}
+Source: cacti23/tracker → sysdesign/system-design.html, ${srcOf(cardId, id)}
 Link: ${LIVE}#${id}
 
 🧠 LEARNING & MASTERY MODE
@@ -8416,7 +8421,7 @@ Teach me until I understand. Challenge me until I can apply it. Repeat until the
   const drillPrompt = (where, cardId, id) => `⚡ SYSTEM DESIGN DRILL
 🎯 The game: learn, understand, and start thinking like a senior engineer at SDE2 / SDE3 level. This drill is for learning, not testing. Every rule below serves this.
 Section: ${where}
-Source: cacti23/tracker → sysdesign/system-design.html, <section id="${cardId}">${id === cardId ? '' : ', the part under that heading'}
+Source: cacti23/tracker → sysdesign/system-design.html, ${srcOf(cardId, id)}
 Link: ${LIVE}#${id}
 Size: 60 (if I change it to 20 or 30, use that)
 
@@ -8583,6 +8588,18 @@ ${ownerHandoff()}No score, no grade.`
       h.append(d, q)
     })
   })
+  // Recommended flow: each lesson heading drills or quizzes every card under it (Adi, 2026-12-01).
+  // The headings are rebuilt on every view change, so add the buttons again after each one.
+  const lessonButtons = () => list.querySelectorAll('h3.lesson').forEach(h => {
+    if (h.querySelector('.quiz-btn')) return
+    const ids = []
+    for (let e = h.nextElementSibling; e && !e.matches('h3.lesson'); e = e.nextElementSibling) if (e.matches('section.card')) ids.push(e.id)
+    if (!ids.length) return
+    const where = `${h.textContent.trim()} (whole section: ${ids.length} card${ids.length > 1 ? 's' : ''})`
+    h.append(quizBtn('⚡ Drill this whole section', DRILL_TIP, drillPrompt, where, ids, ids[0]), quizBtn('🧠 Quiz me on this whole section', QUIZ_TIP, quizPrompt, where, ids, ids[0]))
+  })
+  lessonButtons()
+  document.addEventListener('sd-list', lessonButtons)
 
   // Track only once the user has touched the page, so the load-time jump can't overwrite the hash
   let armed = false
@@ -8607,7 +8624,7 @@ ${ownerHandoff()}No score, no grade.`
     shown = []; groups = new Map()
     let group = null, lesson = null
     for (const e of list.children) {
-      if (e.matches('h3.lesson')) { lesson = e.textContent; continue }
+      if (e.matches('h3.lesson')) { lesson = label(e); continue }
       if (!e.matches('section.card') || e.hidden) continue
       shown.push(e); groups.set(e, lesson || e.dataset.topic || '') // Courses view: the lesson; Topics view: the topic
     }
