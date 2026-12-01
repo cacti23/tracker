@@ -44,6 +44,8 @@ test('role matching focuses on full-stack, backend and frontend SWE titles', () 
   assert.equal(roleFit('Frontend Engineer').category, 'Frontend')
   assert.equal(roleFit('Engineering Manager'), null)
   assert.equal(roleFit('Technical Support Engineer'), null)
+  assert.equal(roleFit('SDE III').category, 'Software engineering')
+  assert.equal(roleFit('Junior Software Engineer'), null)
 })
 
 test('only target roles with explicit India eligibility are kept', () => {
