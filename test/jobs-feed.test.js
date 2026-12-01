@@ -98,7 +98,7 @@ test('committed feed snapshot contains only candidate-matched roles', () => {
     assert.ok(job.match, job.title + ' has no match explanation')
     assert.ok(['Full-stack', 'Backend', 'Frontend', 'Software Engineering'].includes(job.match.category))
   }
-  assert.equal(snapshot.jobs.filter(j => j.where === 'ww' && /\\b(apac|asia)\\b/i.test(j.location || '')).length, 0)
+  assert.equal(snapshot.jobs.filter(j => j.where === 'ww' && /\b(apac|asia)\b/i.test(j.location || '')).length, 0)
 })
 
 test('the feed is newest first, keeps first-seen times, and survives a company that fails', () => {
