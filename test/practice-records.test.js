@@ -134,6 +134,7 @@ test('practice progress writes warn and preserve the previous data when storage 
     'dsa-recent-log-v1',
     'dsa-code-force-v1',
   ])
+  const before = new Map([...blocked].map(key => [key, localStorage.getItem(key)]))
   const originalSet = localStorage.setItem.bind(localStorage)
   localStorage.setItem = (key, value) => {
     if (blocked.has(key)) throw new Error('QuotaExceededError')
@@ -146,7 +147,7 @@ test('practice progress writes warn and preserve the previous data when storage 
   sandbox.logRecent('LC_1', 'solid')
   sandbox.setCodeForced('LC_1', true)
 
-  for (const key of blocked) assert.equal(localStorage.getItem(key), null, key)
+  for (const key of blocked) assert.equal(localStorage.getItem(key), before.get(key), key)
   assert.equal(alerts.length, 1, 'the storage warning is shown once per page load')
   assert.match(alerts[0], /last change was NOT saved/)
 })
