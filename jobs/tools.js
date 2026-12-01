@@ -69,7 +69,7 @@
 
   // ── 3. Location reader ──────────────────────────────────────────────────────
   const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur|ist)\b/
-  const ANY = /\b(anywhere|worldwide|world-wide|global(ly)?|any (time ?zone|country|location)|work from anywhere|apac|asia(-pacific)?)\b/
+  const ANY = /\b(anywhere|worldwide|world-wide|global(ly)?|any (time ?zone|country|location)|work from anywhere)\b/
   // Plain "us" is left out on purpose ("join us"); "Remote (US)" still matches as "remote us".
   const LOCKED = /\b(remote us|us only|us-only|us[- ]based|us time ?zones?|us hours|us citizens?|usa|u\.s\.a?|united states|americas?|north america|canada|latam|eu|europe(an)?|emea|uk|united kingdom|germany|cet|cest|est|edt|pst|pdt|cst|cdt|mst|authori[sz]ed to work in the (us|uk|eu))\b/
   const REMOTE = /\b(remote|work from home|wfh|distributed)\b/
@@ -84,7 +84,8 @@
     const locked = LOCKED.exec(t)
     if (india && remote && !hybrid) return { verdict: 'in', title: '🇮🇳 Remote India', why: 'It names India and says remote.' }
     if (india) return { verdict: 'on', title: '🏢 India on-site or hybrid', why: 'It names a place in India' + (hybrid ? ' and an office.' : '. If it doesn\'t say remote, expect the office.') }
-    if (any && !(locked && /\b(only|must|required|based)\b/.test(t))) return { verdict: 'ww', title: '🌍 Open to the world', why: /apac|asia/.test(t) ? 'APAC or Asia includes India. Confirm the country list in the post.' : 'It says anywhere or worldwide.' }
+    if (any && !(locked && /\b(only|must|required|based)\b/.test(t))) return { verdict: 'ww', title: '🌍 Global wording — verify India', why: 'It says anywhere or worldwide, but the employer may still restrict eligible countries. Confirm India is explicitly allowed in the job post.' }
+    if (/\b(apac|asia(-pacific)?)\b/.test(t)) return { verdict: 'unclear', title: '⚠️ APAC — confirm India', why: 'APAC is a broad region, not a guarantee that India is an eligible hiring country. Check the explicit country list or ask the recruiter.' }
     if (locked) return { verdict: 'no', title: '🚫 Not open to India', why: '"' + locked[0].trim().toUpperCase() + '" ties it to another region. Skip unless the post says India too.' }
     if (remote) return { verdict: 'unclear', title: '⚠️ Remote, but where?', why: 'A bare "Remote" often means US only. Ask the recruiter which countries they hire in before applying.' }
     return { verdict: 'unclear', title: '⚠️ No place found', why: 'Paste the location line of the post, e.g. "Remote (India)" or "Bengaluru, hybrid".' }
