@@ -72,7 +72,9 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
 
 test('the watchlist names real systems, and the workflow refreshes every 3 hours without a vNNN commit', () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
-  assert.ok(list.length >= 10)
+  assert.ok(list.length >= 40, 'expanded watchlist covers saved ATS employers')
+  const keys = list.map(c => c.ats + ':' + c.token.toLowerCase())
+  assert.equal(new Set(keys).size, keys.length, 'no duplicate ATS boards')
   for (const c of list) assert.ok(['greenhouse', 'lever', 'ashby'].includes(c.ats) && c.name && c.token, JSON.stringify(c))
   const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'jobs-feed.yml'), 'utf8')
   assert.match(wf, /cron: '17 \*\/3 \* \* \*'/)
