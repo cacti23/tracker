@@ -38,6 +38,7 @@
       '<tr><td>' + (j.url && /^https?:\/\//i.test(j.url) ? '<a href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(j.company) + ' ↗</a>' : esc(j.company)) + '</td>' +
       '<td>' + esc(j.role) + '</td><td>' + (JOB_WHERE[j.where] || '') + '</td><td>' + esc(j.found) + '</td>' +
       '<td>' + speed(j) + '</td><td>' + (Array.isArray(j.checks) ? j.checks.length : 0) + '/6</td>' +
+      '<td>' + esc(j.nextAction || '') + '</td><td>' + esc(j.followUp || '') + '</td>' +
       '<td><select data-id="' + esc(id) + '" aria-label="Status of ' + esc(j.company) + '">' + STATUSES.map(s => '<option' + (s === j.status ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></td>' +
       '<td><button type="button" class="btn quiet" data-del="' + esc(id) + '" aria-label="Delete ' + esc(j.company) + '">✕</button></td></tr>'
     ).join('') : '<tr><td colspan="8" class="note">No jobs yet. Add the first one above: company, role and link are enough.</td></tr>'
@@ -63,9 +64,12 @@
     add({
       company: v('f-company'), role: v('f-role'), url: v('f-url'), where: v('f-where'), found: v('f-found'),
       posted: v('f-posted'), applied: v('f-applied'), status: v('f-status'),
+      nextAction: v('f-next-action'), followUp: v('f-follow-up'), contact: v('f-contact'),
+      salary: v('f-salary'), resumeVersion: v('f-resume'), notes: v('f-notes'),
+      history: [{ status: v('f-status'), at: new Date().toISOString() }],
       checks: [...document.querySelectorAll('#f-checks input:checked')].map(c => Number(c.value))
     })
-    for (const id of ['f-company', 'f-role', 'f-url', 'f-found', 'f-posted']) document.getElementById(id).value = ''
+    for (const id of ['f-company', 'f-role', 'f-url', 'f-found', 'f-posted', 'f-next-action', 'f-follow-up', 'f-contact', 'f-salary', 'f-resume', 'f-notes']) document.getElementById(id).value = ''
     document.querySelectorAll('#f-checks input').forEach(c => { c.checked = false })
     render()
     document.getElementById('f-company').focus()
@@ -74,7 +78,15 @@
     const sel = e.target.closest('select[data-id]')
     if (!sel) return
     const all = load()
-    if (all[sel.dataset.id]) { all[sel.dataset.id].status = sel.value; save(all) }
+    if (all[sel.dataset.id]) {
+      const job = all[sel.dataset.id]
+      if (job.status !== sel.value) {
+        job.status = sel.value
+        if (!Array.isArray(job.history)) job.history = []
+        job.history.push({ status: sel.value, at: new Date().toISOString() })
+      }
+      save(all)
+    }
     render()
   })
   // Two clicks to delete (the frame can't show confirm()): the first arms the button.
