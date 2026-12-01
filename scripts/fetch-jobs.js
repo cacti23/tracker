@@ -20,7 +20,7 @@ function roleFit(title) {
   const t = String(title || '')
   if (NOT_TARGET.test(t)) return null
   if (/\b(full[ -]?stack)\b/i.test(t)) return { category: 'Full-stack', reason: 'Title explicitly matches full-stack engineering.' }
-  if (/\b(back[ -]?end|backend)\b/i.test(t)) return { category: 'Backend', reason: 'Title explicitly matches backend engineering.' }
+  if (/\b(back[ -]?end|backend)\b|\bnode(?:\.js)? (?:engineer|developer)\b|\btypescript developer\b/i.test(t)) return { category: 'Backend', reason: 'Title explicitly matches backend or Node.js/TypeScript engineering.' }
   if (/\b(front[ -]?end|frontend|react engineer)\b/i.test(t)) return { category: 'Frontend', reason: 'Title explicitly matches frontend/React engineering.' }
   if (/\b(product engineer)\b/i.test(t)) return { category: 'Product engineering', reason: 'Product engineering is adjacent to full-stack work; review the stack.' }
   if (/\b(platform engineer)\b/i.test(t)) return { category: 'Platform (adjacent)', reason: 'Platform engineering may fit backend experience; review infrastructure requirements.' }
