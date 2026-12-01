@@ -12,11 +12,20 @@ var FocusCore = (function () {
     alarm: 'bell', repeat: 1, volume: 60, tick: 'none', clickSound: true,
     h24: false, darkRunning: false, remindBefore: 0, notify: true,
   }
-  var IDLE = { mode: 'focus', status: 'idle', endAt: 0, leftMs: 0, startedAt: 0, round: 0, walk: false, stand: false, reminded: false }
+  var IDLE = { mode: 'focus', status: 'idle', endAt: 0, leftMs: 0, startedAt: 0, round: 0, walk: false, stand: false, reminded: false, day: '' }
 
   function assign() { return Object.assign.apply(null, [{}].concat([].slice.call(arguments))) }
   function settings(saved) { return assign(DEFAULTS, saved || {}) }
-  function state(saved) { return assign(IDLE, saved || {}) }
+  // round = focus blocks done in this cycle. Clicking the Focus tab in the break after a full cycle
+  // skipped the reset, so the count ran on past the cycle (5, 6, ... all shown done); any such
+  // count folds back into one cycle here. The break that ends a cycle keeps it full.
+  // A new day starts a fresh cycle (sitting, block 1), unless a block is still running past midnight.
+  function state(saved, set, now) {
+    var s = assign(IDLE, saved || {}), n = Math.max(1, Number((set || DEFAULTS).longEvery) || 4)
+    if (now && s.day && s.status !== 'running' && s.day !== LocalDate.key(new Date(now))) return assign(IDLE)
+    if (s.round >= n && !(s.mode !== 'focus' && s.round === n)) s.round = s.mode === 'focus' ? s.round % n : (s.round - 1) % n + 1
+    return s
+  }
   function dur(mode, set) { return Math.max(1, Number(set[mode]) || DEFAULTS[mode]) * 60000 }
   function left(s, set, now) {
     if (s.status === 'running') return Math.max(0, s.endAt - now)
@@ -24,11 +33,11 @@ var FocusCore = (function () {
     return dur(s.mode, set)
   }
   function start(s, set, now) {
-    return assign(s, { status: 'running', endAt: now + left(s, set, now), startedAt: s.status === 'idle' ? now : s.startedAt })
+    return assign(s, { status: 'running', endAt: now + left(s, set, now), startedAt: s.status === 'idle' ? now : s.startedAt, day: LocalDate.key(new Date(now)) })
   }
   function pause(s, set, now) { return assign(s, { status: 'paused', leftMs: left(s, set, now) }) }
   // A tab click starts that mode fresh; the cycle position stays.
-  function setMode(s, mode) { return assign(IDLE, { mode: mode, round: s.round }) }
+  function setMode(s, mode) { return assign(IDLE, { mode: mode, round: s.round, day: s.day }) }
   function hhmm(t) { var d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
 
   // Ends the current block: complete = the clock ran out, else it was skipped. Returns the next block
@@ -54,7 +63,7 @@ var FocusCore = (function () {
       var ended = s.mode === 'long' || (s.round > 0 && s.round % set.longEvery === 0)
       next = { mode: 'focus', round: ended ? 0 : s.round, stand: !!(s.walk && set.standAfterWalk) }
     }
-    var fresh = assign(IDLE, next)
+    var fresh = assign(IDLE, next, { day: LocalDate.key(new Date(now)) })
     var auto = next.mode === 'focus' ? set.autoFocus : set.autoBreaks
     return { state: auto ? start(fresh, set, now) : fresh, rows: rows }
   }
