@@ -34,7 +34,7 @@ const SKILL_PATTERNS = [
   ['Microservices', /\bmicroservices?\b/i],
   ['MongoDB', /\bmongodb\b/i]
 ]
-const OUT_OF_SCOPE = /\b(staff|principal|lead|manager|director|vice president|vp|support|developer relations|technical services|consulting|network engineer|site reliability|sre|devops|ai engineer|machine learning|security engineer|program manager|quality assurance|qa engineer|test engineer|ui test|test automation|architect(ure)?|observability|intern(ship)?)\b/i
+const OUT_OF_SCOPE = /\b(staff|principal|lead|manager|director|vice president|vp|support|developer relations|technical services|consulting|network engineer|site reliability|sre|devops|ai engineer|machine learning|security engineer|program manager|quality assurance|qa engineer|test engineer|ui test|test automation|in test|architect(ure)?|observability|intern(ship)?)\b/i
 
 function plainText(value) {
   return String(value || '')
