@@ -576,6 +576,17 @@ section.card, section.card h4, section.card h5, h3.lesson { scroll-margin-top: 1
 .vpc .h { font-weight: 700; color: var(--c); font-size: var(--t-m); margin-bottom: 6px; }
 .vpc .h small { font-weight: 500; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .vpc .items { display: flex; flex-wrap: wrap; gap: 5px; }
+/* PostgreSQL write path: memory row above disk row; left = data pages (written later), right = WAL (flushed at commit) */
+.wp { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 8px 0 4px; font-size: var(--t-s); }
+.wp .zone { grid-column: 1 / -1; font-weight: 700; font-size: var(--t-m); padding: 4px 8px; border-radius: 8px; background: var(--chip); }
+.wp .bx { border: 2px solid var(--c); background: var(--bg-c); border-radius: 12px; padding: 8px; }
+.wp .bx b.t { display: block; color: var(--c); margin-bottom: 4px; }
+.wp .bx div { margin: 3px 0; }
+.wp .data { --c: var(--amber-fg); --bg-c: var(--amber-bg); }
+.wp .log { --c: var(--blue-fg); --bg-c: var(--blue-bg); }
+.wp .dirty { background: var(--red-bg); color: var(--red-fg); border-radius: 5px; padding: 0 4px; font-size: var(--t-xs); font-weight: 600; }
+.wp .ar { text-align: center; font-weight: 600; font-size: var(--t-xs); color: var(--muted); }
+.wp .ar.now { color: var(--green-fg); }
 .vpc .it { padding: 4px 8px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--card); }
 .vpc .rt { margin-top: 6px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--c); }
 .vpc.nest .box { padding: 6px 8px 8px; } .vpc.nest .box .box { margin-top: 6px; }
@@ -6573,15 +6584,27 @@ ON users(email) WHERE status = 'active';</pre>
   <p class="tldr">💡 A write is fast because PostgreSQL changes memory and appends one line to a log (the <b>WAL</b>) on disk; the real data files are updated later. That log flush is the speed limit: about <b>5,000 simple writes a second per core</b>. Need more? Bigger hardware, batching, a queue, partitions, and finally sharding. Replicas copy the data to serve more reads and to survive a crash. 🏦 The bank writes each transaction in a receipt book first and files the ledger later. Explained below 👇</p>
 
   <h4>✍️ Write Performance</h4>
-  <p class="bridge">Several steps happen on every write, balancing speed and durability. Press ▶️ to follow one <code>INSERT</code>.</p>
-  <div class="seq" data-seq="pg-write"></div>
-  <p class="bridge"><b>🪜 The four steps of a write</b>, as in the animation:</p>
+  <p class="bridge">📸 A user posts a photo on Instagram: one <code>INSERT</code> into <code>posts</code>. PostgreSQL keeps two different things, and the whole write path is about them:<br>📄 <b>Shared buffer cache</b>: copies of table and index pages, where the new row itself goes<br>📒 <b>WAL</b> (write-ahead log): a logbook that only says what changed ("row added to posts page 7")</p>
+  <div class="wp" role="img" aria-label="Memory row: the shared buffer cache holds the posts table page and the index page, both changed and marked dirty; the WAL buffer holds two log records, one for the row and one for the index entry. At COMMIT the WAL records are flushed to the WAL files on disk, then PostgreSQL says committed. Later the background writer or a checkpoint writes the dirty table and index pages to the data files on disk.">
+    <div class="zone">🧠 Memory (RAM): fast</div>
+    <div class="bx data"><b class="t">📄 Shared buffer cache</b><div>posts page 7: + new row <span class="dirty">dirty</span></div><div>idx_posts_user page 3: + new entry <span class="dirty">dirty</span></div></div>
+    <div class="bx log"><b class="t">📒 WAL buffer (the logbook)</b><div>"row added to posts p7"</div><div>"entry added to index p3"</div></div>
+    <div class="ar">⬇️ ③ LATER, in batches<br>background writer · checkpoint</div>
+    <div class="ar now">⬇️ ② AT COMMIT, you wait for this<br>flush log records (sequential)</div>
+    <div class="zone">💾 Disk: durable</div>
+    <div class="bx data"><b class="t">🗄️ Data files</b><div>table + index pages</div><div>catch up after the reply</div></div>
+    <div class="bx log"><b class="t">📒 WAL files</b><div>records on disk = <b>committed</b> ✅</div><div>replayed after a crash</div></div>
+  </div>
+  <p class="figcap">🖼️ Left column = the data itself, written to disk later. Right column = the logbook, flushed at commit. Only the right column is on the user's clock.</p>
+  <p class="bridge"><b>🪜 The four steps of a write</b>, for that one post:</p>
   <ul class="lines roomy heads">
-    <li><b class="hd">1️⃣ Buffer cache + WAL record [memory]</b>The data page in the shared buffer cache is changed and marked "dirty", and a WAL record is created. Both happen in memory during the transaction.</li>
-    <li><b class="hd">2️⃣ WAL flush [disk] at commit</b>The WAL records are written to disk: a sequential write, so relatively fast. Once the WAL is on disk the transaction is durable: after a crash, PostgreSQL replays the WAL.</li>
-    <li><b class="hd">3️⃣ Background writer [memory → disk], later</b>Dirty pages go to the real data files asynchronously: from the background writer, under memory pressure, or at a checkpoint. Many changes get batched into one write.</li>
-    <li><b class="hd">4️⃣ Index updates [memory and disk]</b>Every index on the table is updated too, and each change goes through the WAL. That's why many indexes slow writes down.</li>
+    <li><b class="hd">1️⃣ Change pages in memory and write the log [memory]</b>The new row goes into the posts page in the shared buffer cache, which is marked "dirty" (changed in memory, not yet on disk). A WAL record saying what changed is added to the WAL buffer.</li>
+    <li><b class="hd">2️⃣ COMMIT: flush the WAL to disk, then say "committed" [disk]</b>Only the log records are written, not the pages: one sequential write, so fast. Once they're on disk the post is durable: after a crash, PostgreSQL replays the WAL to rebuild the change.</li>
+    <li><b class="hd">3️⃣ Later: dirty pages go to the data files [memory → disk]</b>The background writer, memory pressure or a checkpoint writes them asynchronously, many changes in one batch. The user already has their reply.</li>
+    <li><b class="hd">4️⃣ Every index is updated too, and logged [memory and disk]</b>In step 1 each index page (e.g. <code>idx_posts_user</code>) changes in memory and gets its own WAL record, so step 2 flushes those too. More indexes = more page changes and more WAL per write, which is why many indexes slow writes down.</li>
   </ul>
+  <div class="seq" data-seq="pg-write"></div>
+  <p class="figcap">▶️ The same steps as an animation.</p>
   <div class="info"><b>ℹ️ Note</b> This is why PostgreSQL can be fast for writes: most of the work happens in memory, while the WAL keeps it durable. Writing the data pages to disk happens later, in batches.</div>
   <div class="info"><b>➕ Fact-check: the order</b> Two readers (SoleRoseKrill401, HandsomeIvoryCrow799) pointed out that steps 1, 2 and 4 all happen <b>before</b> PostgreSQL answers "committed"; only step 3 happens later. The animation shows that order: table page and index pages change in memory, the WAL is flushed, then the reply; files catch up afterwards.</div>
   <div class="rem"><b>✅ Remember</b> Write speed is bounded by the <b>WAL flush</b>: it's the one disk step you wait for before a commit is confirmed. The number of indexes matters too, since each needs its own WAL entries. The buffer cache helps by letting data-file writes happen later, in batches.</div>
