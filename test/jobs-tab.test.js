@@ -64,6 +64,7 @@ test('job pages run only their own script files (no inline scripts to pin in the
   for (const f of ['jobs.html', 'applications.html', 'inventory.html']) {
     const page = fs.readFileSync(path.join(ROOT, 'jobs', f), 'utf8')
     assert.doesNotMatch(page, /<script>/, f)
+    assert.match(page, /class="skip-link"/, f + ' has keyboard skip navigation')
   }
 })
 
