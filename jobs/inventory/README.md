@@ -25,6 +25,14 @@ This is the normalized working inventory from the user-provided list. Each row i
 - APAC, Global, Remote, or Worldwide does not automatically prove India eligibility. A role is eligible only when its official posting/country list explicitly includes India, or it has an India office location.
 - Do not add all 329 links to the automated feed. Only add sources with a stable public jobs endpoint and useful role/location data.
 
+## Phase 2 feed connection
+
+The live feed watchlist now contains 19 employers and supports Greenhouse, Lever, Ashby and SmartRecruiters. Three India-relevant sources were added from this inventory: Mindtickle (Lever), Zscaler (Greenhouse) and Freshworks (SmartRecruiters). Freshworks' public postings API is documented at https://developers.smartrecruiters.com/docs/endpoints.
+
+The feed defaults to jobs posted in the last 7 days, with 30-day and all-active views. The all-active view is deliberately separate from freshness: an older posting may still be open, but it is not necessarily new.
+
+A generic `Global` or `APAC` location label is not treated as proof of India eligibility. Only explicit worldwide/anywhere wording or a verified employer-wide policy can qualify a remote role; India and India-city locations remain eligible.
+
 ## Candidate matching profile
 
 Approximately 4.5 years; TypeScript / JavaScript, Node.js, React, REST APIs and microservices. Target roles: SWE II / SWE III / Senior Software Engineer, Full-stack, Backend, and relevant Frontend. Locations: India on-site/hybrid, remote India, and worldwide remote only when India eligibility is explicit.
