@@ -13,24 +13,8 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catc
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const set = () => C.settings(load(K.settings, {}))
 const st = () => C.state(load(K.state, {}), set(), Date.now())
-const tasks = () => {
-  const value = load(K.tasks, [])
-  if (!Array.isArray(value)) return []
-  return value.filter(t => t && typeof t === 'object' && !Array.isArray(t) && typeof t.id === 'string' && typeof t.title === 'string')
-    .map(t => Object.assign({}, t, {
-      est: Number.isFinite(t.est) && t.est >= 1 ? t.est : 1,
-      act: Number.isFinite(t.act) && t.act >= 0 ? t.act : 0,
-      done: !!t.done,
-      note: typeof t.note === 'string' ? t.note : '',
-    }))
-}
-const log = () => {
-  const value = load(K.log, [])
-  if (!Array.isArray(value)) return []
-  return value.filter(r => r && typeof r === 'object' && !Array.isArray(r) &&
-    typeof r.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.d) &&
-    (r.type === 'focus' ? Number.isFinite(r.min) && r.min >= 0 : r.type === 'walk'))
-}
+const tasks = () => C.cleanTasks(load(K.tasks, []))
+const log = () => C.cleanLog(load(K.log, []))
 const MODE_TEXT = { focus: 'Focus block', short: 'Short break', long: 'Long break' }
 
 if (window.top !== window.self) document.body.classList.add('embedded')
