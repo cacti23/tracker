@@ -80,7 +80,10 @@ function finish(complete) {
     if (t) { t.act++; save(K.tasks, list) }
   }
   write(out.state)
+  // The normal end-of-block alarm already marks automatic transitions. For a skipped block,
+  // play one cue when the mode actually changes, using the user's selected sound and volume.
   if (complete) { alarm(); const [title, body] = endText(out.state); notify(title, body) }
+  else if (out.state.mode !== s.mode) alarm(1)
   drawTasks()
 }
 // Two open copies must not both end the same block (that would log it twice): the Web Lock lets
@@ -100,6 +103,7 @@ function pickMode(mode) {
   if (s.mode === mode) return
   if (s.status === 'running' && !confirm('The timer is still running. Switch anyway?')) return
   write(C.setMode(s, mode))
+  alarm(1)
 }
 
 // ─── Drawing ────────────────────────────────────────────────────────────────
