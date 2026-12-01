@@ -82,7 +82,8 @@
     const t = ' ' + String(text || '').toLowerCase().replace(/[()\[\],;/|·•]+/g, ' ').replace(/\s+/g, ' ') + ' '
     if (!t.trim()) return null
     const india = INDIA.test(t), any = ANY.test(t), region = REGION.test(t), remote = REMOTE.test(t), hybrid = HYBRID.test(t)
-    const locked = LOCKED.exec(t)
+    const locked = LOCKED.exec(t), indiaBlocked = INDIA_BLOCK.test(t)
+    if (indiaBlocked) return { verdict: 'no', title: '🚫 India is excluded', why: 'The location text explicitly excludes India. Do not treat this role as eligible.' }
     if (india && remote && !hybrid) return { verdict: 'in', title: '🇮🇳 Remote India', why: 'The location explicitly names India and says remote.' }
     if (india) return { verdict: 'on', title: '🏢 India on-site or hybrid', why: 'It names a place in India' + (hybrid ? ' and an office.' : '. If it does not say remote, expect the office.') }
     if (locked) return { verdict: 'no', title: '🚫 Not open to India', why: '"' + locked[0].trim().toUpperCase() + '" ties it to another region. Skip unless the post explicitly includes India.' }
