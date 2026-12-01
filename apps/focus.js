@@ -44,6 +44,12 @@ function alarm(times) {
   if (!play) return
   for (let i = 0; i < (times || s.repeat); i++) play(i * 1.6, s.volume / 100)
 }
+// A brief, quiet electronic click for switching between timer modes.
+function modeClick() {
+  const v = set().volume / 100
+  tone(1400, 0, 0.035, 'square', v * 0.18)
+  tone(700, 0.008, 0.045, 'triangle', v * 0.12)
+}
 function tick() { tone(1800, 0, 0.03, 'square', set().volume / 100 * 0.15) }
 
 // ─── Notifications ──────────────────────────────────────────────────────────
@@ -83,7 +89,7 @@ function finish(complete) {
   // The normal end-of-block alarm already marks automatic transitions. For a skipped block,
   // play one cue when the mode actually changes, using the user's selected sound and volume.
   if (complete) { alarm(); const [title, body] = endText(out.state); notify(title, body) }
-  else if (out.state.mode !== s.mode) alarm(1)
+  else if (out.state.mode !== s.mode) modeClick()
   drawTasks()
 }
 // Two open copies must not both end the same block (that would log it twice): the Web Lock lets
@@ -103,7 +109,7 @@ function pickMode(mode) {
   if (s.mode === mode) return
   if (s.status === 'running' && !confirm('The timer is still running. Switch anyway?')) return
   write(C.setMode(s, mode))
-  alarm(1)
+  modeClick()
 }
 
 // ─── Drawing ────────────────────────────────────────────────────────────────
