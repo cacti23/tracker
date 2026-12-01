@@ -6539,14 +6539,22 @@ ON users(email) WHERE status = 'active';</pre>
 
   <h4>📏 Practical Performance Limits</h4>
   <p class="bridge">Your non-functional requirements probably set latency goals, ideally with numbers. To go deep you need rough numbers too. They depend heavily on hardware and workload, but they're enough to start.</p>
-  <div class="rw" role="img" aria-label="Rough queries per second per core: simple indexed lookups 50k and up; joins thousands to tens of thousands; analytics hundreds to low thousands; simple inserts about 5k.">
-    <span>🔑 Indexed lookup</span><span class="t r"><i style="width:100%"></i></span><b>50k+/s</b>
-    <span>🔗 Join, indexed</span><span class="t r"><i style="width:30%"></i></span><b>1k–10k+</b>
-    <span>📊 Analytics</span><span class="t r"><i style="width:3%"></i></span><b>100s–1k</b>
-    <span>✍️ Simple insert</span><span class="t w"><i style="width:10%"></i></span><b>~5k/s</b>
+  <p class="bridge">The section has two kinds of numbers:<br>1️⃣ <b>⚡ Query performance</b>: how many queries a second one core can run<br>2️⃣ <b>📏 Scale limits</b>: how big the data can get before things slow down</p>
+
+  <h5>⚡ Query performance: queries a second, per core</h5>
+  <div class="rw" role="img" aria-label="Rough queries per second per core: simple indexed lookups 50k and up; joins thousands to tens of thousands; analytics hundreds to low thousands. For comparison, simple writes about 5k.">
+    <span>🔑 Simple indexed lookup</span><span class="t r"><i style="width:100%"></i></span><b>50k+/s</b>
+    <span>🔗 Multi-table join, indexed</span><span class="t r"><i style="width:30%"></i></span><b>1k–10k+/s</b>
+    <span>📊 Analytics with aggregations</span><span class="t r"><i style="width:3%"></i></span><b>100s–1k/s</b>
+    <span>✍️ Simple write (for comparison)</span><span class="t w"><i style="width:10%"></i></span><b>~5k/s</b>
   </div>
-  <p class="figcap">🖼️ Per core, rough. Full-table scans: it depends on whether the data fits in memory. Reads beat writes about 10× because a read writes no WAL and updates no index.</p>
-  <p class="bridge"><b>📏 Size limits to remember</b> (rules of thumb):</p>
+  <p class="figcap">🖼️ Rough numbers; real ones depend on hardware and workload.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🐢 Full-table scans: it depends on whether the data fits in memory</b></li>
+    <li><b class="hd">🆚 Reads are almost always faster than writes</b>A read writes no WAL entry and updates no index. Simple writes top out around 5,000 a second per core (<a href="#sd-pg-writes">card ②</a>).</li>
+  </ul>
+
+  <h5>📏 Scale limits: how big before it slows down</h5>
   <ul class="lines roomy heads">
     <li><b class="hd">📚 Tables start getting unwieldy past ~100M rows</b></li>
     <li><b class="hd">🔤 Full-text search works well up to tens of millions of documents</b></li>
