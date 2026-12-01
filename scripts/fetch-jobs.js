@@ -26,7 +26,7 @@ const API = {
 }
 
 // Each system's job → { title, location, url, posted (ISO or '') }.
-function normalize(ats, data) {
+function normalize(ats, data, company) {
   // Some companies (Cloudflare) put only "Hybrid" in location.name and the city in a metadata field.
   if (ats === 'greenhouse') return (data && data.jobs || []).map(j => {
     const meta = (j.metadata || []).filter(m => /location/i.test(m.name || '') && m.value).map(m => [].concat(m.value).join(' · '))
@@ -41,11 +41,11 @@ function normalize(ats, data) {
     const locs = [j.location].concat((j.secondaryLocations || []).map(s => s.location)).filter(Boolean)
     return { title: j.title, location: locs.join(' · ') + (j.isRemote || j.workplaceType === 'Remote' ? ' · Remote' : ''), url: j.jobUrl, posted: j.publishedAt || '' }
   })
-  throw new Error('unknown hiring system: ' + ats)
+  if (ats === 'smartrecruiters') return (data && data.content || []).map(j => {\n    const l = j.location || {}\n    const country = l.country || (String(l.countryCode || '').toLowerCase() === 'in' ? 'India' : '')\n    const location = [l.city, l.region, country].filter(Boolean).join(', ') + (l.remote ? ' · Remote' : '')\n    const slug = String(j.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')\n    const url = j.applyUrl || j.postingUrl || j.jobAdUrl || ('https://jobs.smartrecruiters.com/' + encodeURIComponent(company || 'Freshworks') + '/' + encodeURIComponent(j.id) + '-' + slug)\n    return { title: j.name, location, url, posted: j.releasedDate || j.postedDate || '' }\n  })\n  throw new Error('unknown hiring system: ' + ats)
 }
 
 // Keeps a job only when it is engineering and the location reader says you can take it from India.
-function keep(job) {
+function keep(job, company) {
   if (!job.title || !/^https:\/\//.test(job.url || '')) return null
   if (!ENGINEERING.test(job.title) || NOT_ENGINEERING.test(job.title)) return null
   const loc = readLocation(job.location)
