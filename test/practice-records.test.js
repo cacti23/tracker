@@ -98,6 +98,60 @@ test('a corrupt stored record is never overwritten by a write', () => {
   assert.deepStrictEqual({ ...sandbox.getStreak() }, { streak: 0, longest: 0, today: false })
 })
 
+
+
+test('corrupt DSA revision, recent-log and code-force records are left untouched', () => {
+  const { sandbox, localStorage } = loadApp()
+  const keys = ['dsa-revise-v1', 'dsa-recent-log-v1', 'dsa-code-force-v1', 'dsa-streak-v1']
+  keys.forEach(k => localStorage.setItem(k, '{bad'))
+
+  sandbox.markRevised('LC_1', 'solid')
+  sandbox.logRecent('LC_1', 'solid')
+  sandbox.setCodeForced('LC_1', true)
+  sandbox.markPracticed('LC_1')
+
+  keys.forEach(k => assert.equal(localStorage.getItem(k), '{bad', k))
+  assert.deepEqual(sandbox.getRecentLog(), [])
+  assert.equal(sandbox.markRevised('LC_1', 'solid'), null)
+})
+
+test('a parsed but invalid streak shape is not replaced with a fresh streak', () => {
+  const { sandbox, localStorage } = loadApp()
+  localStorage.setItem('dsa-streak-v1', '[]')
+  sandbox.markPracticed('LC_1')
+  assert.equal(localStorage.getItem('dsa-streak-v1'), '[]')
+})
+
+test('practice progress writes warn and preserve the previous data when storage is full', () => {
+  const { sandbox, localStorage } = loadApp()
+  const alerts = []
+  sandbox.alert = message => alerts.push(message)
+  const blocked = new Set([
+    'dsa-solve-counts-v1',
+    'dsa-last-practiced-v1',
+    'dsa-streak-v1',
+    'dsa-revise-v1',
+    'dsa-recent-log-v1',
+    'dsa-code-force-v1',
+  ])
+  const before = new Map([...blocked].map(key => [key, localStorage.getItem(key)]))
+  const originalSet = localStorage.setItem.bind(localStorage)
+  localStorage.setItem = (key, value) => {
+    if (blocked.has(key)) throw new Error('QuotaExceededError')
+    originalSet(key, value)
+  }
+
+  assert.equal(sandbox.incSolveCount('LC_1'), 0)
+  sandbox.markPracticed('LC_1')
+  sandbox.markRevised('LC_1', 'solid')
+  sandbox.logRecent('LC_1', 'solid')
+  sandbox.setCodeForced('LC_1', true)
+
+  for (const key of blocked) assert.equal(localStorage.getItem(key), before.get(key), key)
+  assert.equal(alerts.length, 1, 'the storage warning is shown once per page load')
+  assert.match(alerts[0], /last change was NOT saved/)
+})
+
 test('a ✓ grade then a same-day change of mind leaves the records as they were', () => {
   const { sandbox, localStorage } = loadApp()
   at(sandbox, '2026-11-16T03:00:00Z')

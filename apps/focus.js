@@ -13,7 +13,8 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catc
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const set = () => C.settings(load(K.settings, {}))
 const st = () => C.state(load(K.state, {}), set(), Date.now())
-const tasks = () => load(K.tasks, [])
+const tasks = () => C.cleanTasks(load(K.tasks, []))
+const log = () => C.cleanLog(load(K.log, []))
 const MODE_TEXT = { focus: 'Focus block', short: 'Short break', long: 'Long break' }
 
 if (window.top !== window.self) document.body.classList.add('embedded')
@@ -79,7 +80,7 @@ function finish(complete) {
   // Each focus row also keeps the active task's name, so the history says what the time went to.
   const active = tasks().find(t => t.id === load(K.active, null))
   out.rows.forEach(r => { if (r.type === 'focus' && active) r.task = active.title })
-  if (out.rows.length) save(K.log, load(K.log, []).concat(out.rows))
+  if (out.rows.length) save(K.log, log().concat(out.rows))
   // The active task gets its block when a focus block really ran out, not when it was skipped.
   if (complete && s.mode === 'focus') {
     const id = load(K.active, null), list = tasks(), t = list.find(x => x.id === id)
@@ -142,7 +143,7 @@ function draw() {
   // With long breaks off, the tab goes too, unless a long break is already running.
   document.querySelector('.tabs [data-mode=long]').hidden = !cfg.longBreak && s.mode !== 'long'
 
-  const log = load(K.log, []), today = C.day(log, LocalDate.key())
+  const rows = log(), today = C.day(rows, LocalDate.key())
   $('msg-count').textContent = '#' + (today.sessions + (s.mode === 'focus' ? 1 : 0))
   let text = MODE_TEXT[s.mode]
   if (s.mode === 'focus' && s.stand) text = '🧍 Standing block'
@@ -164,7 +165,7 @@ function draw() {
     return '<span class="' + cls + '" title="Focus block ' + c.n + (c.kind === 'stand' ? ', standing' : ', sitting') + '">' + CYCLE_ICON[c.kind] + '</span>'
   }).join('')
 
-  drawStats(log)
+  drawStats(rows)
   if (document.body.classList.contains('embedded')) document.title = 'Focus timer'
   else document.title = C.clock(left) + ' · ' + (s.mode === 'focus' ? 'Focus' : 'Break')
   drawFinish()
@@ -208,7 +209,7 @@ function drawHistory(r) {
 $('history').addEventListener('click', e => {
   if (e.target.id === 'hist-more') { histAll = !histAll; statsKey = ''; draw() }
   const del = e.target.closest('[data-del]')
-  if (del) { e.preventDefault(); save(K.log, load(K.log, []).filter(r => r.id !== del.dataset.del)); statsKey = ''; draw() }
+  if (del) { e.preventDefault(); save(K.log, log().filter(r => r.id !== del.dataset.del)); statsKey = ''; draw() }
 })
 
 function drawFinish() {

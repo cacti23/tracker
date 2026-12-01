@@ -237,7 +237,7 @@ function _jsonMap(key) {
       if (!m) return undefined
       const v = fn(m[lcKey])
       if (v == null) delete m[lcKey]; else m[lcKey] = v
-      try { localStorage.setItem(key, JSON.stringify(m)) } catch {}
+      if (!_store(key, JSON.stringify(m))) return undefined
       return v
     },
   }
@@ -256,8 +256,8 @@ const LAST_PRACTICED_KEY = 'dsa-last-practiced-v1'
 const _lastPracticed = _jsonMap(LAST_PRACTICED_KEY)
 function getLastPracticed(lcKey) { return _lastPracticed.get(lcKey) || null }
 function markPracticed(lcKey) {
-  _lastPracticed.put(lcKey, () => new Date().toISOString())
-  _updateStreak()
+  const saved = _lastPracticed.put(lcKey, () => new Date().toISOString())
+  if (saved !== undefined) _updateStreak()
 }
 // Same-day correction: put back exactly what was there (null = never practiced).
 function _restoreLastPracticed(lcKey, iso) { _lastPracticed.put(lcKey, () => iso) }
@@ -288,7 +288,11 @@ function _restoreReviewInterval(lcKey, days) { _reviewIntervals.put(lcKey, () =>
 // Practice streak — shape: { date: 'YYYY-MM-DD', streak, longest } (one object, not a map).
 const STREAK_KEY = 'dsa-streak-v1'
 function _readStreak() {
-  try { return JSON.parse(localStorage.getItem(STREAK_KEY) || '{"date":"","streak":0,"longest":0}') } catch { return null }
+  try {
+    const v = JSON.parse(localStorage.getItem(STREAK_KEY) || '{"date":"","streak":0,"longest":0}')
+    return v && typeof v === 'object' && !Array.isArray(v) && typeof v.date === 'string' &&
+      Number.isFinite(v.streak) && Number.isFinite(v.longest) ? v : null
+  } catch { return null }
 }
 function _updateStreak() {
   const data = _readStreak()
@@ -298,7 +302,7 @@ function _updateStreak() {
   const yesterday  = LocalDate.key(LocalDate.addDays(new Date(), -1))
   const newStreak  = data.date === yesterday ? (data.streak || 0) + 1 : 1
   const newLongest = Math.max(newStreak, data.longest || 0)
-  try { localStorage.setItem(STREAK_KEY, JSON.stringify({ date: today, streak: newStreak, longest: newLongest })) } catch {}
+  _store(STREAK_KEY, JSON.stringify({ date: today, streak: newStreak, longest: newLongest }))
 }
 function getStreak() {
   const data = _readStreak()
@@ -349,12 +353,13 @@ function getSeenState(lcKey) {
 // a second grade the same day is a correction, so it rewinds to `base` instead of stacking.
 const REVISE_KEY = 'dsa-revise-v1'
 const REVISE_LADDER = [1, 2, 4, 8, 16]   // days — deliberately shorter than the code ladder (1,3,7,14,30)
-function _reviseAll() { try { return _readMap(REVISE_KEY) } catch { return {} } }
+function _reviseAll() { try { return _readMap(REVISE_KEY) } catch { return null } }
 function getRevise(lcKey) { try { return _readMapShared(REVISE_KEY)[lcKey] || null } catch { return null } }
 // With `base`, the ladder steps from base.rev (the record before today's first grade) rather than
 // from the stored record, and `base` is kept on the record for the next same-day correction.
 function markRevised(lcKey, grade, base) {
   const all = _reviseAll()
+  if (!all) return null
   const cur = (base ? base.rev : all[lcKey]) || { interval: 0 }
   let interval
   if (grade === 'solid')      interval = REVISE_LADDER.find(d => d > (cur.interval || 0)) ?? REVISE_LADDER[REVISE_LADDER.length - 1]
@@ -362,7 +367,7 @@ function markRevised(lcKey, grade, base) {
   else                        interval = REVISE_LADDER[0]   // 'forgot' → back tomorrow
   all[lcKey] = { interval, last: new Date().toISOString(), grade }
   if (base) all[lcKey].base = base
-  try { localStorage.setItem(REVISE_KEY, JSON.stringify(all)) } catch {}
+  _store(REVISE_KEY, JSON.stringify(all))
   return all[lcKey]
 }
 // "Engaged" = something you've actually learned, so it's a revision candidate — NOT a
@@ -388,14 +393,16 @@ function getReviseState(lcKey) {
 // practice", not the full revise history). shape: [{ lcKey, grade, ts: ISO }, ...] newest first.
 const RECENT_LOG_KEY = 'dsa-recent-log-v1'
 const RECENT_LOG_MAX = 150
-function _recentLogAll() { try { const v = JSON.parse(localStorage.getItem(RECENT_LOG_KEY) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
-function getRecentLog() { return _recentLogAll() }
+function _recentLogAll() { try { const v = JSON.parse(localStorage.getItem(RECENT_LOG_KEY) || '[]'); return Array.isArray(v) ? v : null } catch { return null } }
+function getRecentLog() { return _recentLogAll() || [] }
 // Re-grading the same question moves it back to the top instead of duplicating.
 function logRecent(lcKey, grade) {
-  const log = _recentLogAll().filter(e => e.lcKey !== lcKey)
+  const current = _recentLogAll()
+  if (!current) return null
+  const log = current.filter(e => e.lcKey !== lcKey)
   log.unshift({ lcKey, grade, ts: new Date().toISOString() })
   if (log.length > RECENT_LOG_MAX) log.length = RECENT_LOG_MAX
-  try { localStorage.setItem(RECENT_LOG_KEY, JSON.stringify(log)) } catch {}
+  _store(RECENT_LOG_KEY, JSON.stringify(log))
   return log
 }
 
@@ -404,12 +411,13 @@ function logRecent(lcKey, grade) {
 // queue (re-code it cold) no matter where it sits on the code ladder. Cleared on the next
 // clean cold solve (a ✓ in Graded / a solve list), never by a later recall grade. shape: { [lcKey]: true }
 const CODE_FORCE_KEY = 'dsa-code-force-v1'
-function _codeForceAll() { try { return _readMap(CODE_FORCE_KEY) } catch { return {} } }
+function _codeForceAll() { try { return _readMap(CODE_FORCE_KEY) } catch { return null } }
 function isCodeForced(lcKey) { try { return !!_readMapShared(CODE_FORCE_KEY)[lcKey] } catch { return false } }
 function setCodeForced(lcKey, on) {
   const all = _codeForceAll()
+  if (!all) return
   if (on) all[lcKey] = true; else delete all[lcKey]
-  try { localStorage.setItem(CODE_FORCE_KEY, JSON.stringify(all)) } catch {}
+  _store(CODE_FORCE_KEY, JSON.stringify(all))
 }
 
 // One-time migration: seed the revise queue from the old 👀 "seen" flags so prior revision
@@ -419,6 +427,7 @@ function setCodeForced(lcKey, on) {
     if (localStorage.getItem('dsa-revise-migrated-v1')) return
     const seen = _readMap(SEEN_KEY)
     const rev  = _reviseAll()
+    if (!rev) return
     Object.entries(seen).forEach(([k, s]) => {
       if (!rev[k] && s && s.last) rev[k] = { interval: REVISE_LADDER[2], last: s.last, grade: 'solid' }
     })

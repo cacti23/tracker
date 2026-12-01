@@ -25,6 +25,58 @@ function runFocus(s, set, now) {
   return C.advance(s, set, now + set.focus * MIN, true)
 }
 
+
+test('malformed saved settings fall back to valid timer limits and enums', () => {
+  const s = C.settings({
+    focus: 0, short: 999, long: 999, longEvery: 0, walkEvery: 1,
+    repeat: -1, volume: 500, remindBefore: 99, alarm: 'custom', tick: 'rapid', notify: 'yes',
+  })
+  assert.deepEqual(
+    [s.focus, s.short, s.long, s.longEvery, s.walkEvery, s.repeat, s.volume, s.remindBefore, s.alarm, s.tick, s.notify],
+    [1, 60, 90, 1, 3, 1, 100, 30, 'bell', 'none', true],
+  )
+})
+
+test('invalid persisted timer states reset to idle instead of producing NaN or phantom sessions', () => {
+  const now = Date.now(), set = C.settings()
+  for (const saved of [
+    { mode: 'unknown', status: 'running', endAt: now + MIN, startedAt: now },
+    { mode: 'focus', status: 'running', endAt: 'not-a-time', startedAt: 'not-a-time' },
+    { mode: 'focus', status: 'paused', leftMs: 'not-a-duration', startedAt: now },
+    { mode: 'focus', status: 'unknown', endAt: now + MIN, startedAt: now },
+  ]) {
+    const s = C.state(saved, set, now)
+    assert.deepEqual(plain(s), plain(C.state()))
+    assert.ok(Number.isFinite(C.left(s, set, now)))
+  }
+})
+
+
+test('malformed focus history and task records are filtered before calculations', () => {
+  const cleanLog = C.cleanLog([
+    { id: 'f1', type: 'focus', d: '2026-11-30', at: '09:00', min: 25, done: true },
+    null,
+    { id: 'bad-date', type: 'focus', d: 'yesterday', min: 25 },
+    { id: 'bad-min', type: 'focus', d: '2026-11-30', min: '25' },
+    { id: 'w1', type: 'walk', d: '2026-11-30', done: true },
+  ])
+  assert.deepEqual(plain(cleanLog), [
+    { id: 'f1', type: 'focus', d: '2026-11-30', at: '09:00', min: 25, done: true, stand: false },
+    { id: 'w1', type: 'walk', d: '2026-11-30', done: true },
+  ])
+  assert.deepEqual(plain(C.cleanLog({})), [])
+
+  const cleanTasks = C.cleanTasks([
+    { id: 't1', title: 'Build API', est: 0, act: -2, done: 0, note: 4 },
+    null,
+    { id: 'bad', title: 7, est: 3, act: 1 },
+  ])
+  assert.deepEqual(plain(cleanTasks), [
+    { id: 't1', title: 'Build API', est: 1, act: 0, done: false, note: '' },
+  ])
+  assert.deepEqual(plain(C.cleanTasks(null)), [])
+})
+
 test('defaults match pomofocus: 25 / 5 / 15, cycle of 4, long break off', () => {
   const set = C.settings()
   assert.deepEqual([set.focus, set.short, set.long, set.longEvery, set.longBreak], [25, 5, 15, 4, false])

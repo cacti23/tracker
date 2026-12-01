@@ -1,10 +1,8 @@
 'use strict'
 // Guards the token-exposure hardening: the GitHub sync token lives in localStorage, which every
-// page on this origin shares, so any script that runs on any page could read it. Two layers:
-//   1. no script comes from another site: Bootstrap and Prism are self-hosted in /vendor/, and
-//   2. a Content-Security-Policy (vercel.json) that limits where scripts load from and — the
-//      key part — where data can be SENT (connect-src), so an injected script can't ship the
-//      token to an attacker's server.
+// page on this origin shares, so any script that runs on any page could read it. The policy keeps
+// executable code and fonts self-hosted, restricts data connections to GitHub, limits images to
+// static asset hosts, and allows frames only for the curated study-site list.
 // Run with: node --test test/security.test.js
 
 const { test } = require('node:test')
@@ -24,8 +22,7 @@ function htmlFiles(dir = ROOT) {
   return out
 }
 
-test('no page loads a script or stylesheet from another site (Bootstrap and Prism live in /vendor/)', () => {
-  // Google Fonts CSS is the one outside stylesheet: it holds no script.
+test('no page loads a script or stylesheet from another site (fonts, Bootstrap and Prism are self-hosted)', () => {
   const bad = []
   for (const f of htmlFiles()) {
     if (f.includes(`${path.sep}vendor${path.sep}`)) continue
@@ -33,7 +30,7 @@ test('no page loads a script or stylesheet from another site (Bootstrap and Pris
     for (const m of html.matchAll(/<script\b[^>]*\bsrc="(https?:\/\/[^"]+)"/gi)) bad.push(`${path.relative(ROOT, f)}: ${m[1]}`)
     for (const m of html.matchAll(/<link\b[^>]*stylesheet[^>]*>/gi)) {
       const href = (/href="([^"]+)"/.exec(m[0]) || [])[1] || ''
-      if (/^https?:/.test(href) && !href.startsWith('https://fonts.googleapis.com/')) bad.push(`${path.relative(ROOT, f)}: ${href}`)
+      if (/^https?:/.test(href)) bad.push(`${path.relative(ROOT, f)}: ${href}`)
     }
   }
   assert.deepEqual(bad, [])
@@ -48,11 +45,35 @@ function csp() {
   return dirs
 }
 
-test('CSP only lets the page send data to GitHub (and Google Fonts) — not arbitrary hosts', () => {
+test('CSP only lets the page send data to GitHub — not arbitrary hosts', () => {
   const d = csp()
-  assert.ok(d['connect-src'].includes('https://api.github.com'), 'sync needs api.github.com')
-  assert.ok(d['connect-src'].includes('https://gist.githubusercontent.com'), 'sync needs gist raw_url')
-  assert.ok(!d['connect-src'].includes('*') && !d['connect-src'].includes('https:'), 'connect-src must not be a wildcard — that is the token-exfiltration guard')
+  assert.deepEqual(d['connect-src'], ["'self'", 'https://api.github.com', 'https://gist.githubusercontent.com'])
+  assert.deepEqual(d['style-src'], ["'self'", "'unsafe-inline'"])
+  assert.deepEqual(d['font-src'], ["'self'"])
+})
+
+
+
+test('Atkinson Hyperlegible is served locally with its OFL license', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'css', 'fonts.css'), 'utf8')
+  for (const name of ['Regular', 'Bold', 'Italic', 'BoldItalic']) {
+    assert.ok(fs.existsSync(path.join(ROOT, 'fonts', 'AtkinsonHyperlegible-' + name + '.woff2')), name)
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'fonts', 'OFL.txt')))
+  assert.match(css, /font-display:\s*swap/)
+})
+
+test('outbound images and frames cannot be used as arbitrary token-exfiltration beacons', () => {
+  const d = csp()
+  assert.deepEqual(d['connect-src'], ["'self'", 'https://api.github.com', 'https://gist.githubusercontent.com'])
+  assert.deepEqual(d['img-src'], ["'self'", 'data:', 'blob:', 'https://raw.githubusercontent.com', 'https://cdn.jsdelivr.net', 'https://d2908q01vomqb2.cloudfront.net'])
+
+  const study = fs.readFileSync(path.join(ROOT, 'dsa', 'study-sites.html'), 'utf8')
+  const hosts = [...study.matchAll(/url:\s*'https:\/\/([^/']+)/g)].map(m => 'https://' + m[1])
+  const frames = d['frame-src'].filter(v => v.startsWith('https://'))
+  assert.ok(d['frame-src'].includes("'self'"))
+  assert.deepEqual([...frames].sort(), [...new Set(hosts)].sort(), 'only curated study-site hosts may be framed')
+  assert.doesNotMatch(study, /s\.wordpress\.com\/mshots|www\.google\.com\/s2\/favicons/)
 })
 
 test('CSP locks down scripts, plugins, base URI and framing', () => {
