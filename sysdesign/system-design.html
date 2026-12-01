@@ -6458,7 +6458,7 @@ WHERE search_vector @@ to_tsquery('postgresql &amp; database');</pre>
     <li><b class="hd">✅ What built-in full-text search gives you</b>1️⃣ Word stemming: find, finds and finding all match<br>2️⃣ Relevance ranking<br>3️⃣ Many languages<br>4️⃣ AND / OR / NOT queries</li>
     <li><b class="hd">🔍 When Elasticsearch is still worth it</b>1️⃣ More sophisticated relevance scoring<br>2️⃣ Faceted search ("filter by brand, price, size" with counts)<br>3️⃣ Fuzzy matching and search-as-you-type<br>4️⃣ Distributed search over very large datasets (hundreds of millions of rows, per Evan King in the comments)<br>5️⃣ Advanced analytics and aggregations</li>
   </ul>
-  <div class="rem"><b>✅ Remember</b> Start with PostgreSQL's built-in search. Add Elasticsearch only for a requirement Postgres can't meet. Fewer systems = a simpler architecture.</div>
+  <div class="rem"><b>✅ Remember</b> Start with PostgreSQL's built-in search. Add Elasticsearch only for a requirement Postgres can't meet. Fewer systems = a simpler architecture. The same goes for maps: try PostGIS before a specialized geospatial database.</div>
   <p class="bridge"><b>💻 Example 2: 🧩 JSONB.</b> Find video posts tagged "coding":</p>
 <pre>-- 🧩 JSONB: flexible metadata per post
 ALTER TABLE posts ADD COLUMN metadata JSONB;
@@ -6561,7 +6561,9 @@ ON users(email) WHERE status = 'active';</pre>
     <li><b class="hd">🔗 Complex joins get hard once tables pass ~10M rows</b></li>
     <li><b class="hd">🧠 Performance drops sharply once the working set no longer fits in RAM</b>The working set = the data you read often.</li>
   </ul>
-  <div class="rem"><b>✅ Remember</b> These are rules of thumb, not hard limits: with care PostgreSQL goes much further. Treat them as the point where you start thinking about partitioning, <a href="#sd-shard-what">sharding</a> or other options. ⭐ Memory is king: keep the working set in RAM, because memory is orders of magnitude faster than disk.</div>
+  <div class="warn"><b>⚠️ Not hard limits</b> PostgreSQL can handle much more with proper optimization. Treat these numbers as the point where you start thinking about partitioning, <a href="#sd-shard-what">sharding</a> or other scaling strategies.</div>
+  <p class="bridge">⭐ <b>Memory is king.</b> A query answered from memory is orders of magnitude faster than one that reads disk, so keep the working set in RAM.</p>
+  <div class="rem"><b>💡 Tip</b> In your interview, knowing these limits shows you understand not just how to use PostgreSQL, but when to consider alternatives or more optimization.</div>
   <p class="ana">🏦 A clerk with the busiest accounts' folders on the desk serves in seconds; one who walks to the basement archive for every customer serves a few an hour. <span class="add">➕ analogy</span></p>
   <p class="bridge">🔚 Reads: the right index, extra index types instead of extra databases, and numbers that tell you when one machine is full. Next card: what happens on a write, and how to scale past one machine.</p>
 </section>
@@ -6641,6 +6643,7 @@ FOR VALUES FROM ('2024-01-01') TO ('2024-02-01');</pre>
     <div class="k-amber"><b>🛡️ Synchronous</b><div class="star">Wait for at least one replica to confirm</div><div class="chk">✅ Committed data is on two machines</div><div class="chk">❌ Every write waits for the replica: more latency</div></div>
   </div>
   <p class="bridge">Many teams mix them: a few synchronous replicas for safety, more asynchronous ones for reads. PostgreSQL lets you choose which replicas are synchronous.</p>
+  <div class="rem"><b>🎤 Say it</b> Synchronous replication gives stronger durability and consistency, paid for with write latency. Asynchronous is faster, but can lose recent writes in a failover.</div>
   <div class="info"><b>➕ Fact-check</b> By default a synchronous replica confirms once the change is safe <b>on its disk</b>, not once its readers can see it. Reads on that replica can still be a moment behind unless you set <code>synchronous_commit = remote_apply</code>.</div>
 
   <h5>📖 Scaling reads</h5>
@@ -6814,6 +6817,7 @@ CREATE TABLE posts (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id, post_id)
 );</pre>
+  <div class="rem"><b>💡 Tip</b> Tables, relationships and normalization are what make PostgreSQL strong for connected data. Explaining not just how to use them, but when and why to use them (or break them, like the stored count below), will set you apart.</div>
 
   <h5>⭐ Denormalization in practice: a stored <code>like_count</code></h5>
   <div class="spot">
@@ -6865,7 +6869,7 @@ COMMIT;</pre>
   </table></div>
   <p class="bridge">Two details worth knowing:</p>
   <ul class="lines roomy heads">
-    <li><b class="hd">⚛️ Atomicity is what stops half-done transfers</b>Until <code>COMMIT</code>, the changes are only provisional. Any error, crash or <code>ROLLBACK</code> undoes them all, so the books never show a debit without its credit.</li>
+    <li><b class="hd">⚛️ Atomicity is what stops half-done transfers</b>Until <code>COMMIT</code>, the changes are only provisional. Any error, crash or <code>ROLLBACK</code> undoes them all, so the books never show a debit without its credit. 🎤 In the interview, stress that atomicity prevents partial failures: without it, a distributed system can land in a broken state that is very hard to recover from.</li>
     <li><b class="hd">📏 The database enforces only the rules you declare</b><code>CHECK</code>, <code>UNIQUE</code>, foreign keys. A rule that lives only in app code ("max ₹1 lakh a day") is yours to enforce. In NoSQL you often code even the basic ones yourself.</li>
   </ul>
   <div class="rem"><b>✅ Remember</b> A = all or nothing · C = rules always hold · I = no interference · D = survives crashes.<br>🧠 A transfer must be <b>whole</b>, <b>legal</b>, <b>undisturbed</b> and <b>permanent</b>.</div>
