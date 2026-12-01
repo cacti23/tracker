@@ -66,13 +66,15 @@
         (!q||(j.company+' '+j.title+' '+j.location).toLowerCase().includes(q))
     })
     const fresh=j=>state.lastVisit && new Date(j.firstSeen)>new Date(state.lastVisit)
-    document.getElementById('feed-meta').textContent=list.length+' matching roles · feed updated '+ago(f.updated)+' · '+f.sources.filter(s=>s.ok).length+'/'+f.sources.length+' sources responding'
+    const sources=f.sources||[], ok=sources.filter(s=>s.ok).length
+    document.getElementById('feed-meta').textContent=list.length+' matching roles · feed updated '+ago(f.updated)+' · '+ok+'/'+sources.length+' sources responding'
+    document.getElementById('source-health').innerHTML='<details><summary>Source health · '+ok+'/'+sources.length+' responding</summary><ul>'+sources.map(s=>'<li>'+esc(s.company)+': '+(s.ok?'OK · '+(s.kept||0)+' matching / '+(s.total||0)+' listed':'Needs checking · '+esc(s.error||'request failed'))+'</li>').join('')+'</ul></details>'
     box.innerHTML=list.length?'<div class="tbl"><table><thead><tr><th>Posted</th><th>Company</th><th>Role</th><th>Match</th><th>Where</th><th>Location</th><th></th></tr></thead><tbody>'+
       list.map(j=>{
         const age=ageDays(j,now), where=effectiveWhere(j), cat=j.roleFit||roleCategory(j.title), saved=isSaved(j)
         return '<tr><td>'+(fresh(j)?'🆕 ':'')+esc(ago(j.posted||j.firstSeen)||'Date unknown')+'</td><td>'+esc(j.company)+'</td>'+
           '<td><a href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+' ↗</a></td>'+
-          '<td>'+esc(cat||'Review role')+'</td><td>'+(WHERE[where]||'')+'</td><td class="loc">'+esc(j.location)+'</td>'+
+          '<td><b>'+esc(cat||'Review role')+'</b><br><small>'+esc(j.matchReason||'Title-based match; review stack and seniority.')+'</small></td><td>'+(WHERE[where]||'')+'</td><td class="loc">'+esc(j.location)+'</td>'+
           '<td><button type="button" class="btn quiet save-job" data-url="'+esc(j.url)+'" '+(saved?'disabled':'')+'>'+(saved?'Saved':'＋ Save')+'</button></td></tr>'
       }).join('')+'</tbody></table></div>':'<p class="none">No roles match these filters. Try 30 days or all active listings, or broaden the search.</p>'
     document.querySelectorAll('#where button.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===state.where)))
