@@ -109,7 +109,7 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     await page.click('#where button[data-v="in"]')
     assert.equal(await page.$eval('#feed tbody tr', r => r.length), 2)
     await page.fill('#feed-q', 'nothing matches this')
-    assert.match(await page.textContent('#feed'), /No jobs match/)
+    assert.match(await page.textContent('#feed'), /No roles match/)
     assert.deepEqual(errors, [])
   } finally { await browser.close(); server.close() }
 })
