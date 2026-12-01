@@ -6760,10 +6760,19 @@ COMMIT;</pre>
   <div class="info"><b>➕ Fact-check: a reader's correction is wrong</b> One reader suggested Read Committed can <b>not</b> see commits that land after the transaction started. It can: each <b>query</b> takes a fresh snapshot. "Never sees them" is Repeatable Read. The article is right.</div>
 
   <h5>⚖️ Row lock or Serializable?</h5>
-  <div class="grid2">
-    <div class="k-green"><b>🔐 Row-level lock</b><div class="star">You know exactly which rows to lock</div><div class="chk">✅ Only transactions on the <b>same rows</b> wait</div><div class="chk">✅ Low overhead: tracks only the locks</div><div class="chk">✅ No retries</div><div class="chk">❌ Can deadlock; you handle it</div><div class="chk">🎯 Auctions, inventory</div></div>
-    <div class="k-amber"><b>🧮 Serializable</b><div class="star">Too complex to know what to lock</div><div class="chk">✅ Simple: one line, PostgreSQL finds conflicts</div><div class="chk">❌ Conflicts roll back: you write retry logic</div><div class="chk">❌ More overhead: tracks every read and write</div><div class="chk">❌ Scales worse with many concurrent transactions</div><div class="chk">🎯 Money math across many tables</div></div>
-  </div>
+  <p class="bridge">The article compares them on eight points:</p>
+  <div class="tscroll"><table class="cidr-t ver-t wrap">
+    <tr><th>Aspect</th><th>🧮 Serializable isolation</th><th>🔐 Row-level locking</th></tr>
+    <tr><td>Concurrency</td><td>Lower: transactions may need to retry on conflict</td><td>Higher: only conflicts when touching the same rows</td></tr>
+    <tr><td>Performance</td><td>More overhead: tracks every read/write dependency</td><td>Less overhead: only locks specific rows</td></tr>
+    <tr><td>Use case</td><td>Complex transactions where it's hard to know what to lock</td><td>When you know exactly which rows need atomic updates</td></tr>
+    <tr><td>Complexity</td><td>Simple to write, but needs retry logic</td><td>More explicit in code, but no retries</td></tr>
+    <tr><td>Error handling</td><td>Must handle serialization failures (<code>40001</code>)</td><td>Must handle deadlocks</td></tr>
+    <tr><td>Example</td><td>Complex financial calculations across many tables</td><td>Auction bidding, inventory updates</td></tr>
+    <tr><td>Memory usage</td><td>Higher: tracks the whole transaction history</td><td>Lower: only tracks locks</td></tr>
+    <tr><td>Scalability</td><td>Doesn't scale as well with many concurrent transactions</td><td>Scales better when conflicts are rare</td></tr>
+  </table></div>
+  <p class="figcap">Swipe the table → on a phone.</p>
   <ul class="lines roomy heads">
     <li><b class="hd">⚠️ Row-lock issue, deadlock: two transactions each hold a row the other wants</b>A locks row 1 then wants row 2; B locks row 2 then wants row 1. Both wait forever, so PostgreSQL cancels one. Fix: always lock rows in the same order, e.g. by id. <span class="add">➕ from a reader's comment</span></li>
   </ul>
