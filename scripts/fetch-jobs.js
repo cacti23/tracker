@@ -106,7 +106,7 @@ function rss(feed, site) {
     '<title>Interview Prep Hub: fresh jobs you can take from India</title><link>' + x(site) + '</link>' +
     '<description>Engineering roles straight from company hiring systems: remote worldwide, remote India, India on-site.</description>' +
     '<lastBuildDate>' + new Date(feed.updated).toUTCString() + '</lastBuildDate>' +
-    feed.jobs.slice(0, 100).map(j => '<item><title>' + x(j.company + ': ' + j.title + ' (' + where[j.where] + ')') + '</title>' +
+    feed.jobs.slice(0, 100).map(j => '<item><title>' + x((j.stale ? j.company + ' [last known] ' : j.company + ': ') + j.title + ' (' + where[j.where] + ')') + '</title>' +
       '<link>' + x(j.url) + '</link><guid isPermaLink="true">' + x(j.url) + '</guid>' +
       '<pubDate>' + new Date(j.posted || j.firstSeen).toUTCString() + '</pubDate><description>' + x(j.location) + '</description></item>').join('') +
     '</channel></rss>\n'
