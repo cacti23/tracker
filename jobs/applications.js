@@ -10,7 +10,7 @@
   function load(){try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return {}}}
   function save(all){try{localStorage.setItem(KEY,JSON.stringify(all))}catch{/* browser storage may be blocked */}}
   function daysToApply(j){if(!j.posted||!j.applied)return null;return Math.round((new Date(j.applied+'T00:00')-new Date(j.posted+'T00:00'))/86400000)}
-  function speed(j){const d=daysToApply(j);if(d===null)return '<span class="note">-</span>';const cls=d<=2?'fast':d<=4?'slow':'low';return '<span class="'+cls+'">'+(d<=0?'same day':d+(d===1?' day':' days'))+'</span>'}
+  function speed(j){const d=daysToApply(j);if(d===null)return '<span class="note">-</span>';return '<span class="note">'+(d<=0?'same day':d+(d===1?' day':' days'))+'</span>'}
   function dateLabel(value){if(!value)return '—';const d=new Date(value+'T00:00');return Number.isNaN(d.getTime())?esc(value):d.toLocaleDateString()}
   function detailRows(j){
     const fields=[['Next action',j.nextAction],['Recruiter / contact',j.recruiter],['Salary range',j.salary],['Resume version',j.resume],['Interview rounds',j.rounds],['Notes',j.notes]]
