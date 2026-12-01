@@ -5,20 +5,20 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('fs')
 const path = require('path')
-const { normalize, keep, build, rss } = require('../scripts/fetch-jobs')
+const { normalize, keep, build, rss, matchRole } = require('../scripts/fetch-jobs')
 const { loadAppWithDom, evalIn } = require('./load-app')
 const { startServer, openBrowser, SKIP } = require('./prod-server')
 
 const ROOT = path.join(__dirname, '..')
 const GH = { jobs: [
-  { title: 'Senior Software Engineer, Backend', location: { name: 'Bangalore, India' }, absolute_url: 'https://boards.greenhouse.io/acme/jobs/1', first_published: '2026-11-29T05:00:00Z', updated_at: '2026-11-29T06:00:00Z' },
+  { title: 'Senior Software Engineer, Backend', content: '<p>TypeScript, Node.js and React. Build REST APIs.</p>', location: { name: 'Bangalore, India' }, absolute_url: 'https://boards.greenhouse.io/acme/jobs/1', first_published: '2026-11-29T05:00:00Z', updated_at: '2026-11-29T06:00:00Z' },
   { title: 'Software Engineer', location: { name: 'Remote - US' }, absolute_url: 'https://boards.greenhouse.io/acme/jobs/2', updated_at: '2026-11-29T04:00:00Z' },
   { title: 'Account Executive', location: { name: 'Mumbai, India' }, absolute_url: 'https://boards.greenhouse.io/acme/jobs/3', updated_at: '2026-11-29T04:00:00Z' },
   { title: 'Systems Engineer', location: { name: 'Hybrid' }, metadata: [{ name: 'Job Posting Location', value: ['Bengaluru, India'] }], absolute_url: 'https://boards.greenhouse.io/acme/jobs/4', updated_at: '2026-11-28T04:00:00Z' }
 ] }
 const LEVER = [
-  { text: 'Backend Engineer', categories: { location: 'bengaluru', allLocations: ['bengaluru'] }, workplaceType: 'onsite', hostedUrl: 'https://jobs.lever.co/acme/a', createdAt: Date.parse('2026-11-27T00:00:00Z') },
-  { text: 'Full Stack Developer', categories: { location: 'India' }, workplaceType: 'remote', hostedUrl: 'https://jobs.lever.co/acme/b', createdAt: Date.parse('2026-11-26T00:00:00Z') }
+  { text: 'Backend Engineer', descriptionPlain: 'Node.js, TypeScript, REST APIs and MongoDB.', categories: { location: 'bengaluru', allLocations: ['bengaluru'] }, workplaceType: 'onsite', hostedUrl: 'https://jobs.lever.co/acme/a', createdAt: Date.parse('2026-11-27T00:00:00Z') },
+  { text: 'Full Stack Developer', descriptionPlain: 'React and JavaScript experience.', categories: { location: 'India' }, workplaceType: 'remote', hostedUrl: 'https://jobs.lever.co/acme/b', createdAt: Date.parse('2026-11-26T00:00:00Z') }
 ]
 const ASHBY = { jobs: [
   { title: 'Platform Engineer', location: 'Remote', secondaryLocations: [{ location: 'APAC' }], isRemote: true, isListed: true, jobUrl: 'https://jobs.ashbyhq.com/acme/x', publishedAt: '2026-11-25T00:00:00Z' },
@@ -32,10 +32,10 @@ const SMARTRECRUITERS = { content: [
 test('each hiring system is read into the same shape', () => {
   const g = normalize('greenhouse', GH)
   assert.equal(g[0].posted, '2026-11-29T05:00:00Z', 'first published wins over updated')
-  assert.match(g[3].location, /Bengaluru, India/, 'city from metadata when location.name is only "Hybrid"')
+  assert.match(g[3].location, /Bengaluru, India/, 'city from metadata when location.name is only "Hybrid"')\n  assert.match(g[0].description, /TypeScript/)
   const l = normalize('lever', LEVER)
   assert.match(l[1].location, /India · Remote/)
-  assert.equal(l[0].posted, '2026-11-27T00:00:00.000Z')
+  assert.equal(l[0].posted, '2026-11-27T00:00:00.000Z')\n  assert.match(l[0].description, /Node.js/)
   const a = normalize('ashby', ASHBY)
   assert.match(a[0].location, /APAC/)
   const sr = normalize('smartrecruiters', SMARTRECRUITERS, 'Freshworks')
@@ -60,6 +60,25 @@ test('only engineering roles you can take from India are kept', () => {
   assert.equal(keep(worldwide), null, 'Worldwide wording alone is not country eligibility')
   assert.equal(keep(worldwide, { remoteEligibility: 'worldwide' }).where, 'ww')
   assert.equal(keep(normalize('ashby', ASHBY)[0], { remoteEligibility: 'worldwide' }), null, 'APAC is not the same as worldwide')
+  const apacBackend = { title: 'Backend Engineer', location: 'Remote, APAC', url: 'https://jobs.ashbyhq.com/acme/apac' }
+  assert.equal(keep(apacBackend, { remoteEligibility: 'worldwide' }), null, 'APAC-only roles remain unconfirmed')
+})
+
+test('candidate matching explains title, seniority and skills without guessing', () => {
+  const fullstack = matchRole({ title: 'Senior Software Engineer - Full Stack', description: 'Build TypeScript and React applications with Node.js.' })
+  assert.equal(fullstack.category, 'Full-stack')
+  assert.equal(fullstack.level, 'Senior')
+  assert.equal(fullstack.fit, 'Strong')
+  assert.deepEqual(fullstack.mentionedSkills, ['TypeScript', 'Node.js', 'React'])
+  assert.ok(fullstack.unmentionedSkills.includes('MongoDB'))
+  assert.equal(fullstack.descriptionAvailable, true)
+  const midBackend = matchRole({ title: 'Intermediate Backend Engineer' })
+  assert.equal(midBackend.category, 'Backend')
+  assert.equal(midBackend.level, 'SWE II')
+  assert.equal(midBackend.descriptionAvailable, false)
+  assert.equal(matchRole({ title: 'Staff Software Engineer' }), null)
+  assert.equal(matchRole({ title: 'Personalized Support Engineer 2' }), null)
+  assert.equal(matchRole({ title: 'Software Engineer - UI Test' }), null)
 })
 
 test('the feed is newest first, keeps first-seen times, and survives a company that fails', () => {
@@ -112,21 +131,21 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     const now = new Date().toISOString()
     const feed = build([{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }], [{ data: GH }, { data: LEVER }], null, now)
     feed.jobs.forEach(j => { j.posted = new Date(Date.now() - 2 * 86400000).toISOString() })
-    feed.jobs.push({ company: 'Acme', title: 'Old still-open role', location: 'Bengaluru, India', url: 'https://example.com/old', posted: '2026-10-01T00:00:00Z', firstSeen: now, where: 'on' })
+    feed.jobs.push({ company: 'Acme', title: 'Old still-open role', location: 'Bengaluru, India', url: 'https://example.com/old', posted: '2026-10-01T00:00:00Z', firstSeen: now, where: 'on', match: matchRole({ title: 'Backend Engineer' }) })
     await page.route('**/jobs/feed.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(feed) }))
     await page.addInitScript(() => localStorage.setItem('jobs-feed-last-visit-v1', '2026-01-01T00:00:00Z'))
     await page.goto(base + '/jobs/feed.html')
     await page.waitForSelector('#feed tbody tr')
-    assert.equal(await page.$$eval('#feed tbody tr', r => r.length), 4, 'default view shows only the last 7 days')
+    assert.equal(await page.$eval('#feed tbody tr', r => r.length), 3, 'default view shows only the last 7 days')
     assert.match(await page.textContent('#feed tbody tr'), /🆕/)
     assert.match(await page.textContent('#feed-health'), /All 2 watched company sources responded/)
     await page.click('#age button[data-age="all"]')
-    assert.equal(await page.$$eval('#feed tbody tr', r => r.length), 5, 'All active includes older open postings')
+    assert.equal(await page.$eval('#feed tbody tr', r => r.length), 4, 'All active includes older open postings')
     await page.click('#age button[data-age="30"]')
-    assert.equal(await page.$$eval('#feed tbody tr', r => r.length), 4)
+    assert.equal(await page.$eval('#feed tbody tr', r => r.length), 3)
     await page.click('#where button[data-v="in"]')
     assert.equal(await page.$$eval('#feed tbody tr', r => r.length), 1)
-    await page.fill('#feed-q', 'nothing matches this')
+    await page.click('#where button[data-v="all"]')\n    await page.click('#role button[data-role="backend"]')\n    assert.equal(await page.$eval('#feed tbody tr', r => r.length), 2)\n    await page.click('#level button[data-level="senior"]')\n    assert.equal(await page.$eval('#feed tbody tr', r => r.length), 1)\n    await page.fill('#feed-q', 'nothing matches this')
     assert.match(await page.textContent('#feed'), /No jobs match/)
     assert.deepEqual(errors, [])
   } finally { await browser.close(); server.close() }
