@@ -87,6 +87,8 @@ test('candidate matching explains title, seniority and skills without guessing',
   assert.equal(matchRole({ title: 'Staff Software Engineer' }), null)
   assert.equal(matchRole({ title: 'Personalized Support Engineer 2' }), null)
   assert.equal(matchRole({ title: 'Software Engineer - UI Test' }), null)
+  assert.equal(matchRole({ title: 'Software Engineer 3 - Enterprise Architecture' }), null)
+  assert.equal(matchRole({ title: 'Senior Software Engineer in Test' }), null)
 })
 
 test('the feed is newest first, keeps first-seen times, and survives a company that fails', () => {
