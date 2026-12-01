@@ -79,7 +79,7 @@
     const relevant=unique.filter(u=>!classify(u).startsWith('Excluded /'))
     const entities=new Set(relevant.map(companyOf))
     const excluded=unique.length-relevant.length
-    $('inventory-summary').innerHTML='<span class="chip"><b>'+urls.length+'</b> saved URLs</span><span class="chip"><b>'+unique.length+'</b> unique URLs</span><span class="chip"><b>'+entities.size+'</b> normalized entries</span><span class="chip"><b>'+unique.filter(u=>classify(u)==='ATS-hosted employer').length+'</b> ATS links</span><span class="chip"><b>'+excluded+'</b> unrelated links</span>
+    $('inventory-summary').innerHTML='<span class="chip"><b>'+urls.length+'</b> saved URLs</span><span class="chip"><b>'+unique.length+'</b> unique URLs</span><span class="chip"><b>'+entities.size+'</b> normalized entries</span><span class="chip"><b>'+unique.filter(u=>classify(u)==='ATS-hosted employer').length+'</b> ATS links</span><span class="chip"><b>'+excluded+'</b> unrelated links</span>'
     const types=[...new Set(unique.map(classify).filter(x=>!x.startsWith('Excluded')))].sort()
     $('inventory-type').innerHTML='<option value="all">All source types</option>'+types.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')
     ;['inventory-q','inventory-priority','inventory-type'].forEach(id=>$(id).addEventListener(id==='inventory-q'?'input':'change',()=>render(unique)))
