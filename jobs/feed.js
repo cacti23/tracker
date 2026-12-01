@@ -23,7 +23,7 @@
     const box = document.getElementById('feed')
     const f = state.feed
     if (!f || !f.updated) {
-      box.innerHTML = '<p class="none">The first refresh hasn\\'t run yet. It runs every 3 hours, or by hand from the repo\\'s Actions tab (jobs-feed → Run workflow).</p>'
+      box.innerHTML = '<p class="none">The first refresh hasn\'t run yet. It runs every 3 hours, or by hand from the repo\'s Actions tab (jobs-feed → Run workflow).</p>'
       return
     }
     const q = state.q.trim().toLowerCase()
@@ -68,7 +68,7 @@
     render()
     try { localStorage.setItem(SEEN_KEY, new Date().toISOString()) } catch {}
   }).catch(() => {
-    document.getElementById('feed').innerHTML = '<p class="none">Couldn\\'t load the feed. Check your connection and reload.</p>'
+    document.getElementById('feed').innerHTML = '<p class="none">Couldn\'t load the feed. Check your connection and reload.</p>'
   })
   window.__feed = { ago, state, render, withinAge }
 })()
