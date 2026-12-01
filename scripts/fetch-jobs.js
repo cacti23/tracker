@@ -185,7 +185,7 @@ function build(companies, results, previous, now) {
 
 function rss(feed, site) {
   const x = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]))
-  const where = { ww: '🌍 Remote worldwide', in: '🇮🇳 Remote India', on: '🏢 India on-site' }
+  const where = { ww: '🌍 Remote worldwide', in: '🇮🇳 Remote India', on: '🏢 India on-site / hybrid' }
   return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel>' +
     '<title>Interview Prep Hub: fresh jobs you can take from India</title><link>' + x(site) + '</link>' +
     '<description>Engineering roles straight from company hiring systems: remote worldwide, remote India, India on-site.</description>' +
