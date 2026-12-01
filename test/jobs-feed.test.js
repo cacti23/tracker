@@ -5,7 +5,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('fs')
 const path = require('path')
-const { normalize, keep, build, rss } = require('../scripts/fetch-jobs')
+const { normalize, roleFit, keep, build, rss } = require('../scripts/fetch-jobs')
 const { loadAppWithDom, evalIn } = require('./load-app')
 const { startServer, openBrowser, SKIP } = require('./prod-server')
 
@@ -14,7 +14,7 @@ const GH = { jobs: [
   { title: 'Senior Software Engineer, Backend', location: { name: 'Bangalore, India' }, absolute_url: 'https://boards.greenhouse.io/acme/jobs/1', first_published: '2026-11-29T05:00:00Z', updated_at: '2026-11-29T06:00:00Z' },
   { title: 'Software Engineer', location: { name: 'Remote - US' }, absolute_url: 'https://boards.greenhouse.io/acme/jobs/2', updated_at: '2026-11-29T04:00:00Z' },
   { title: 'Account Executive', location: { name: 'Mumbai, India' }, absolute_url: 'https://boards.greenhouse.io/acme/jobs/3', updated_at: '2026-11-29T04:00:00Z' },
-  { title: 'Systems Engineer', location: { name: 'Hybrid' }, metadata: [{ name: 'Job Posting Location', value: ['Bengaluru, India'] }], absolute_url: 'https://boards.greenhouse.io/acme/jobs/4', updated_at: '2026-11-28T04:00:00Z' }
+  { title: 'Software Engineer', location: { name: 'Hybrid' }, metadata: [{ name: 'Job Posting Location', value: ['Bengaluru, India'] }], absolute_url: 'https://boards.greenhouse.io/acme/jobs/4', updated_at: '2026-11-28T04:00:00Z' }
 ] }
 const LEVER = [
   { text: 'Backend Engineer', categories: { location: 'bengaluru', allLocations: ['bengaluru'] }, workplaceType: 'onsite', hostedUrl: 'https://jobs.lever.co/acme/a', createdAt: Date.parse('2026-11-27T00:00:00Z') },
@@ -22,7 +22,8 @@ const LEVER = [
 ]
 const ASHBY = { jobs: [
   { title: 'Platform Engineer', location: 'Remote', secondaryLocations: [{ location: 'APAC' }], isRemote: true, isListed: true, jobUrl: 'https://jobs.ashbyhq.com/acme/x', publishedAt: '2026-11-25T00:00:00Z' },
-  { title: 'Software Engineer', location: 'Remote (US)', isRemote: true, isListed: true, jobUrl: 'https://jobs.ashbyhq.com/acme/y', publishedAt: '2026-11-25T00:00:00Z' }
+  { title: 'Software Engineer', location: 'Remote (US)', isRemote: true, isListed: true, jobUrl: 'https://jobs.ashbyhq.com/acme/y', publishedAt: '2026-11-25T00:00:00Z' },
+  { title: 'Full Stack Engineer', location: 'Remote - India', isRemote: true, isListed: true, jobUrl: 'https://jobs.ashbyhq.com/acme/z', publishedAt: '2026-11-25T00:00:00Z' }
 ] }
 
 test('each hiring system is read into the same shape', () => {
@@ -37,14 +38,22 @@ test('each hiring system is read into the same shape', () => {
   assert.throws(() => normalize('workday', {}))
 })
 
-test('only engineering roles you can take from India are kept', () => {
+test('role matching focuses on full-stack, backend and frontend SWE titles', () => {
+  assert.equal(roleFit('Senior Backend Engineer').category, 'Backend')
+  assert.equal(roleFit('Full Stack Software Engineer').category, 'Full-stack')
+  assert.equal(roleFit('Frontend Engineer').category, 'Frontend')
+  assert.equal(roleFit('Engineering Manager'), null)
+  assert.equal(roleFit('Technical Support Engineer'), null)
+})
+
+test('only target roles with explicit India eligibility are kept', () => {
   const kept = [...normalize('greenhouse', GH), ...normalize('lever', LEVER), ...normalize('ashby', ASHBY)].map(keep).filter(Boolean)
   assert.deepEqual(kept.map(j => [j.title, j.where]), [
     ['Senior Software Engineer, Backend', 'on'],
-    ['Systems Engineer', 'on'],
+    ['Software Engineer', 'on'],
     ['Backend Engineer', 'on'],
     ['Full Stack Developer', 'in'],
-    ['Platform Engineer', 'ww']
+    ['Full Stack Engineer', 'in']
   ])
 })
 
@@ -91,10 +100,10 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     await page.addInitScript(() => localStorage.setItem('jobs-feed-last-visit-v1', '2026-01-01T00:00:00Z'))
     await page.goto(base + '/jobs/feed.html')
     await page.waitForSelector('#feed tbody tr')
-    assert.equal(await page.$$eval('#feed tbody tr', r => r.length), 4)
+    assert.equal(await page.$eval('#feed tbody tr', r => r.length), 5)
     assert.match(await page.textContent('#feed tbody tr'), /🆕/)
     await page.click('#where button[data-v="in"]')
-    assert.equal(await page.$$eval('#feed tbody tr', r => r.length), 1)
+    assert.equal(await page.$eval('#feed tbody tr', r => r.length), 2)
     await page.fill('#feed-q', 'nothing matches this')
     assert.match(await page.textContent('#feed'), /No jobs match/)
     assert.deepEqual(errors, [])
