@@ -27,6 +27,9 @@ A priority is not a promise of an opening, interview probability, compensation o
 | MongoDB | 307 | Official careers page identifies Gurugram as a major engineering hub and shows Bengaluru/Gurugram roles. | Current Senior Software Engineer / Software Engineer 3 openings make it a plausible target. | Check each posting's actual experience range, stack and hybrid-office requirement; several roles are Java-heavy or 6+ years. |
 | Cloudflare | 111 | Official careers board lists Bengaluru, India roles; a Software Engineer posting specifies Bengaluru hybrid and 3–15 years. | Software engineering roles are present in India and the broad experience band may fit. | Confirm the role's actual team, stack and level; many current openings are unrelated sales/operations roles. |
 | Supabase | 062 | Official careers page says globally remote and work from anywhere; current Engineering listings include Software Engineer - Auth, Frontend Engineer and JavaScript SDK Engineer. | Relevant backend/frontend/JavaScript role families and remote-first setup. | The same page has AMER/APAC/EMEA-restricted roles. Only apply when the individual job is explicitly Global or its country list includes India. |
+| Freshworks | 120 | Official SmartRecruiters board lists roles in Bengaluru, Chennai and Hyderabad; Product & Engineering listings include India roles. | Useful India engineering coverage; feed now reads its public SmartRecruiters postings API. | Filter to Product & Engineering and verify the specific city, experience and stack. |
+| Mindtickle | 225 | Official Lever board lists an SDE-III hybrid role across Pune/Bengaluru. | Role level and India location are promising for a 4–6 year engineer. | Read the full SDE-III requirements; the other visible engineering roles skew Staff or specialist. |
+| Zscaler | 194 | Official Greenhouse board lists Senior Software Development Engineer in Bengaluru. | India engineering source with a public Greenhouse board; added to the automated feed. | Many visible roles are Staff/Principal or Rust/C++/Go/networking-heavy; check level and stack carefully. |
 | Airbnb | 037, 146 | Official jobs page exposes India locations including Bengaluru and Gurugram. | Engineering is a large job family and India roles exist. | Filter Engineering + India and check the individual job; the general company page is not proof every role is India-eligible. |
 
 ## C — monitor, not a daily priority yet
@@ -48,6 +51,9 @@ A priority is not a promise of an opening, interview probability, compensation o
 - [Cloudflare — Software Engineer, Bengaluru hybrid](https://job-boards.greenhouse.io/cloudflare/jobs/8212060)
 - [Supabase — official careers and location policy](https://supabase.com/careers)
 - [Airbnb — official job search](https://careers.airbnb.com/positions/)
+- [Freshworks — official SmartRecruiters board](https://careers.smartrecruiters.com/Freshworks)
+- [Mindtickle — official Lever board](https://jobs.lever.co/mindtickle)
+- [Zscaler — official Greenhouse board](https://job-boards.greenhouse.io/zscaler)
 - [Thoughtworks — official India careers search](https://www.thoughtworks.com/en-in/careers/jobs)
 
 ## What is still unverified
