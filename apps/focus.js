@@ -28,7 +28,7 @@ const log = () => {
   const value = load(K.log, [])
   if (!Array.isArray(value)) return []
   return value.filter(r => r && typeof r === 'object' && !Array.isArray(r) &&
-    typeof r.id === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(r.d) &&
+    typeof r.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.d) &&
     (r.type === 'focus' ? Number.isFinite(r.min) && r.min >= 0 : r.type === 'walk'))
 }
 const MODE_TEXT = { focus: 'Focus block', short: 'Short break', long: 'Long break' }
