@@ -84,7 +84,8 @@
     const locked = LOCKED.exec(t)
     if (india && remote && !hybrid) return { verdict: 'in', title: '🇮🇳 Remote India', why: 'It names India and says remote.' }
     if (india) return { verdict: 'on', title: '🏢 India on-site or hybrid', why: 'It names a place in India' + (hybrid ? ' and an office.' : '. If it doesn\'t say remote, expect the office.') }
-    if (any && !(locked && /\b(only|must|required|based)\b/.test(t))) return { verdict: 'ww', title: '🌍 Open to the world', why: 'The posting explicitly says worldwide or anywhere.' }\n    if (remote && regionOnly) return { verdict: 'unclear', title: '⚠️ Remote, country eligibility unclear', why: 'Global, APAC or Asia is a region label, not proof that this employer can hire in India. Check the posting country list.' }
+    if (any && !(locked && /\b(only|must|required|based)\b/.test(t))) return { verdict: 'ww', title: '🌍 Open to the world', why: 'The posting explicitly says worldwide or anywhere.' }
+    if (remote && regionOnly) return { verdict: 'unclear', title: '⚠️ Remote, country eligibility unclear', why: 'Global, APAC or Asia is a region label, not proof that this employer can hire in India. Check the posting country list.' }
     if (locked) return { verdict: 'no', title: '🚫 Not open to India', why: '"' + locked[0].trim().toUpperCase() + '" ties it to another region. Skip unless the post says India too.' }
     if (remote) return { verdict: 'unclear', title: '⚠️ Remote, but where?', why: 'A bare "Remote" often means US only. Ask the recruiter which countries they hire in before applying.' }
     return { verdict: 'unclear', title: '⚠️ No place found', why: 'Paste the location line of the post, e.g. "Remote (India)" or "Bengaluru, hybrid".' }
