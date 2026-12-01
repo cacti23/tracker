@@ -26,7 +26,7 @@
     const t = String(title || '')
     if (NOT_TARGET.test(t)) return null
     if (/\bfull[ -]?stack\b/i.test(t)) return 'Full-stack'
-    if (/\bback[ -]?end\b/i.test(t)) return 'Backend'
+    if (/\bback[ -]?end\b|\bnode(?:\.js)? (?:engineer|developer)\b|\btypescript developer\b/i.test(t)) return 'Backend'
     if (/\bfront[ -]?end\b|\breact engineer\b/i.test(t)) return 'Frontend'
     if (/\bproduct engineer\b/i.test(t)) return 'Product engineering'
     if (/\bplatform engineer\b/i.test(t)) return 'Platform (adjacent)'
