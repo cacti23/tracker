@@ -110,7 +110,7 @@ test('the tools page answers as you type', { skip: SKIP }, async () => {
     assert.ok(await page.$$eval('#co-list .src', a => a.length) >= 20)
     await page.goto(base + '/jobs/inventory.html')
     await page.waitForSelector('#inventory-list .inventory-card')
-    assert.ok(await page.$eval('#inventory-list .inventory-card', a => a.length) >= 100)
+    assert.ok(await page.$$eval('#inventory-list .inventory-card', a => a.length) >= 100)
     assert.deepEqual(errors, [])
   } finally { await browser.close(); server.close() }
 })
