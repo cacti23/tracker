@@ -66,7 +66,7 @@ test('only engineering roles you can take from India are kept', () => {
 })
 
 test('candidate profile is explicit and stable', () => {
-  const profile = JSON.parse(fs.readFileSync(require('node:path').join(__dirname, '..', 'jobs', 'candidate-profile.json'), 'utf8'))
+  const profile = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'jobs', 'candidate-profile.json'), 'utf8'))
   assert.equal(profile.experienceYears, 4.5)
   assert.deepEqual(profile.targetLevels, ['SWE II', 'SWE III', 'Senior'])
   assert.ok(profile.skills.includes('TypeScript') && profile.skills.includes('Node.js') && profile.skills.includes('React'))
