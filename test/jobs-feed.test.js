@@ -104,7 +104,7 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
   assert.equal(feed.sources[2].stale, true)
   assert.equal(feed.jobs.filter(j => j.url.endsWith('/1')).length, 1, 'duplicate URLs are collapsed')
   const xml = rss(feed, 'https://example.com/')
-  assert.match(xml, /<item><title>Acme: Senior Software Engineer, Backend \(🏢 India on-site\)<\/title>/)
+  assert.match(xml, /<item><title>Acme: Senior Software Engineer, Backend \(🏢 India on-site \/ hybrid\)<\/title>/)
   assert.doesNotMatch(xml, /Remote - US/)
 })
 
