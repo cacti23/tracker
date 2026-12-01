@@ -10,7 +10,7 @@
   function titleCase(s) { return decodeURIComponent(s).replace(/[-_]+/g,' ').trim().split(/\s+/).map(x => x.length <= 3 ? x.toUpperCase() : x[0].toUpperCase()+x.slice(1)).join(' ') }
   function companyOf(url) {
     const u = new URL(url), h = u.hostname.toLowerCase().replace(/^www\./,'')
-    if (h === 'apply.workable.com' && u.pathname.replace(/\\/$/,'') === '/careers') return 'Workable job board'
+    if (h === 'apply.workable.com' && u.pathname.replace(/\/$/,'') === '/careers') return 'Workable job board'
     if (h === 'linkedin.com') {
       const m = u.searchParams.get('f_C')
       const c = u.pathname.match(/\/company\/([^/]+)/)
@@ -40,7 +40,7 @@
   function classify(url) {
     const h = hostOf(url)
     if (excludeHosts.some(x => h===x || h.endsWith('.'+x)) || (h==='zapier.com' && new URL(url).pathname.includes('/blog/'))) return 'Excluded / unrelated'
-    if (h === 'apply.workable.com' && new URL(url).pathname.replace(/\\/$/,'') === '/careers') return 'Job board / marketplace'
+    if (h === 'apply.workable.com' && new URL(url).pathname.replace(/\/$/,'') === '/careers') return 'Job board / marketplace'
     if (ats.includes(h)) return 'ATS-hosted employer'
     if (boards.some(x => h===x || h.endsWith('.'+x))) return h==='jobs.accel.com' || h==='jobs.techstars.com' ? 'Investor portfolio board' : 'Job board / marketplace'
     if (['app.eraser.io','fig.io','buildjet.com','console.dev','ashbyhq.com'].includes(h)) return 'Tool / resource'
