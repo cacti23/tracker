@@ -65,6 +65,13 @@ test('only engineering roles you can take from India are kept', () => {
   assert.equal(keep(apacBackend, { remoteEligibility: 'worldwide' }), null, 'APAC-only roles remain unconfirmed')
 })
 
+test('candidate profile is explicit and stable', () => {
+  const profile = JSON.parse(fs.readFileSync(require('node:path').join(__dirname, '..', 'jobs', 'candidate-profile.json'), 'utf8'))
+  assert.equal(profile.experienceYears, 4.5)
+  assert.deepEqual(profile.targetLevels, ['SWE II', 'SWE III', 'Senior'])
+  assert.ok(profile.skills.includes('TypeScript') && profile.skills.includes('Node.js') && profile.skills.includes('React'))
+})
+
 test('candidate matching explains title, seniority and skills without guessing', () => {
   const fullstack = matchRole({ title: 'Senior Software Engineer - Full Stack', description: 'Build TypeScript and React applications with Node.js.' })
   assert.equal(fullstack.category, 'Full-stack')
