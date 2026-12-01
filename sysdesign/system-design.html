@@ -6829,10 +6829,26 @@ WHERE id = 123 AND version = 5;
   <p class="bridge">Three cases where another database fits better:</p>
   <ul class="lines roomy heads">
     <li><b class="hd">1️⃣ Extreme write throughput: millions of writes a second</b>Every write costs a WAL entry and index updates, so even the fastest disks become the bottleneck, and sharding adds coordination. Consider <b>Cassandra</b> for the write volume of event streams, or <b>Redis</b> for real-time counters.</li>
-    <li><b class="hd">2️⃣ Global multi-region writes (active-active)</b>PostgreSQL has one primary: one region writes, the others only read. Consider <b>CockroachDB</b> (global ACID), <b>Cassandra</b> (eventual consistency, last write wins) or <b>DynamoDB global tables</b>.</li>
+    <li><b class="hd">2️⃣ Global multi-region writes (active-active)</b>Active-active means several regions accept writes <b>at the same time</b>. PostgreSQL has a single primary, so one region must be the writer and the others are read replicas. Two primaries writing at once cause consistency and conflict problems PostgreSQL wasn't built to solve, and synchronous replication across regions adds a lot of latency (a distant replica must confirm before commit). Consider <b>CockroachDB</b> (global ACID), <b>Cassandra</b> (eventual consistency at global scale) or <b>DynamoDB global tables</b> (managed).</li>
     <li><b class="hd">3️⃣ Pure key-value access: get and put by key, no joins</b>MVCC, the WAL and the query planner are overhead you don't need. Consider <b>Redis</b> (in memory), <b>DynamoDB</b> (managed) or <b>Cassandra</b> (write-heavy).</li>
   </ul>
-  <p class="bridge">Why is one primary a problem across regions? The Hello Interview admin's example, a social app with users in San Francisco and London:<br>1️⃣ San Francisco is the primary<br>2️⃣ A London user's like must travel to San Francisco<br>3️⃣ Synchronous: the like is slow. Asynchronous: the user may not see their own like for a few seconds<br>4️⃣ San Francisco goes down: London can't write at all<br>5️⃣ Let both regions write? Two users edit one post at once, and PostgreSQL has no built-in conflict resolution</p>
+  <h5>🌍 Why one primary is a problem across regions</h5>
+  <p class="bridge"><b>💻 Example.</b> A social app with users in San Francisco and London (the Hello Interview admin's example):</p>
+  <ol>
+    <li>San Francisco is the primary.</li>
+    <li>A London user's like must travel to San Francisco and back (~150 ms).</li>
+    <li>Synchronous replication: the like is slow. Asynchronous: the user may not see their own like for a few seconds.</li>
+    <li>San Francisco goes down: London can't write at all.</li>
+    <li>Let both regions write? Two users edit one post at once, and PostgreSQL has no built-in conflict resolution.</li>
+  </ol>
+  <p class="bridge"><b>🤔 "Why not one primary + replicas in each region?"</b> It depends on what each primary owns:</p>
+  <div class="tscroll"><table class="cidr-t ver-t wrap">
+    <tr><th>Setup</th><th>What happens</th><th>Works?</th></tr>
+    <tr><td>🗺️ Each region owns <b>different users</b> (Indians in Mumbai, Americans in Virginia)</td><td>Two separate databases, no shared rows. This is sharding by region. ⚠️ An Indian user in New York still writes to Mumbai (~200 ms), and a query over both regions must hit both.</td><td class="ok">✅ Yes, with that cost</td></tr>
+    <tr><td>🔁 Both regions write <b>the same rows</b> (true active-active)</td><td>Alice has ₹1,000. Mumbai sets ₹500 and Virginia sets ₹800 at the same moment. Both say "committed". PostgreSQL replication only flows primary → replica, so nothing merges the clash.</td><td class="bad">❌ No</td></tr>
+  </table></div>
+  <p class="ana">📒 One bank ledger, two branches on two continents. If both clerks write in their own copy, the copies disagree and nobody knows which is true. So either one branch keeps the ledger (single primary) or each branch keeps its own customers (home region). <span class="add">➕ analogy</span></p>
+  <div class="rem"><b>🎤 Say it</b> "PostgreSQL has one writer. Multi-region reads are easy with replicas. Multi-region writes to the same data need either a home region per user, or a database built for it: CockroachDB or Spanner agree across regions before commit (safe, slower), Cassandra or DynamoDB global tables keep the last write (fast, may lose one)."</div>
   <div class="info"><b>💬 Why is Cassandra faster at writes? (Hello Interview admin)</b> Cassandra appends to a commit log and a memory table, with no index or MVCC work per write, and spreads writes over nodes without coordinating. PostgreSQL updates every index, keeps row versions (MVCC) and keeps ACID on every write. Kafka is the stream itself; Cassandra is where its huge write volume lands.</div>
   <div class="warn"><b>⚠️ Scalability alone is not a good reason to leave PostgreSQL</b> With good design it handles a lot. A reader cited OpenAI's engineering blog: ChatGPT's 800M users run on one PostgreSQL primary and about 50 read replicas.</div>
   <p class="ana">🏦 One head office ledger serves almost every bank. You'd only switch systems for a stock exchange (millions of trades a second), banks on several continents that all write at once, or a coat check (just a ticket number and a coat). <span class="add">➕ analogy</span></p>
