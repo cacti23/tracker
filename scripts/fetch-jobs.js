@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 📡 Jobs feed (Phase 3, Adi 2026-11-29): reads the open roles of the companies in
 // jobs/watchlist.json straight from their hiring systems' public job APIs (Greenhouse, Lever,
-// Ashby and SmartRecruiters), keeps engineering roles you can take from India (🌍 / 🇮🇳 / 🏢, same rules as the
+// Ashby and SmartRecruiters), matches target SWE roles to the candidate profile, and keeps only India-eligible locations.
 // 📍 Location reader), and writes jobs/feed.json plus jobs/feed.xml (RSS, for instant alerts in
 // any feed reader). Run by .github/workflows/jobs-feed.yml every 3 hours; locally: node scripts/fetch-jobs.js
 // Every job comes from the company's own system. Duplicate URLs are collapsed; reposts with a new
@@ -15,8 +15,6 @@ global.window = global.window || {}
 require(path.join(ROOT, 'jobs', 'tools.js'))
 const { readLocation } = global.window.JobTools
 
-const ENGINEERING = /\b(software|engineer(ing)?|developer|sde|swe|backend|back-end|frontend|front-end|full[- ]?stack|platform|infrastructure|sre|devops|reliability|mobile|android|ios)\b/i
-const NOT_ENGINEERING = /\b(sales|account (executive|manager)|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support specialist|customer success|intern(ship)?)\b/i
 const MAX_JOBS = 500
 
 const API = {
@@ -36,7 +34,7 @@ const SKILL_PATTERNS = [
   ['Microservices', /\bmicroservices?\b/i],
   ['MongoDB', /\bmongodb\b/i]
 ]
-const OUT_OF_SCOPE = /\b(staff|principal|lead|manager|director|vice president|vp|support|developer relations|technical services|consulting|network engineer|site reliability|sre|devops|ai engineer|machine learning|security engineer|program manager|quality assurance|qa engineer|test engineer|intern(ship)?)\b/i
+const OUT_OF_SCOPE = /\b(staff|principal|lead|manager|director|vice president|vp|support|developer relations|technical services|consulting|network engineer|site reliability|sre|devops|ai engineer|machine learning|security engineer|program manager|quality assurance|qa engineer|test engineer|ui test|test automation|intern(ship)?)\b/i
 
 function plainText(value) {
   return String(value || '')
