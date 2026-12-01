@@ -18,7 +18,7 @@
     const qdr = hours <= 1 ? 'h' : hours <= 24 ? 'd' : 'w'
     const place = where === 'ww' ? 'Worldwide' : 'India'
     const wt = where === 'on' ? '1%2C3' : '2'
-    const atsPlace = where === 'ww' ? '(remote OR anywhere OR worldwide)' : where === 'in' ? '(remote) (India OR APAC)' : '(Bengaluru OR Bangalore OR Hyderabad OR Pune OR Gurugram OR Mumbai OR Chennai OR Noida)'
+    const atsPlace = where === 'ww' ? '(remote) (India OR "open to India" OR "work from India")' : where === 'in' ? '(remote) India' : '(Bengaluru OR Bangalore OR Hyderabad OR Pune OR Gurugram OR Mumbai OR Chennai OR Noida)'
     const ats = '(site:boards.greenhouse.io OR site:job-boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:myworkdayjobs.com) "' + q + '" ' + atsPlace
     const links = [
       { n: 'Company hiring systems via Google', tier: 1, why: 'Jobs straight from Greenhouse, Lever, Ashby, Workday pages: the source, not a repost.', u: 'https://www.google.com/search?q=' + enc(ats) + '&tbs=qdr:' + qdr },
@@ -68,26 +68,30 @@
   }
 
   // ── 3. Location reader ──────────────────────────────────────────────────────
-  const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur|ist)\b/
-  const ANY = /\b(anywhere|worldwide|world-wide|global(ly)?|any (time ?zone|country|location)|work from anywhere|apac|asia(-pacific)?)\b/
+  const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur)\b/
+  const ANY = /\b(anywhere|worldwide|world-wide|global(ly)?|any (time ?zone|country|location)|work from anywhere)\b/
+  const REGION = /\b(apac|asia(-pacific)?|emea|latam)\b/
+  const INDIA_BLOCK = /\b(india (?:is )?(?:excluded|not eligible|not available|not supported|not permitted)|(?:excluding|except|not open to|not available in|not eligible in|not permitted in) india|no hiring in india|no india)\b/
   // Plain "us" is left out on purpose ("join us"); "Remote (US)" still matches as "remote us".
   const LOCKED = /\b(remote us|us only|us-only|us[- ]based|us time ?zones?|us hours|us citizens?|usa|u\.s\.a?|united states|americas?|north america|canada|latam|eu|europe(an)?|emea|uk|united kingdom|germany|cet|cest|est|edt|pst|pdt|cst|cdt|mst|authori[sz]ed to work in the (us|uk|eu))\b/
   const REMOTE = /\b(remote|work from home|wfh|distributed)\b/
   const HYBRID = /\b(hybrid|on-?site|in-?office|office)\b/
 
-  // Returns { verdict: ww | in | on | no | unclear, title, why }. India wins over a region word
-  // ("Remote: India or US"), and an explicit "anywhere" wins over a lone time zone hint.
+  // Returns { verdict: in | on | no | unclear, title, why }. Worldwide wording and APAC
+  // are leads, not proof: country lists can exclude India, so the feed requires explicit India.
   function readLocation(text) {
     const t = ' ' + String(text || '').toLowerCase().replace(/[()\[\],;/|·•]+/g, ' ').replace(/\s+/g, ' ') + ' '
     if (!t.trim()) return null
-    const india = INDIA.test(t), any = ANY.test(t), remote = REMOTE.test(t), hybrid = HYBRID.test(t)
-    const locked = LOCKED.exec(t)
-    if (india && remote && !hybrid) return { verdict: 'in', title: '🇮🇳 Remote India', why: 'It names India and says remote.' }
-    if (india) return { verdict: 'on', title: '🏢 India on-site or hybrid', why: 'It names a place in India' + (hybrid ? ' and an office.' : '. If it doesn\'t say remote, expect the office.') }
-    if (any && !(locked && /\b(only|must|required|based)\b/.test(t))) return { verdict: 'ww', title: '🌍 Open to the world', why: /apac|asia/.test(t) ? 'APAC or Asia includes India. Confirm the country list in the post.' : 'It says anywhere or worldwide.' }
-    if (locked) return { verdict: 'no', title: '🚫 Not open to India', why: '"' + locked[0].trim().toUpperCase() + '" ties it to another region. Skip unless the post says India too.' }
-    if (remote) return { verdict: 'unclear', title: '⚠️ Remote, but where?', why: 'A bare "Remote" often means US only. Ask the recruiter which countries they hire in before applying.' }
-    return { verdict: 'unclear', title: '⚠️ No place found', why: 'Paste the location line of the post, e.g. "Remote (India)" or "Bengaluru, hybrid".' }
+    const india = INDIA.test(t), any = ANY.test(t), region = REGION.test(t), remote = REMOTE.test(t), hybrid = HYBRID.test(t)
+    const locked = LOCKED.exec(t), indiaBlocked = INDIA_BLOCK.test(t)
+    if (indiaBlocked) return { verdict: 'no', title: '🚫 India is excluded', why: 'The location text explicitly excludes India. Do not treat this role as eligible.' }
+    if (india && remote && !hybrid) return { verdict: 'in', title: '🇮🇳 Remote India', why: 'The location explicitly names India and says remote.' }
+    if (india) return { verdict: 'on', title: '🏢 India on-site or hybrid', why: 'It names a place in India' + (hybrid ? ' and an office.' : '. If it does not say remote, expect the office.') }
+    if (locked) return { verdict: 'no', title: '🚫 Not open to India', why: '"' + locked[0].trim().toUpperCase() + '" ties it to another region. Skip unless the post explicitly includes India.' }
+    if (region) return { verdict: 'unclear', title: '⚠️ Region listed, India not confirmed', why: 'APAC/Asia is not a country-level hiring guarantee. Check that India is on the role’s eligible-country list.' }
+    if (any) return { verdict: 'unclear', title: '⚠️ Worldwide wording — verify India', why: '“Worldwide” can still have excluded countries. Check the role’s eligible-country list for India before treating it as applicable.' }
+    if (remote) return { verdict: 'unclear', title: '⚠️ Remote, but where?', why: 'A bare “Remote” does not say which countries are eligible. Ask the recruiter or check the role’s country list.' }
+    return { verdict: 'unclear', title: '⚠️ No place found', why: 'Paste the location line of the post, e.g. “Remote (India)” or “Bengaluru, hybrid”.' }
   }
 
   window.JobTools = { searchLinks, checkLink, readLocation }

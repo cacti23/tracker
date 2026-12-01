@@ -1,6 +1,5 @@
-// 🏢 Companies that hire software engineers in India: an India office, or remote roles open to
-// India. Careers links were opened on 2026-11-29. Add one by PR: one line below.
-// where: on = India office, in = hires remote in India (check each role's own location line).
+// 🏢 Saved company career sources for review.
+// where: on = saved source points to an India office; in = remote-first source (verify India per role).
 const JOB_COMPANIES = [
   { n: 'Google', where: 'on', city: 'Bengaluru, Hyderabad, Pune, Gurugram', u: 'https://www.google.com/about/careers/applications/jobs/results/?location=India' },
   { n: 'Microsoft', where: 'on', city: 'Hyderabad, Bengaluru, Noida', u: 'https://jobs.careers.microsoft.com/global/en/search?lc=India' },
@@ -30,7 +29,7 @@ const JOB_COMPANIES = [
 ;(function () {
   if (typeof document === 'undefined' || !document.getElementById('co-list')) return
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-  const label = { on: '🏢 India office', in: '🇮🇳 Remote in India' }
+  const label = { on: '🏢 India office source', in: '🌐 Remote role · verify India' }
   let filter = 'all'
   function render() {
     document.getElementById('co-list').innerHTML = JOB_COMPANIES.filter(c => filter === 'all' || c.where === filter)

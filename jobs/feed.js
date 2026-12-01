@@ -1,13 +1,16 @@
-// 📡 Fresh feed page: draws jobs/feed.json (written every 3 hours by scripts/fetch-jobs.js).
-// "New since your last visit" uses a per-device timestamp (not synced: it's about this screen).
+// 📡 Fresh feed: only target software roles with explicit India location eligibility.
 (function () {
   'use strict'
   const SEEN_KEY = 'jobs-feed-last-visit-v1'
-  const WHERE = { ww: '🌍 Remote worldwide', in: '🇮🇳 Remote India', on: '🏢 India on-site' }
+  const APP_KEY = 'jobs-applications-v1'
+  const WHERE = { in: '🇮🇳 Remote India', on: '🏢 India on-site / hybrid' }
+  const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur)\b/i
+  const REMOTE = /\b(remote|work from home|wfh|distributed)\b/i
+  const INDIA_BLOCK = /\b(india (?:is )?(?:excluded|not eligible|not available|not supported|not permitted)|(?:excluding|except|not open to|not available in|not eligible in|not permitted in) india|no hiring in india|no india)\b/i
+  const NOT_TARGET = /\b(manager|director|principal|staff|architect|support|customer success|technical services|solutions engineer|developer relations|devrel|network engineer|site reliability|sre|devops|program manager|project manager|qa|quality assurance|test engineer|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-  const state = { where: 'all', q: '', feed: null, lastVisit: null }
+  const state = { where: 'all', role: 'all', freshness: '7', q: '', feed: null, lastVisit: null }
 
-  // "3 h ago", "2 days ago": how fresh a job is matters more than its date.
   function ago(iso, now) {
     const ms = (now || Date.now()) - new Date(iso).getTime()
     if (!(ms >= 0)) return ''
@@ -16,29 +19,78 @@
     if (h < 48) return h + ' h ago'
     return Math.floor(h / 24) + ' days ago'
   }
-  function render() {
-    const box = document.getElementById('feed')
-    const f = state.feed
-    if (!f || !f.updated) { box.innerHTML = '<p class="none">The first refresh hasn\'t run yet. It runs every 3 hours, or by hand from the repo\'s Actions tab (jobs-feed → Run workflow).</p>'; return }
-    const q = state.q.trim().toLowerCase()
-    const list = f.jobs.filter(j => (state.where === 'all' || j.where === state.where) && (!q || (j.company + ' ' + j.title + ' ' + j.location).toLowerCase().includes(q)))
-    const fresh = j => state.lastVisit && new Date(j.firstSeen) > new Date(state.lastVisit)
-    document.getElementById('feed-meta').textContent = list.length + ' jobs · updated ' + ago(f.updated) + ' · from ' + f.sources.filter(s => s.ok).length + ' companies'
-    box.innerHTML = list.length ? '<div class="tbl"><table><thead><tr><th>Posted</th><th>Company</th><th>Role</th><th>Where</th><th>Location</th></tr></thead><tbody>' +
-      list.map(j => '<tr><td>' + (fresh(j) ? '🆕 ' : '') + esc(ago(j.posted || j.firstSeen)) + '</td><td>' + esc(j.company) + '</td>' +
-        '<td><a href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(j.title) + ' ↗</a></td><td>' + (WHERE[j.where] || '') + '</td>' +
-        '<td class="loc">' + esc(j.location) + '</td></tr>').join('') + '</tbody></table></div>'
-      : '<p class="none">No jobs match. Clear the search or pick another place.</p>'
-    document.querySelectorAll('#where button.chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.where)))
+  function ageDays(j, now) {
+    const d = new Date(j.posted || j.firstSeen).getTime()
+    return Number.isFinite(d) ? Math.max(0, Math.floor(((now || Date.now()) - d) / 86400000)) : null
   }
-  document.getElementById('where').addEventListener('click', e => { const b = e.target.closest('button.chip'); if (b) { state.where = b.dataset.v; render() } })
-  document.getElementById('feed-q').addEventListener('input', e => { state.q = e.target.value; render() })
-  try { state.lastVisit = localStorage.getItem(SEEN_KEY) } catch {}
-  // no-store: the feed changes every few hours, and the hub's service worker must not pin an old copy.
-  window.fetch('feed.json', { cache: 'no-store' }).then(r => r.json()).then(f => {
-    state.feed = f
-    render()
-    try { localStorage.setItem(SEEN_KEY, new Date().toISOString()) } catch {}
-  }).catch(() => { document.getElementById('feed').innerHTML = '<p class="none">Couldn\'t load the feed. Check your connection and reload.</p>' })
-  window.__feed = { ago, state, render }
+  function roleCategory(title) {
+    const t = String(title || '')
+    if (NOT_TARGET.test(t)) return null
+    if (/\bfull[ -]?stack\b/i.test(t)) return 'Full-stack'
+    if (/\bback[ -]?end\b|\bnode(?:\.js)? (?:engineer|developer)\b|\btypescript developer\b/i.test(t)) return 'Backend'
+    if (/\bfront[ -]?end\b|\breact engineer\b/i.test(t)) return 'Frontend'
+    if (/\bproduct engineer\b/i.test(t)) return 'Product engineering'
+    if (/\bplatform engineer\b/i.test(t)) return 'Platform (adjacent)'
+    if (/\bsoftware development engineer\b|\bsoftware engineer\b|\bsoftware developer\b|\bsde\s*(?:[123]|i{1,3})?\b|\bswe\s*(?:[123]|i{1,3})?\b/i.test(t)) return 'Software engineering'
+    return null
+  }
+  function effectiveWhere(j) {
+    if (INDIA_BLOCK.test(j.location || '')) return null
+    if (j.where === 'in' || j.where === 'on') return j.where
+    // Older feed records may have been labelled worldwide/APAC. Keep them only when India
+    // itself is named in the location line; otherwise the country eligibility is unconfirmed.
+    if (j.where === 'ww' && INDIA.test(j.location || '') && REMOTE.test(j.location || '')) return 'in'
+    return null
+  }
+  function savedJobs() {
+    try { const x=JSON.parse(localStorage.getItem(APP_KEY)); return x && typeof x==='object' && !Array.isArray(x) ? x : {} } catch { return {} }
+  }
+  function isSaved(j) { return Object.values(savedJobs()).some(x => x && x.url === j.url) }
+  function saveJob(j) {
+    const all=savedJobs()
+    if (Object.values(all).some(x => x && x.url === j.url)) return
+    const id='j'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)
+    let posted=''
+    try { if (j.posted) posted=new Date(j.posted).toISOString().slice(0,10) } catch {}
+    all[id]={added:new Date().toISOString(),company:j.company,role:j.title,url:j.url,where:effectiveWhere(j),found:'Tracker fresh feed',posted,applied:'',status:'🔖 Saved',checks:[],matchReason:j.matchReason || ''}
+    try { localStorage.setItem(APP_KEY,JSON.stringify(all)) } catch {}
+  }
+  function render() {
+    const box=document.getElementById('feed'), f=state.feed
+    if(!f || !f.updated){box.innerHTML='<p class="none">The first refresh has not run yet. It runs every 3 hours, or by hand from the repository Actions tab.</p>';return}
+    const now=Date.now(), q=state.q.trim().toLowerCase()
+    const list=f.jobs.filter(j=>{
+      const where=effectiveWhere(j), category=j.roleFit || roleCategory(j.title), age=ageDays(j,now)
+      return !!where &&
+        (state.where==='all'||where===state.where) &&
+        (state.role==='all'||category===state.role) &&
+        (state.freshness==='all'||age===null||age<=Number(state.freshness)) &&
+        (!q||(j.company+' '+j.title+' '+j.location).toLowerCase().includes(q))
+    })
+    const fresh=j=>state.lastVisit && new Date(j.firstSeen)>new Date(state.lastVisit)
+    const sources=f.sources||[], ok=sources.filter(s=>s.ok).length
+    document.getElementById('feed-meta').textContent=list.length+' matching roles · feed updated '+ago(f.updated)+' · '+ok+'/'+sources.length+' sources responding'
+    document.getElementById('source-health').innerHTML='<details><summary>Source health · '+ok+'/'+sources.length+' responding</summary><ul>'+sources.map(s=>'<li>'+esc(s.company)+': '+(s.ok?'OK · '+(s.kept||0)+' matching / '+(s.total||0)+' listed':'Needs checking · '+esc(s.error||'request failed'))+'</li>').join('')+'</ul></details>'
+    box.innerHTML=list.length?'<div class="tbl"><table><thead><tr><th>Posted</th><th>Company</th><th>Role</th><th>Match</th><th>Where</th><th>Location</th><th></th></tr></thead><tbody>'+
+      list.map(j=>{
+        const age=ageDays(j,now), where=effectiveWhere(j), cat=j.roleFit||roleCategory(j.title), saved=isSaved(j)
+        return '<tr><td>'+(fresh(j)?'🆕 ':'')+esc(ago(j.posted||j.firstSeen)||'Date unknown')+'</td><td>'+esc(j.company)+'</td>'+
+          '<td><a href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+' ↗</a></td>'+
+          '<td><b>'+esc(cat||'Review role')+'</b><br><small>'+esc(j.matchReason||'Title-based match; review stack and seniority.')+'</small></td><td>'+(WHERE[where]||'')+'</td><td class="loc">'+esc(j.location)+'</td>'+
+          '<td><button type="button" class="btn quiet save-job" data-url="'+esc(j.url)+'" '+(saved?'disabled':'')+'>'+(saved?'Saved':'＋ Save')+'</button></td></tr>'
+      }).join('')+'</tbody></table></div>':'<p class="none">No roles match these filters. Try 30 days or all active listings, or broaden the search.</p>'
+    document.querySelectorAll('#where button.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===state.where)))
+  }
+  document.getElementById('where').addEventListener('click',e=>{const b=e.target.closest('button.chip');if(b){state.where=b.dataset.v;render()}})
+  document.getElementById('feed-q').addEventListener('input',e=>{state.q=e.target.value;render()})
+  document.getElementById('feed-role').addEventListener('change',e=>{state.role=e.target.value;render()})
+  document.getElementById('feed-freshness').addEventListener('change',e=>{state.freshness=e.target.value;render()})
+  document.getElementById('feed').addEventListener('click',e=>{
+    const b=e.target.closest('button.save-job');if(!b||b.disabled)return
+    const job=state.feed.jobs.find(j=>j.url===b.dataset.url);if(!job)return
+    saveJob(job);render()
+  })
+  try{state.lastVisit=localStorage.getItem(SEEN_KEY)}catch{}
+  window.fetch('feed.json',{cache:'no-store'}).then(r=>r.json()).then(f=>{state.feed=f;render();try{localStorage.setItem(SEEN_KEY,new Date().toISOString())}catch{}}).catch(()=>{document.getElementById('feed').innerHTML='<p class="none">Could not load the feed. Check your connection and reload.</p>'})
+  window.__feed={ago,ageDays,roleCategory,effectiveWhere,savedJobs,state,render}
 })()

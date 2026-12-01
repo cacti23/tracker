@@ -41,7 +41,7 @@ test('the Jobs tab opens Job sites, and a reload stays there', () => {
 test('applications sync across devices, merged job by job', () => {
   const { sandbox } = loadAppWithDom()
   assert.ok(evalIn(sandbox, 'BACKUP_KEYS').includes('jobs-applications-v1'))
-  assert.match(fs.readFileSync(path.join(ROOT, 'jobs', 'applications.js'), 'utf8'), /const KEY = 'jobs-applications-v1'/)
+  assert.match(fs.readFileSync(path.join(ROOT, 'jobs', 'applications.js'), 'utf8'), /const KEY\s*=\s*'jobs-applications-v1'/)
 })
 
 test('every source has a tier, a known place, a type and an https link, listed once', () => {
@@ -61,9 +61,10 @@ test('every source has a tier, a known place, a type and an https link, listed o
 })
 
 test('job pages run only their own script files (no inline scripts to pin in the CSP)', () => {
-  for (const f of ['jobs.html', 'applications.html']) {
+  for (const f of ['jobs.html', 'companies.html', 'feed.html', 'applications.html', 'inventory.html', 'tools.html']) {
     const page = fs.readFileSync(path.join(ROOT, 'jobs', f), 'utf8')
     assert.doesNotMatch(page, /<script>/, f)
+    assert.match(page, /class="skip-link"/, f + ' has keyboard skip navigation')
   }
 })
 
@@ -88,16 +89,31 @@ test('Job sites filters, and My applications adds, re-statuses and deletes a job
     await page.fill('#f-role', 'SWE III')
     await page.fill('#f-posted', '2026-11-27')
     await page.fill('#f-applied', '2026-11-28')
+    await page.fill('#f-follow-up', new Date().toISOString().slice(0, 10))
+    await page.fill('#f-next-action', 'Ask recruiter for feedback')
+    await page.fill('#f-recruiter', 'Recruiter at Acme')
+    await page.fill('#f-salary', '₹30–35 LPA')
+    await page.fill('#f-resume', 'Backend v3')
+    await page.fill('#f-rounds', 'R1 DSA, R2 system design')
+    await page.fill('#f-notes', 'Referral from an engineer')
     await page.check('#f-checks input[value="0"]')
     await page.click('#add button[type="submit"]')
     const row = await page.$eval('#rows tr', tr => tr.textContent)
     assert.match(row, /Acme/)
     assert.match(row, /1 day/)
     assert.match(row, /1\/6/)
+    assert.match(row, /Details/)
+    assert.match(row, /Recruiter at Acme/)
+    assert.match(row, /Ask recruiter for feedback/)
+    await page.click('#summary button[data-s="followup"]')
+    assert.match(await page.textContent('#rows'), /Acme/)
     await page.selectOption('#rows select', '🗣 Interviewing')
     const saved = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('jobs-applications-v1'))))
     assert.equal(saved.length, 1)
     assert.equal(saved[0].status, '🗣 Interviewing')
+    assert.equal(saved[0].history.length, 2, 'status changes are timestamped')
+    await page.click('#rows details summary')
+    assert.match(await page.textContent('#rows'), /Status timeline/)
     await page.click('#rows button[data-del]')
     await page.click('#rows button[data-del]')
     assert.equal(await page.evaluate(() => localStorage.getItem('jobs-applications-v1')), '{}')

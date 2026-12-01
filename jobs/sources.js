@@ -1,6 +1,6 @@
 // 🎯 Jobs: every job source the Jobs tab lists (Adi, 2026-11-29). Plain data, loaded before jobs.js.
-// Only places Adi (and most readers here) can work from: 🌍 remote worldwide, 🇮🇳 remote India,
-// 🏢 on-site/hybrid in India. Remote roles locked to the US or EU are left out on purpose.
+// Discovery sources for India-based candidates. Worldwide/APAC tags are leads only: verify India
+// in each role's eligible-country list before treating a remote opening as applicable.
 // Add a source: one line below. t = tier (rules in JOB_TIERS), f = where, k = type,
 // v = how the site says it checks its jobs (its own claim, shown in green), paid = what costs money.
 // Facts were checked on 2026-11-29; counts in `w` are rounded and drift, so keep them rough.
@@ -9,7 +9,7 @@ const JOB_TIERS = {
   2: { name: '🥇 Tier 2: checked by people', rule: 'Staff screen posts, recruiters are vetted, or the employer pays to post. Few fakes, but jobs can be a few days old.' },
   3: { name: '🥈 Tier 3: big open boards', rule: 'The most jobs, and the most reposts and ghost jobs. Filter to the last 24 h and run the 6 checks on every post.' }
 }
-const JOB_WHERE = { ww: '🌍 Worldwide', in: '🇮🇳 Remote India', on: '🏢 India on-site' }
+const JOB_WHERE = { ww: '🌍 Worldwide lead · verify India', in: '🇮🇳 Remote India source', on: '🏢 India on-site source' }
 const JOB_KINDS = { vc: '💰 Funded startups', board: '📋 Job boards', alert: '⚡ Alerts', news: '📰 Funding news' }
 
 const JOB_SOURCES = [

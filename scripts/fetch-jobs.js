@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // 📡 Jobs feed (Phase 3, Adi 2026-11-29): reads the open roles of the companies in
 // jobs/watchlist.json straight from their hiring systems' public job APIs (Greenhouse, Lever,
-// Ashby), keeps engineering roles you can take from India (🌍 / 🇮🇳 / 🏢, same rules as the
+// Ashby), keeps target software roles only when India is explicitly named in the location (same rules as the
 // 📍 Location reader), and writes jobs/feed.json plus jobs/feed.xml (RSS, for instant alerts in
 // any feed reader). Run by .github/workflows/jobs-feed.yml every 3 hours; locally: node scripts/fetch-jobs.js
-// Every job comes from the company's own system, so none are reposts, and a closed job drops out
-// on the next run.
+// The source is the employer's ATS; this removes board reposts. A job remains only while the ATS
+// lists it. A saved location label is not a substitute for the role's actual country eligibility.
 'use strict'
 const fs = require('fs')
 const path = require('path')
@@ -15,8 +15,18 @@ global.window = global.window || {}
 require(path.join(ROOT, 'jobs', 'tools.js'))
 const { readLocation } = global.window.JobTools
 
-const ENGINEERING = /\b(software|engineer(ing)?|developer|sde|swe|backend|back-end|frontend|front-end|full[- ]?stack|platform|infrastructure|sre|devops|reliability|mobile|android|ios)\b/i
-const NOT_ENGINEERING = /\b(sales|account (executive|manager)|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support specialist|customer success|intern(ship)?)\b/i
+const NOT_TARGET = /\b(manager|director|principal|staff|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
+function roleFit(title) {
+  const t = String(title || '')
+  if (NOT_TARGET.test(t)) return null
+  if (/\b(full[ -]?stack)\b/i.test(t)) return { category: 'Full-stack', reason: 'Title explicitly matches full-stack engineering.' }
+  if (/\b(back[ -]?end|backend)\b|\bnode(?:\.js)? (?:engineer|developer)\b|\btypescript developer\b/i.test(t)) return { category: 'Backend', reason: 'Title explicitly matches backend or Node.js/TypeScript engineering.' }
+  if (/\b(front[ -]?end|frontend|react engineer)\b/i.test(t)) return { category: 'Frontend', reason: 'Title explicitly matches frontend/React engineering.' }
+  if (/\b(product engineer)\b/i.test(t)) return { category: 'Product engineering', reason: 'Product engineering is adjacent to full-stack work; review the stack.' }
+  if (/\b(platform engineer)\b/i.test(t)) return { category: 'Platform (adjacent)', reason: 'Platform engineering may fit backend experience; review infrastructure requirements.' }
+  if (/\b(software development engineer|software engineer|software developer|sde\s*(?:[123]|i{1,3})?|swe\s*(?:[123]|i{1,3})?)\b/i.test(t)) return { category: 'Software engineering', reason: 'General software-engineering title; inspect the role description and level for fit.' }
+  return null
+}
 const MAX_JOBS = 500
 
 const API = {
@@ -47,23 +57,27 @@ function normalize(ats, data) {
 // Keeps a job only when it is engineering and the location reader says you can take it from India.
 function keep(job) {
   if (!job.title || !/^https:\/\//.test(job.url || '')) return null
-  if (!ENGINEERING.test(job.title) || NOT_ENGINEERING.test(job.title)) return null
+  const fit = roleFit(job.title)
+  if (!fit) return null
   const loc = readLocation(job.location)
-  if (!loc || !['ww', 'in', 'on'].includes(loc.verdict)) return null
-  return Object.assign({}, job, { where: loc.verdict })
+  // Worldwide/APAC wording is not enough: only explicit India eligibility enters this feed.
+  if (!loc || !['in', 'on'].includes(loc.verdict)) return null
+  return Object.assign({}, job, { where: loc.verdict, roleFit: fit.category, matchReason: fit.reason, locationEvidence: loc.why })
 }
 
 // firstSeen survives from the last feed, so "new" means new to us even when a system has no post date.
 function build(companies, results, previous, now) {
   const seen = new Map(((previous && previous.jobs) || []).map(j => [j.url, j.firstSeen]))
   const jobs = []
+  const jobUrls = new Set()
   const status = []
   companies.forEach((c, i) => {
     const r = results[i]
     if (r.error) { status.push({ company: c.name, ok: false, error: r.error }); return }
-    const kept = normalize(c.ats, r.data).map(keep).filter(Boolean)
-    status.push({ company: c.name, ok: true, total: normalize(c.ats, r.data).length, kept: kept.length })
-    for (const j of kept) jobs.push(Object.assign({ company: c.name }, j, { firstSeen: seen.get(j.url) || now }))
+    const normalized = normalize(c.ats, r.data)
+    const kept = normalized.map(keep).filter(Boolean)
+    status.push({ company: c.name, ok: true, total: normalized.length, kept: kept.length })
+    for (const j of kept) { if (jobUrls.has(j.url)) continue; jobUrls.add(j.url); jobs.push(Object.assign({ company: c.name }, j, { firstSeen: seen.get(j.url) || now })) }
   })
   const when = j => j.posted || j.firstSeen
   jobs.sort((a, b) => String(when(b)).localeCompare(String(when(a))))
@@ -103,5 +117,5 @@ async function main() {
   console.log(feed.jobs.length + ' jobs from ' + feed.sources.filter(s => s.ok).length + '/' + companies.length + ' companies')
 }
 
-module.exports = { normalize, keep, build, rss }
+module.exports = { normalize, roleFit, keep, build, rss }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1) })
