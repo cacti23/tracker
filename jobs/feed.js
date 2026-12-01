@@ -7,7 +7,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   const state = { where: 'all', q: '', age: '30', fit: 'fit', feed: null, lastVisit: null }
   const APPS_KEY = 'jobs-applications-v1'
-  const CORE_ROLE = /\b(software engineer|software developer|sde[ -]?[123]?|swe[ -]?[123]?|full[- ]?stack|backend engineer|back[- ]end engineer|frontend engineer|front[- ]end engineer|node\.?js?|react engineer|typescript engineer)\b/i
+  const CORE_ROLE = /\b(software engineer|software development engineer|software developer|sde[ -]?[123]?|swe[ -]?[123]?|full[- ]?stack|backend (engineer|developer)|back[- ]end (engineer|developer)|frontend (engineer|developer)|front[- ]end (engineer|developer)|node\.?js?|react engineer|typescript engineer)\b/i
   const ROLE_EXCLUDE = /\b(support|technical services|customer success|sales|recruit|engineering manager|manager,? engineering|director|vp|principal)\b/i
   function roleFit(j) { return CORE_ROLE.test(j.title || '') && !ROLE_EXCLUDE.test(j.title || '') }
   function ageDays(j) {
@@ -49,7 +49,7 @@
     box.innerHTML = list.length ? '<div class="tbl"><table><thead><tr><th>Posted</th><th>Company</th><th>Role</th><th>Where</th><th>Location</th><th>Tracker</th></tr></thead><tbody>' +
       list.map(j => '<tr><td>' + (fresh(j) ? '🆕 ' : '') + esc(ago(j.posted || j.firstSeen)) + '</td><td>' + esc(j.company) + '</td>' +
         '<td><a href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(j.title) + ' ↗</a>' +
-        (roleFit(j) ? '<div class="note">Core software-engineering title match</div>' : '') + '</td><td>' + (WHERE[j.where] || '') + '</td>' +
+        (roleFit(j) ? '<div class="note">Title matches a target software-engineering role family; verify skills and seniority in the posting</div>' : '') + '</td><td>' + (WHERE[j.where] || '') + '</td>' +
         '<td class="loc">' + esc(j.location) + (j.where === 'ww' ? '<div class="note">Global wording — verify India is an eligible country</div>' : '') + '</td>' +
         '<td><button type="button" class="btn quiet" data-save="' + esc(j.url) + '">＋ Save</button></td></tr>').join('') + '</tbody></table></div>'
       : '<p class="none">No jobs match. Clear the search or pick another place.</p>'
