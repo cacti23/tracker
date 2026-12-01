@@ -19,7 +19,7 @@ test('SD search lists glossary terms before note matches', { skip: SKIP }, async
     const rows = await page.$$eval('#gl-body > *', els => els.map(e => e.textContent.trim()))
     assert.match(rows[0], /^📖 Glossary · \d+/)
     assert.match(rows[1], /^Normalize vs denormalize/)
-    const notes = rows.findIndex(t => t.startsWith('📍 In the notes'))
+    const notes = rows.findIndex(t => t.startsWith('📍 In the explanation'))
     assert.ok(notes > 1, 'notes come after the glossary terms')
   } finally { await browser.close(); server.close() }
 })
