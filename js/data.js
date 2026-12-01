@@ -237,7 +237,7 @@ function _jsonMap(key) {
       if (!m) return undefined
       const v = fn(m[lcKey])
       if (v == null) delete m[lcKey]; else m[lcKey] = v
-      try { localStorage.setItem(key, JSON.stringify(m)) } catch {}
+      if (!_store(key, JSON.stringify(m))) return undefined
       return v
     },
   }
@@ -256,8 +256,8 @@ const LAST_PRACTICED_KEY = 'dsa-last-practiced-v1'
 const _lastPracticed = _jsonMap(LAST_PRACTICED_KEY)
 function getLastPracticed(lcKey) { return _lastPracticed.get(lcKey) || null }
 function markPracticed(lcKey) {
-  _lastPracticed.put(lcKey, () => new Date().toISOString())
-  _updateStreak()
+  const saved = _lastPracticed.put(lcKey, () => new Date().toISOString())
+  if (saved !== undefined) _updateStreak()
 }
 // Same-day correction: put back exactly what was there (null = never practiced).
 function _restoreLastPracticed(lcKey, iso) { _lastPracticed.put(lcKey, () => iso) }
@@ -298,7 +298,7 @@ function _updateStreak() {
   const yesterday  = LocalDate.key(LocalDate.addDays(new Date(), -1))
   const newStreak  = data.date === yesterday ? (data.streak || 0) + 1 : 1
   const newLongest = Math.max(newStreak, data.longest || 0)
-  try { localStorage.setItem(STREAK_KEY, JSON.stringify({ date: today, streak: newStreak, longest: newLongest })) } catch {}
+  _store(STREAK_KEY, JSON.stringify({ date: today, streak: newStreak, longest: newLongest }))
 }
 function getStreak() {
   const data = _readStreak()
@@ -362,7 +362,7 @@ function markRevised(lcKey, grade, base) {
   else                        interval = REVISE_LADDER[0]   // 'forgot' → back tomorrow
   all[lcKey] = { interval, last: new Date().toISOString(), grade }
   if (base) all[lcKey].base = base
-  try { localStorage.setItem(REVISE_KEY, JSON.stringify(all)) } catch {}
+  _store(REVISE_KEY, JSON.stringify(all))
   return all[lcKey]
 }
 // "Engaged" = something you've actually learned, so it's a revision candidate — NOT a
@@ -395,7 +395,7 @@ function logRecent(lcKey, grade) {
   const log = _recentLogAll().filter(e => e.lcKey !== lcKey)
   log.unshift({ lcKey, grade, ts: new Date().toISOString() })
   if (log.length > RECENT_LOG_MAX) log.length = RECENT_LOG_MAX
-  try { localStorage.setItem(RECENT_LOG_KEY, JSON.stringify(log)) } catch {}
+  _store(RECENT_LOG_KEY, JSON.stringify(log))
   return log
 }
 
@@ -409,7 +409,7 @@ function isCodeForced(lcKey) { try { return !!_readMapShared(CODE_FORCE_KEY)[lcK
 function setCodeForced(lcKey, on) {
   const all = _codeForceAll()
   if (on) all[lcKey] = true; else delete all[lcKey]
-  try { localStorage.setItem(CODE_FORCE_KEY, JSON.stringify(all)) } catch {}
+  _store(CODE_FORCE_KEY, JSON.stringify(all))
 }
 
 // One-time migration: seed the revise queue from the old 👀 "seen" flags so prior revision
