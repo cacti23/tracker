@@ -32,6 +32,7 @@ test('location reader: India, worldwide, region-locked and unclear', () => {
   assert.equal(v('Remote, Europe only'), 'no')
   assert.equal(v('Remote (EU)'), 'no')
   assert.equal(v('Remote'), 'unclear', 'a bare Remote is a question, not a yes')
+  assert.equal(v('Remote IST hours'), 'unclear', 'a time-zone requirement does not prove India hiring eligibility')
   assert.equal(v('Remote, come join us'), 'unclear', '"us" as a word is not the US')
   assert.equal(T.readLocation('  '), null)
 })
