@@ -63,6 +63,31 @@ var FocusCore = (function () {
     if (s.round >= n && !(s.mode !== 'focus' && s.round === n)) s.round = s.mode === 'focus' ? s.round % n : (s.round - 1) % n + 1
     return s
   }
+  // Ignore malformed records before they reach the UI or the timer calculations. These keys
+  // are local JSON, so a partial write or hand-edited backup must not crash the whole page.
+  function cleanLog(value) {
+    if (!Array.isArray(value)) return []
+    return value.filter(function (r) {
+      if (!r || typeof r !== 'object' || Array.isArray(r) || typeof r.id !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(r.d)) return false
+      return r.type === 'focus' ? Number.isFinite(r.min) && r.min >= 0 : r.type === 'walk'
+    }).map(function (r) {
+      return r.type === 'focus' ? assign(r, { done: !!r.done, stand: !!r.stand }) : assign(r, { done: !!r.done })
+    })
+  }
+  function cleanTasks(value) {
+    if (!Array.isArray(value)) return []
+    return value.filter(function (t) {
+      return t && typeof t === 'object' && !Array.isArray(t) && typeof t.id === 'string' && typeof t.title === 'string'
+    }).map(function (t) {
+      return assign(t, {
+        est: bounded(t.est, 1, 99, 1),
+        act: bounded(t.act, 0, 99, 0),
+        done: !!t.done,
+        note: typeof t.note === 'string' ? t.note : '',
+      })
+    })
+  }
+
   function dur(mode, set) { return Math.max(1, Number(set[mode]) || DEFAULTS[mode]) * 60000 }
   function left(s, set, now) {
     if (s.status === 'running') return Math.max(0, s.endAt - now)
@@ -166,6 +191,6 @@ var FocusCore = (function () {
   }
   function hm(min) { return min >= 60 ? Math.floor(min / 60) + 'h ' + (min % 60) + 'm' : min + 'm' }
 
-  return { KEYS: KEYS, DEFAULTS: DEFAULTS, settings: settings, state: state, dur: dur, left: left, start: start, pause: pause,
+  return { KEYS: KEYS, DEFAULTS: DEFAULTS, settings: settings, state: state, cleanLog: cleanLog, cleanTasks: cleanTasks, dur: dur, left: left, start: start, pause: pause,
     setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, report: report, clock: clock, hm: hm }
 })()
