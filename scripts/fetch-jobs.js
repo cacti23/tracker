@@ -22,7 +22,8 @@ const MAX_JOBS = 500
 const API = {
   greenhouse: t => 'https://boards-api.greenhouse.io/v1/boards/' + encodeURIComponent(t) + '/jobs',
   lever: t => 'https://api.lever.co/v0/postings/' + encodeURIComponent(t) + '?mode=json',
-  ashby: t => 'https://api.ashbyhq.com/posting-api/job-board/' + encodeURIComponent(t)
+  ashby: t => 'https://api.ashbyhq.com/posting-api/job-board/' + encodeURIComponent(t),
+  smartrecruiters: t => 'https://api.smartrecruiters.com/v1/companies/' + encodeURIComponent(t) + '/postings?limit=100&offset=0'
 }
 
 // Each system's job → { title, location, url, posted (ISO or '') }.
@@ -41,14 +42,28 @@ function normalize(ats, data, company) {
     const locs = [j.location].concat((j.secondaryLocations || []).map(s => s.location)).filter(Boolean)
     return { title: j.title, location: locs.join(' · ') + (j.isRemote || j.workplaceType === 'Remote' ? ' · Remote' : ''), url: j.jobUrl, posted: j.publishedAt || '' }
   })
-  if (ats === 'smartrecruiters') return (data && data.content || []).map(j => {\n    const l = j.location || {}\n    const country = l.country || (String(l.countryCode || '').toLowerCase() === 'in' ? 'India' : '')\n    const location = [l.city, l.region, country].filter(Boolean).join(', ') + (l.remote ? ' · Remote' : '')\n    const slug = String(j.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')\n    const url = j.applyUrl || j.postingUrl || j.jobAdUrl || ('https://jobs.smartrecruiters.com/' + encodeURIComponent(company || 'Freshworks') + '/' + encodeURIComponent(j.id) + '-' + slug)\n    return { title: j.name, location, url, posted: j.releasedDate || j.postedDate || '' }\n  })\n  throw new Error('unknown hiring system: ' + ats)
+  if (ats === 'smartrecruiters') return (data && data.content || []).map(j => {
+    const l = j.location || {}
+    const country = l.country || (String(l.countryCode || '').toLowerCase() === 'in' ? 'India' : '')
+    const location = [l.city, l.region, country].filter(Boolean).join(', ') + (l.remote ? ' · Remote' : '')
+    const slug = String(j.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    const url = j.applyUrl || j.postingUrl || j.jobAdUrl || ('https://jobs.smartrecruiters.com/' + encodeURIComponent(company || 'Freshworks') + '/' + encodeURIComponent(j.id) + '-' + slug)
+    return { title: j.name, location, url, posted: j.releasedDate || j.postedDate || '' }
+  })
+  throw new Error('unknown hiring system: ' + ats)
 }
 
 // Keeps a job only when it is engineering and the location reader says you can take it from India.
 function keep(job, company) {
   if (!job.title || !/^https:\/\//.test(job.url || '')) return null
   if (!ENGINEERING.test(job.title) || NOT_ENGINEERING.test(job.title)) return null
-  const loc = readLocation(job.location)
+  let loc = readLocation(job.location)
+  // Supabase's official careers policy explicitly allows work from anywhere in the world.
+  // A bare Global/APAC label from any other employer is not enough to infer India eligibility.
+  if (loc && loc.verdict === 'unclear' && company && company.remoteEligibility === 'worldwide' &&
+      /\bremote\b/i.test(job.location || '') && /\bglobal(ly)?\b/i.test(job.location || '')) {
+    loc = { verdict: 'ww' }
+  }
   if (!loc || !['ww', 'in', 'on'].includes(loc.verdict)) return null
   return Object.assign({}, job, { where: loc.verdict })
 }
@@ -56,15 +71,24 @@ function keep(job, company) {
 // firstSeen survives from the last feed, so "new" means new to us even when a system has no post date.
 function build(companies, results, previous, now) {
   const seen = new Map(((previous && previous.jobs) || []).map(j => [j.url, j.firstSeen]))
-  const jobs = []
+  const byUrl = new Map()
   const status = []
   companies.forEach((c, i) => {
     const r = results[i]
     if (r.error) { status.push({ company: c.name, ok: false, error: r.error }); return }
-    const kept = normalize(c.ats, r.data).map(keep).filter(Boolean)
-    status.push({ company: c.name, ok: true, total: normalize(c.ats, r.data).length, kept: kept.length })
-    for (const j of kept) jobs.push(Object.assign({ company: c.name }, j, { firstSeen: seen.get(j.url) || now }))
+    const normalized = normalize(c.ats, r.data, c.token)
+    const kept = normalized.map(j => keep(j, c)).filter(Boolean)
+    status.push({ company: c.name, ok: true, total: normalized.length, kept: kept.length })
+    for (const j of kept) {
+      const firstSeen = seen.get(j.url) || now
+      const old = byUrl.get(j.url)
+      if (!old) byUrl.set(j.url, Object.assign({ company: c.name }, j, { firstSeen }))
+      else if (String(j.posted || '') > String(old.posted || '')) {
+        byUrl.set(j.url, Object.assign({ company: c.name }, j, { firstSeen: old.firstSeen }))
+      }
+    }
   })
+  const jobs = [...byUrl.values()]
   const when = j => j.posted || j.firstSeen
   jobs.sort((a, b) => String(when(b)).localeCompare(String(when(a))))
   return { updated: now, jobs: jobs.slice(0, MAX_JOBS), sources: status }
