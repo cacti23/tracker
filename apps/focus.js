@@ -12,7 +12,7 @@ const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); re
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const set = () => C.settings(load(K.settings, {}))
-const st = () => C.state(load(K.state, {}))
+const st = () => C.state(load(K.state, {}), set(), Date.now())
 const tasks = () => load(K.tasks, [])
 const MODE_TEXT = { focus: 'Focus block', short: 'Short break', long: 'Long break' }
 
@@ -104,9 +104,24 @@ function pickMode(mode) {
 
 // ─── Drawing ────────────────────────────────────────────────────────────────
 const CYCLE_ICON = { sit: '🪑', stand: '🧍', walk: '🚶' }
+// The tab icon shows the state at a glance, even when the alarm is muted: a red tomato while a focus
+// block runs, green (teal for long) in a break, grey when paused or idle.
+const ICON_FILL = { focus: '#e5484d', short: '#30a46c', long: '#12a594', off: '#8b8d98' }
+let iconKey = ''
+function drawIcon(s) {
+  const key = s.status === 'running' ? s.mode : 'off'
+  if (key === iconKey || document.body.classList.contains('embedded')) return
+  iconKey = key
+  const fill = ICON_FILL[key], leaf = key === 'off' ? '#6f7180' : key === 'focus' ? '#30a46c' : '#18794e'
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="36" r="25" fill="' + fill + '"/>' +
+    '<ellipse cx="22" cy="28" rx="6" ry="4" fill="#fff" fill-opacity=".3" transform="rotate(-35 22 28)"/>' +
+    '<path d="M32 18 L24 9 L30 14 L32 5 L34 14 L40 9 Z M32 18 L18 16 L28 13 Z M32 18 L46 16 L36 13 Z" fill="' + leaf + '" stroke="' + leaf + '" stroke-width="3" stroke-linejoin="round"/></svg>'
+  document.querySelector('link[rel=icon]').href = 'data:image/svg+xml,' + encodeURIComponent(svg)
+}
 function draw() {
   const s = st(), cfg = set(), now = Date.now(), left = C.left(s, cfg, now)
   const running = s.status === 'running'
+  drawIcon(s)
   document.body.className = 'mode-' + s.mode + (running && cfg.darkRunning ? ' dark-run' : '') + (document.body.classList.contains('embedded') ? ' embedded' : '')
   $('time').textContent = C.clock(left)
   $('bar-fill').style.width = (100 - left / C.dur(s.mode, cfg) * 100) + '%'
@@ -131,7 +146,8 @@ function draw() {
   const pos = s.mode === 'focus' ? s.round + 1 : s.round
   $('cycle').innerHTML = C.cycle(cfg).map(c => {
     if (c.kind === 'walk') {
-      const cls = s.round > c.after || (s.walk && s.round === c.after) ? (s.walk && s.round === c.after ? 'now' : 'done') : ''
+      // The walk is done once the block after it has begun (round === after, back in focus).
+      const cls = s.walk && s.round === c.after ? 'now' : s.round > c.after || (s.round === c.after && s.mode === 'focus') ? 'done' : ''
       return '<span class="' + cls + '" title="Walk break">' + CYCLE_ICON.walk + '</span>'
     }
     const cls = c.n < pos || (c.n === pos && s.mode !== 'focus') ? 'done' : c.n === pos ? 'now' : ''
