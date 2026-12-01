@@ -31,7 +31,7 @@ The live feed watchlist now contains 19 employers and supports Greenhouse, Lever
 
 The feed defaults to jobs posted in the last 7 days, with 30-day and all-active views. The all-active view is deliberately separate from freshness: an older posting may still be open, but it is not necessarily new.
 
-A generic `Global` or `APAC` location label is not treated as proof of India eligibility. Only explicit worldwide/anywhere wording or a verified employer-wide policy can qualify a remote role; India and India-city locations remain eligible.
+A generic `Global` or `APAC` location label is not treated as proof of India eligibility. Worldwide/anywhere wording alone is not enough: the feed includes such a role only when a verified employer-wide policy says it hires anywhere. India and India-city locations remain eligible.
 
 ## Candidate matching profile
 
