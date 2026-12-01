@@ -104,9 +104,9 @@ test('the tools page answers as you type', { skip: SKIP }, async () => {
     await page.fill('#lc-in', 'https://t.me/jobs')
     assert.match(await page.textContent('#lc-out'), /Chat app/)
     await page.goto(base + '/jobs/companies.html')
-    assert.ok(await page.$eval('#co-list .src', a => a.length) >= 20)
+    assert.ok(await page.$$eval('#co-list .src', a => a.length) >= 20)
     await page.goto(base + '/jobs/inventory.html')
-    assert.ok(await page.$eval('#inventory-list .inventory-card', a => a.length) >= 100)
+    assert.ok(await page.$$eval('#inventory-list .inventory-card', a => a.length) >= 100)
     assert.deepEqual(errors, [])
   } finally { await browser.close(); server.close() }
 })
