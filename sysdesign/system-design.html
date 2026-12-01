@@ -6405,7 +6405,7 @@ async def get(self, key):
 
 <section class="card" id="sd-pg-reads" data-topic="Technologies" data-course="hi-sd" data-lesson="postgres">
   <h2 class="cap"><b>🐘 PostgreSQL ①: A Motivating Example · Read Performance · Query Optimization · Practical Limits</b></h2>
-  <p class="hook">There's a good chance you'll discuss PostgreSQL in your interview: it's consistently the most loved database in Stack Overflow's developer survey. But the interviewer isn't hiring a database administrator. They want to see you pick the right tool and know its limits. Candidates trip up both ways: they dive into MVCC and WAL internals when the question was "can it handle these relationships?", or they wave at "it's ACID" without knowing what that buys them.</p>
+  <p class="hook">There's a good chance you'll discuss PostgreSQL in your interview: it's consistently the most loved database in Stack Overflow's developer survey, and companies from Reddit to Instagram run on it. But the interviewer isn't hiring a database administrator. They want to see you pick the right tool and know its limits. Candidates trip up both ways: they dive into MVCC and WAL internals when the question was "can it handle these relationships?", or they wave at "it's ACID" without knowing what that buys them.</p>
   <p class="tldr">💡 PostgreSQL is the <b>default database</b> for an interview: relationships, transactions, and built-in search, JSON and maps. This card is about reads: the right index answers in microseconds, special indexes (full-text, JSON, geo) can save you a whole extra database, and a few rough numbers tell you when one machine stops being enough. 🏦 Think of a bank branch: one big ledger, index cards to find any account fast. Explained below 👇</p>
 
   <h4>🧭 A Motivating Example</h4>
@@ -6465,7 +6465,11 @@ ALTER TABLE posts ADD COLUMN metadata JSONB;
 CREATE INDEX idx_posts_metadata ON posts USING GIN(metadata);
 SELECT * FROM posts
 WHERE metadata @&gt; '{"type": "video"}'
-  AND metadata @&gt; '{"hashtags": ["coding"]}';</pre>
+  AND metadata @&gt; '{"hashtags": ["coding"]}';
+
+-- Or: every post that mentions a user
+SELECT * FROM posts
+WHERE metadata @&gt; '{"mentions": ["user123"]}';</pre>
   <p class="bridge"><b>💻 Example 3: 🗺️ PostGIS.</b> Find posts within 5 km of San Francisco:</p>
 <pre>-- 🗺️ PostGIS: posts within 5 km
 CREATE EXTENSION postgis;
@@ -6476,7 +6480,7 @@ WHERE ST_DWithin(location,
   ST_MakePoint(-122.4194, 37.7749)::geography,  -- San Francisco
   5000);                                        -- metres</pre>
   <ul class="lines roomy heads">
-    <li><b class="hd">🗺️ PostGIS handles points, lines and polygons, several distance types, intersections and containment, and many coordinate systems</b>GiST is a general index framework; PostGIS uses it with bounding boxes, so "within X km" or "inside this area" doesn't check every row. See <a href="#sd-idx-geo-text">geospatial indexes</a>.</li>
+    <li><b class="hd">🗺️ PostGIS handles points, lines and polygons, great-circle and straight-line (Euclidean) distances, intersections and containment, and many coordinate systems</b>GiST is a general index framework; PostGIS uses it with bounding boxes, so "within X km" or "inside this area" doesn't check every row. See <a href="#sd-idx-geo-text">geospatial indexes</a>.</li>
     <li><b class="hd">🚕 "Uber first used PostGIS for its whole ride matching"</b>The article's example of how far extensions go before you need a specialized database. <span class="add">➕ Fact-check</span> I couldn't confirm the PostGIS part; Uber's public 2016 post describes moving its main data from PostgreSQL to MySQL.</li>
   </ul>
   <p class="bridge"><b>💻 All three in one query.</b> One database answers it, no extra systems:</p>
@@ -6602,7 +6606,7 @@ INSERT INTO likes (post_id, user_id) VALUES
 (1, 101), (1, 102), ..., (1, 1000);</pre>
   <ul class="lines roomy heads">
     <li><b class="hd">3️⃣ Write offloading: writes that can wait go through a queue</b>1️⃣ Send them to a message queue (like Kafka)<br>2️⃣ Background workers write them in batches<br>3️⃣ Optionally into a separate analytics database<br>Good for activity logs, analytics events, metrics, and "last seen" timestamps: nobody waits on them.</li>
-    <li><b class="hd">4️⃣ Table partitioning: one big table split into smaller physical tables</b>Most often by time, e.g. one partition per month of posts.</li>
+    <li><b class="hd">4️⃣ Table partitioning: one big table split into smaller physical tables</b>Most often by time, e.g. one partition per month for a posts table that grows by millions of rows a month.</li>
   </ul>
 <pre>CREATE TABLE posts (
   id SERIAL, user_id INT, content TEXT, created_at TIMESTAMP
@@ -6612,7 +6616,7 @@ CREATE TABLE posts_2024_01 PARTITION OF posts
 FOR VALUES FROM ('2024-01-01') TO ('2024-02-01');</pre>
   <ul class="lines roomy heads">
     <li><b class="hd">✅ Benefit for writes: smaller indexes, loads per partition</b>Index updates touch only the relevant partition's smaller index, and bulk loads go partition by partition. The article also says different sessions can write to different partitions at once.</li>
-    <li><b class="hd">✅ Benefit for reads: "recent posts" skips old partitions</b>"Recent posts" scans only the recent partitions, not years of history. Old partitions can sit on cheaper storage, recent ones on NVMe.</li>
+    <li><b class="hd">✅ Benefit for reads: "recent posts" skips old partitions</b>"Recent posts" scans only the recent partitions, not years of history. Old partitions can sit on cheaper storage, recent ones on NVMe. A great fit for data with a natural lifecycle, like posts, where new ones matter most.</li>
   </ul>
   <div class="info"><b>➕ Fact-check</b> PostgreSQL already lets sessions write different rows of one table at the same time, so the bigger, well-known wins are elsewhere: each partition has a smaller index, queries skip whole partitions, and old data leaves with one instant <code>DROP</code> or <code>DETACH</code> of a partition instead of a huge <code>DELETE</code>.</div>
   <ul class="lines roomy heads">
@@ -6643,7 +6647,7 @@ FOR VALUES FROM ('2024-01-01') TO ('2024-02-01');</pre>
 </section>
 <section class="card" id="sd-pg-consistency" data-topic="Technologies" data-course="hi-sd" data-lesson="postgres">
   <h2 class="cap"><b>🐘 PostgreSQL ③: Data Consistency · When to Use It · Appendix</b></h2>
-  <p class="hook">"We'll use PostgreSQL because it's ACID compliant" is one of the most common interview mistakes. The interviewer wants to hear <b>how</b> you use those guarantees. The classic test: two users bid on the same item in the same second.</p>
+  <p class="hook">If your non-functional requirements put consistency over availability, PostgreSQL is a strong choice: it's built for strong consistency through ACID transactions. But "We'll use PostgreSQL because it's ACID compliant" is one of the most common interview mistakes. The interviewer wants to hear <b>how</b> you use those guarantees. The classic test: two users bid on the same item in the same second.</p>
   <p class="tldr">💡 A transaction makes steps all-or-nothing, but it doesn't stop two users reading the same old value at once. Fix that with a <b>row lock</b> (<code>FOR UPDATE</code>), a stricter <b>isolation level</b> (Serializable, plus retries), or a <b>version column</b> (optimistic). And PostgreSQL is your default database: move away only for extreme writes, multi-region writes, or pure key-value. 🏦 One account, two cashier windows. Explained below 👇</p>
 
   <h4>🔒 Transactions</h4>
@@ -6780,8 +6784,15 @@ WHERE id = 123 AND version = 5;
 CREATE TABLE posts (
   id SERIAL PRIMARY KEY,
   user_id INTEGER REFERENCES users(id),
-  content TEXT NOT NULL
+  content TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );</pre>
+  <p class="bridge"><b>🔍 What the tables hold</b> (sample rows):</p>
+  <div class="dn-wrap" role="img" aria-label="Sample rows. users: 1 johndoe, 2 janedoe, 3 bobsmith, each with an email and a sign-up time. posts: post 1 and 2 by user 1, post 3 by user 2.">
+    <table class="dt"><caption>👤 users</caption><tr><th>id</th><th>username</th><th>email</th></tr><tr><td>1</td><td>johndoe</td><td>john@example.com</td></tr><tr><td>2</td><td>janedoe</td><td>jane@example.com</td></tr><tr><td>3</td><td>bobsmith</td><td>bob@example.com</td></tr></table>
+    <table class="dt"><caption>📝 posts</caption><tr><th>id</th><th>user_id</th><th>content</th></tr><tr><td>1</td><td>1</td><td>Hello, world!</td></tr><tr><td>2</td><td>1</td><td>My first post</td></tr><tr><td>3</td><td>2</td><td>Another post</td></tr></table>
+  </div>
+  <p class="figcap">🖼️ <code>posts.user_id</code> points at <code>users.id</code>: johndoe wrote posts 1 and 2. (<code>created_at</code> left out to fit.)</p>
   <p class="bridge">What each part does:</p>
   <ul class="lines roomy heads">
     <li><b class="hd">🔑 <code>PRIMARY KEY</code>: each row gets a unique id</b></li>
@@ -6792,6 +6803,7 @@ CREATE TABLE posts (
 <pre>CREATE TABLE likes (
   user_id INTEGER REFERENCES users(id),
   post_id INTEGER REFERENCES posts(id),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id, post_id)
 );</pre>
 
@@ -6854,7 +6866,7 @@ COMMIT;</pre>
   <ul class="lines roomy heads">
     <li><b class="hd">⚡ <code>synchronous_commit = off</code> trades a little durability for speed</b>PostgreSQL replies before the WAL flush. A crash can lose the last moment of commits, but the database stays intact.</li>
   </ul>
-  <p class="bridge">When does ACID matter?<br>1️⃣ 💳 Payments: always, or money is lost or spent twice<br>2️⃣ 🔐 Login and auth: probably, to avoid security holes<br>3️⃣ ❤️ Social likes: eventual consistency is usually fine<br>4️⃣ 📊 Analytics: speed often beats strictness</p>
+  <p class="bridge">When does ACID matter?<br>1️⃣ 💳 Payments: always, or money is lost or spent twice<br>2️⃣ 🔐 Login and auth: probably, to avoid security holes<br>3️⃣ ❤️ Social likes: eventual consistency is usually fine<br>4️⃣ 📊 Analytics: speed often beats strictness<br>Today ACID's performance cost is minor, but worth knowing.</p>
   <h5>🚦 Transaction isolation levels: how much can transactions see of each other?</h5>
   <p class="bridge">A busy database runs many transactions at the same time. The <b>isolation level</b> decides how much one may see of the others' work while it runs. Too loose, and overlapping transactions read half-done or shifting data (the four surprises below). Too strict, and they wait or retry more, so throughput drops.</p>
   <div class="spot">
@@ -6937,7 +6949,7 @@ COMMIT;</pre>
     <div class="k-amber"><b>🔑 DCL: control access</b><div class="chk"><code>GRANT SELECT ON users TO read_only_user</code>, <code>REVOKE</code></div></div>
     <div class="k-purple"><b>🔒 TCL: control transactions</b><div class="chk"><code>BEGIN</code>, <code>COMMIT</code>, <code>ROLLBACK</code></div></div>
   </div>
-  <p>Interviews rarely ask for SQL syntax. Expect "how would you query this efficiently?" or "which indexes would you create?" instead.</p>
+  <p>Interviews rarely ask for SQL syntax (junior roles may ask for a few basic queries). Expect "how would you query this efficiently?" or "which indexes would you create?" instead.</p>
   <p class="ana">🏦 The bank's rule book: DDL designs the ledger's columns, DML writes entries, DCL decides who may open the ledger, TCL says when a group of entries counts as done. <span class="add">➕ analogy</span></p>
   <p class="bridge">🔚 Consistency means naming the tool: transaction plus row lock, Serializable plus retries, or a version column. Then defend PostgreSQL as the default, and know the three reasons to leave it.</p>
 
