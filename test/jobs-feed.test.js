@@ -61,12 +61,15 @@ test('only engineering roles you can take from India are kept', () => {
 
 test('the feed is newest first, keeps first-seen times, and survives a company that fails', () => {
   const companies = [{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Down', ats: 'ashby' }]
-  const prev = { jobs: [{ url: 'https://jobs.lever.co/acme/a', firstSeen: '2026-11-27T01:00:00Z' }] }
+  const prev = { jobs: [
+    { company: 'Beta', url: 'https://jobs.lever.co/acme/a', firstSeen: '2026-11-27T01:00:00Z' },
+    { company: 'Down', title: 'Previously open backend role', location: 'Remote - India', url: 'https://jobs.ashbyhq.com/down/old', posted: '2026-11-20T00:00:00Z', firstSeen: '2026-11-20T00:00:00Z', where: 'in' }
+  ] }
   const feed = build(companies, [{ data: { jobs: [...GH.jobs, GH.jobs[0]] } }, { data: LEVER }, { error: 'HTTP 404' }], prev, '2026-11-29T09:00:00Z')
   assert.equal(feed.jobs[0].title, 'Senior Software Engineer, Backend')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/a')).firstSeen, '2026-11-27T01:00:00Z')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/b')).firstSeen, '2026-11-29T09:00:00Z')
-  assert.deepEqual(feed.sources.map(s => s.ok), [true, true, false])
+  assert.deepEqual(feed.sources.map(s => s.ok), [true, true, false])\n  assert.equal(feed.jobs.find(j => j.url.endsWith('/old')).stale, true, 'failed sources retain last-known jobs with a warning')\n  assert.equal(feed.sources[2].stale, true)
   assert.equal(feed.jobs.filter(j => j.url.endsWith('/1')).length, 1, 'duplicate URLs are collapsed')
   const xml = rss(feed, 'https://example.com/')
   assert.match(xml, /<item><title>Acme: Senior Software Engineer, Backend \(🏢 India on-site\)<\/title>/)
