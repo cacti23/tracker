@@ -64,6 +64,7 @@ function keep(job, company) {
       /\bremote\b/i.test(job.location || '') && /\bglobal(ly)?\b/i.test(job.location || '')) {
     loc = { verdict: 'ww' }
   }
+  if (loc && loc.verdict === 'ww' && (!company || company.remoteEligibility !== 'worldwide')) return null
   if (!loc || !['ww', 'in', 'on'].includes(loc.verdict)) return null
   return Object.assign({}, job, { where: loc.verdict })
 }
