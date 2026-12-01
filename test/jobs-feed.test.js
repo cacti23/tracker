@@ -51,11 +51,11 @@ test('only engineering roles you can take from India are kept', () => {
 test('the feed is newest first, keeps first-seen times, and survives a company that fails', () => {
   const companies = [{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Down', ats: 'ashby' }]
   const prev = { jobs: [{ url: 'https://jobs.lever.co/acme/a', firstSeen: '2026-11-27T01:00:00Z' }] }
-  const feed = build(companies, [{ data: GH }, { data: LEVER }, { error: 'HTTP 404' }], prev, '2026-11-29T09:00:00Z')
+  const feed = build(companies, [{ data: { jobs: [...GH.jobs, GH.jobs[0]] } }, { data: LEVER }, { error: 'HTTP 404' }], prev, '2026-11-29T09:00:00Z')
   assert.equal(feed.jobs[0].title, 'Senior Software Engineer, Backend')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/a')).firstSeen, '2026-11-27T01:00:00Z')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/b')).firstSeen, '2026-11-29T09:00:00Z')
-  assert.deepEqual(feed.sources.map(s => s.ok), [true, true, false])
+  assert.deepEqual(feed.sources.map(s => s.ok), [true, true, false])\n  assert.equal(feed.jobs.filter(j => j.url.endsWith('/1')).length, 1, 'duplicate URLs are collapsed')
   const xml = rss(feed, 'https://example.com/')
   assert.match(xml, /<item><title>Acme: Senior Software Engineer, Backend \(🏢 India on-site\)<\/title>/)
   assert.doesNotMatch(xml, /Remote - US/)
@@ -64,7 +64,7 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
 test('the watchlist names real systems, and the workflow refreshes every 3 hours without a vNNN commit', () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
   assert.ok(list.length >= 10)
-  for (const c of list) assert.ok(['greenhouse', 'lever', 'ashby'].includes(c.ats) && c.name && c.token, JSON.stringify(c))
+  for (const c of list) assert.ok(['greenhouse', 'lever', 'ashby', 'smartrecruiters'].includes(c.ats) && c.name && c.token, JSON.stringify(c))\n  assert.ok(list.some(c => c.name === 'Freshworks' && c.ats === 'smartrecruiters'))\n  assert.ok(list.some(c => c.name === 'Mindtickle' && c.ats === 'lever'))\n  assert.ok(list.some(c => c.name === 'Zscaler' && c.ats === 'greenhouse'))\n  assert.equal(list.find(c => c.name === 'Supabase').remoteEligibility, 'worldwide')
   const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'jobs-feed.yml'), 'utf8')
   assert.match(wf, /cron: '17 \*\/3 \* \* \*'/)
   assert.match(wf, /node scripts\/fetch-jobs\.js/)
