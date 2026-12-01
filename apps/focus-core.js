@@ -68,7 +68,7 @@ var FocusCore = (function () {
   function cleanLog(value) {
     if (!Array.isArray(value)) return []
     return value.filter(function (r) {
-      if (!r || typeof r !== 'object' || Array.isArray(r) || typeof r.id !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(r.d)) return false
+      if (!r || typeof r !== 'object' || Array.isArray(r) || typeof r.id !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.d)) return false
       return r.type === 'focus' ? Number.isFinite(r.min) && r.min >= 0 : r.type === 'walk'
     }).map(function (r) {
       return r.type === 'focus' ? assign(r, { done: !!r.done, stand: !!r.stand }) : assign(r, { done: !!r.done })
