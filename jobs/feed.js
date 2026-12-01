@@ -7,7 +7,7 @@
   const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur)\b/i
   const REMOTE = /\b(remote|work from home|wfh|distributed)\b/i
   const INDIA_BLOCK = /\b(india (?:is )?(?:excluded|not eligible|not available|not supported|not permitted)|(?:excluding|except|not open to|not available in|not eligible in|not permitted in) india|no hiring in india|no india)\b/i
-  const NOT_TARGET = /\b(manager|director|principal|staff|architect|support|customer success|technical services|solutions engineer|developer relations|devrel|network engineer|site reliability|sre|devops|program manager|project manager|qa|quality assurance|test engineer|intern(ship)?)\b/i
+  const NOT_TARGET = /\b(manager|director|principal|staff|architect|support|customer success|technical services|solutions engineer|developer relations|devrel|network engineer|site reliability|sre|devops|program manager|project manager|qa|quality assurance|test engineer|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   const state = { where: 'all', role: 'all', freshness: '7', q: '', feed: null, lastVisit: null }
 
@@ -31,7 +31,7 @@
     if (/\bfront[ -]?end\b|\breact engineer\b/i.test(t)) return 'Frontend'
     if (/\bproduct engineer\b/i.test(t)) return 'Product engineering'
     if (/\bplatform engineer\b/i.test(t)) return 'Platform (adjacent)'
-    if (/\bsoftware engineer\b|\bsoftware developer\b|\bsde[ -]?[123]?\b|\bswe[ -]?[123]?\b/i.test(t)) return 'Software engineering'
+    if (/\bsoftware development engineer\b|\bsoftware engineer\b|\bsoftware developer\b|\bsde\s*(?:[123]|i{1,3})?\b|\bswe\s*(?:[123]|i{1,3})?\b/i.test(t)) return 'Software engineering'
     return null
   }
   function effectiveWhere(j) {
