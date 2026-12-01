@@ -48,11 +48,25 @@ function csp() {
   return dirs
 }
 
-test('CSP only lets the page send data to GitHub (and Google Fonts) — not arbitrary hosts', () => {
+test('CSP only lets the page send data to GitHub — not arbitrary hosts', () => {
   const d = csp()
   assert.ok(d['connect-src'].includes('https://api.github.com'), 'sync needs api.github.com')
   assert.ok(d['connect-src'].includes('https://gist.githubusercontent.com'), 'sync needs gist raw_url')
   assert.ok(!d['connect-src'].includes('*') && !d['connect-src'].includes('https:'), 'connect-src must not be a wildcard — that is the token-exfiltration guard')
+})
+
+
+test('outbound images and frames cannot be used as arbitrary token-exfiltration beacons', () => {
+  const d = csp()
+  assert.deepEqual(d['connect-src'], ["'self'", 'https://api.github.com', 'https://gist.githubusercontent.com'])
+  assert.deepEqual(d['img-src'], ["'self'", 'data:', 'blob:', 'https://raw.githubusercontent.com', 'https://cdn.jsdelivr.net', 'https://d2908q01vomqb2.cloudfront.net'])
+
+  const study = fs.readFileSync(path.join(ROOT, 'dsa', 'study-sites.html'), 'utf8')
+  const hosts = [...study.matchAll(/url:\s*'https:\/\/([^/']+)/g)].map(m => 'https://' + m[1])
+  const frames = d['frame-src'].filter(v => v.startsWith('https://'))
+  assert.ok(d['frame-src'].includes("'self'"))
+  assert.deepEqual([...frames].sort(), [...new Set(hosts)].sort(), 'only curated study-site hosts may be framed')
+  assert.doesNotMatch(study, /s\.wordpress\.com\/mshots|www\.google\.com\/s2\/favicons/)
 })
 
 test('CSP locks down scripts, plugins, base URI and framing', () => {
