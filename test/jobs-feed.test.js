@@ -56,6 +56,9 @@ test('only engineering roles you can take from India are kept', () => {
   const global = normalize('ashby', ASHBY)[2]
   assert.equal(keep(global), null, 'Global is not enough without a verified company policy')
   assert.equal(keep(global, { remoteEligibility: 'worldwide' }).where, 'ww')
+  const worldwide = { title: 'Backend Engineer', location: 'Remote, Worldwide', url: 'https://jobs.ashbyhq.com/acme/world' }
+  assert.equal(keep(worldwide), null, 'Worldwide wording alone is not country eligibility')
+  assert.equal(keep(worldwide, { remoteEligibility: 'worldwide' }).where, 'ww')
   assert.equal(keep(normalize('ashby', ASHBY)[0], { remoteEligibility: 'worldwide' }), null, 'APAC is not the same as worldwide')
 })
 
