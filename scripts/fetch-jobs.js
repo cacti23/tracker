@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // 📡 Jobs feed (Phase 3, Adi 2026-11-29): reads the open roles of the companies in
 // jobs/watchlist.json straight from their hiring systems' public job APIs (Greenhouse, Lever,
-// Ashby), keeps engineering roles you can take from India (🌍 / 🇮🇳 / 🏢, same rules as the
+// Ashby and SmartRecruiters), keeps engineering roles you can take from India (🌍 / 🇮🇳 / 🏢, same rules as the
 // 📍 Location reader), and writes jobs/feed.json plus jobs/feed.xml (RSS, for instant alerts in
 // any feed reader). Run by .github/workflows/jobs-feed.yml every 3 hours; locally: node scripts/fetch-jobs.js
-// Every job comes from the company's own system, so none are reposts, and a closed job drops out
-// on the next run.
+// Every job comes from the company's own system. Duplicate URLs are collapsed; reposts with a new
+// requisition URL can remain visible. Closed jobs drop out on the next run.
 'use strict'
 const fs = require('fs')
 const path = require('path')
