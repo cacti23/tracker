@@ -69,6 +69,7 @@
       const now=new Date().toISOString()
       job.status=sel.value
       if(!Array.isArray(job.history))job.history=[]
+      if(!job.history.length&&job.status)job.history.push({status:job.status,at:job.added||now})
       job.history.push({status:sel.value,at:now})
       job.updated=now
       if(sel.value==='📨 Applied'&&!job.applied)job.applied=LocalDate.key()
