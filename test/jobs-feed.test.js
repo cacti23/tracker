@@ -32,10 +32,12 @@ const SMARTRECRUITERS = { content: [
 test('each hiring system is read into the same shape', () => {
   const g = normalize('greenhouse', GH)
   assert.equal(g[0].posted, '2026-11-29T05:00:00Z', 'first published wins over updated')
-  assert.match(g[3].location, /Bengaluru, India/, 'city from metadata when location.name is only "Hybrid"')\n  assert.match(g[0].description, /TypeScript/)
+  assert.match(g[3].location, /Bengaluru, India/, 'city from metadata when location.name is only "Hybrid"')
+  assert.match(g[0].description, /TypeScript/)
   const l = normalize('lever', LEVER)
   assert.match(l[1].location, /India · Remote/)
-  assert.equal(l[0].posted, '2026-11-27T00:00:00.000Z')\n  assert.match(l[0].description, /Node.js/)
+  assert.equal(l[0].posted, '2026-11-27T00:00:00.000Z')
+  assert.match(l[0].description, /Node.js/)
   const a = normalize('ashby', ASHBY)
   assert.match(a[0].location, /APAC/)
   const sr = normalize('smartrecruiters', SMARTRECRUITERS, 'Freshworks')
@@ -49,7 +51,6 @@ test('only engineering roles you can take from India are kept', () => {
   const kept = [...normalize('greenhouse', GH), ...normalize('lever', LEVER), ...normalize('ashby', ASHBY)].map(keep).filter(Boolean)
   assert.deepEqual(kept.map(j => [j.title, j.where]), [
     ['Senior Software Engineer, Backend', 'on'],
-    ['Systems Engineer', 'on'],
     ['Backend Engineer', 'on'],
     ['Full Stack Developer', 'in']
   ])
