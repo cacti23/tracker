@@ -26,6 +26,8 @@ test('location reader: India, worldwide, region-locked and unclear', () => {
   assert.equal(v('Hyderabad'), 'on')
   assert.equal(v('Remote (Anywhere)'), 'unclear', 'worldwide wording still needs India in the eligible-country list')
   assert.equal(v('Remote (Anywhere, India)'), 'in')
+  assert.equal(v('Remote worldwide, India excluded'), 'no')
+  assert.equal(v('Remote, anywhere except India'), 'no')
   assert.equal(v('Remote, APAC'), 'unclear', 'APAC is not proof that India is eligible')
   assert.equal(v('Remote (US)'), 'no')
   assert.equal(v('Remote (EST hours)'), 'no')
