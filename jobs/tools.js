@@ -69,7 +69,7 @@
 
   // ── 3. Location reader ──────────────────────────────────────────────────────
   const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur|ist)\b/
-  const ANY = /\b(anywhere|worldwide|world-wide|global(ly)?|any (time ?zone|country|location)|work from anywhere|apac|asia(-pacific)?)\b/
+  const ANY = /\b(anywhere|worldwide|world-wide|any (time ?zone|country|location)|work from anywhere)\b/\n  const REGION_ONLY = /\b(global(ly)?|apac|asia(-pacific)?)\b/
   // Plain "us" is left out on purpose ("join us"); "Remote (US)" still matches as "remote us".
   const LOCKED = /\b(remote us|us only|us-only|us[- ]based|us time ?zones?|us hours|us citizens?|usa|u\.s\.a?|united states|americas?|north america|canada|latam|eu|europe(an)?|emea|uk|united kingdom|germany|cet|cest|est|edt|pst|pdt|cst|cdt|mst|authori[sz]ed to work in the (us|uk|eu))\b/
   const REMOTE = /\b(remote|work from home|wfh|distributed)\b/
@@ -80,7 +80,7 @@
   function readLocation(text) {
     const t = ' ' + String(text || '').toLowerCase().replace(/[()\[\],;/|·•]+/g, ' ').replace(/\s+/g, ' ') + ' '
     if (!t.trim()) return null
-    const india = INDIA.test(t), any = ANY.test(t), remote = REMOTE.test(t), hybrid = HYBRID.test(t)
+    const india = INDIA.test(t), any = ANY.test(t), regionOnly = REGION_ONLY.test(t), remote = REMOTE.test(t), hybrid = HYBRID.test(t)
     const locked = LOCKED.exec(t)
     if (india && remote && !hybrid) return { verdict: 'in', title: '🇮🇳 Remote India', why: 'It names India and says remote.' }
     if (india) return { verdict: 'on', title: '🏢 India on-site or hybrid', why: 'It names a place in India' + (hybrid ? ' and an office.' : '. If it doesn\'t say remote, expect the office.') }
