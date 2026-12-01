@@ -7,8 +7,8 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   const state = { where: 'all', q: '', age: '30', fit: 'fit', feed: null, lastVisit: null }
   const APPS_KEY = 'jobs-applications-v1'
-  const CORE_ROLE = /\\b(software engineer|software developer|sde[ -]?[123]?|swe[ -]?[123]?|full[- ]?stack|backend engineer|back[- ]end engineer|frontend engineer|front[- ]end engineer|node\\.?(js)?|react engineer|typescript engineer)\\b/i
-  const ROLE_EXCLUDE = /\\b(support|technical services|customer success|sales|recruit|engineering manager|manager,? engineering|director|vp|principal)\\b/i
+  const CORE_ROLE = /\b(software engineer|software developer|sde[ -]?[123]?|swe[ -]?[123]?|full[- ]?stack|backend engineer|back[- ]end engineer|frontend engineer|front[- ]end engineer|node\.?js?|react engineer|typescript engineer)\b/i
+  const ROLE_EXCLUDE = /\b(support|technical services|customer success|sales|recruit|engineering manager|manager,? engineering|director|vp|principal)\b/i
   function roleFit(j) { return CORE_ROLE.test(j.title || '') && !ROLE_EXCLUDE.test(j.title || '') }
   function ageDays(j) {
     const stamp = j.posted || j.firstSeen
@@ -46,7 +46,7 @@
       (!q || (j.company + ' ' + j.title + ' ' + j.location).toLowerCase().includes(q)))
     const fresh = j => state.lastVisit && new Date(j.firstSeen) > new Date(state.lastVisit)
     document.getElementById('feed-meta').textContent = list.length + ' jobs shown · feed updated ' + ago(f.updated) + ' · ' + f.sources.filter(s => s.ok).length + ' company feeds responding'
-    box.innerHTML = list.length ? '<div class="tbl"><table><thead><tr><th>Posted</th><th>Company</th><th>Role</th><th>Where</th><th>Location</th></tr></thead><tbody>' +
+    box.innerHTML = list.length ? '<div class="tbl"><table><thead><tr><th>Posted</th><th>Company</th><th>Role</th><th>Where</th><th>Location</th><th>Tracker</th></tr></thead><tbody>' +
       list.map(j => '<tr><td>' + (fresh(j) ? '🆕 ' : '') + esc(ago(j.posted || j.firstSeen)) + '</td><td>' + esc(j.company) + '</td>' +
         '<td><a href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(j.title) + ' ↗</a>' +
         (roleFit(j) ? '<div class="note">Core software-engineering title match</div>' : '') + '</td><td>' + (WHERE[j.where] || '') + '</td>' +
