@@ -41,7 +41,7 @@
       '<td>' + esc(j.nextAction || '') + '</td><td>' + esc(j.followUp || '') + '</td>' +
       '<td><select data-id="' + esc(id) + '" aria-label="Status of ' + esc(j.company) + '">' + STATUSES.map(s => '<option' + (s === j.status ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></td>' +
       '<td><button type="button" class="btn quiet" data-del="' + esc(id) + '" aria-label="Delete ' + esc(j.company) + '">✕</button></td></tr>'
-    ).join('') : '<tr><td colspan="8" class="note">No jobs yet. Add the first one above: company, role and link are enough.</td></tr>'
+    ).join('') : '<tr><td colspan="10" class="note">No jobs yet. Add the first one above: company, role and link are enough.</td></tr>'
   }
 
   function add(fields) {
