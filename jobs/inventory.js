@@ -66,7 +66,7 @@
     })
     $('inventory-count').textContent=filtered.length+' of '+all.length+' normalized entries'
     $('inventory-list').innerHTML=filtered.map(g => {
-      const badge=g.priority==='A-review'?'A · India URL signal':g.priority==='B-review'?'B · Direct source':'C · Discovery source'
+      const badge=g.priority==='A-review'?'A · India hint in URL':g.priority==='B-review'?'B · Direct careers / ATS':'C · Discovery source'
       const links=g.urls.map(x=>'<li><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.type)+' ↗</a></li>').join('')
       return '<article class="src inventory-card"><h3>'+esc(g.name)+'</h3><p>'+esc(badge)+' · '+g.urls.length+' saved link'+(g.urls.length===1?'':'s')+'</p><div class="tags">'+[...g.types].map(x=>'<span class="tag">'+esc(x)+'</span>').join('')+'</div><details><summary>Show saved links</summary><ul>'+links+'</ul></details></article>'
     }).join('') || '<p class="none">No entries match these filters.</p>'
