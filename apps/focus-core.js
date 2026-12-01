@@ -16,7 +16,14 @@ var FocusCore = (function () {
 
   function assign() { return Object.assign.apply(null, [{}].concat([].slice.call(arguments))) }
   function settings(saved) { return assign(DEFAULTS, saved || {}) }
-  function state(saved) { return assign(IDLE, saved || {}) }
+  // round = focus blocks done in this cycle. Clicking the Focus tab in the break after a full cycle
+  // skipped the reset, so the count ran on past the cycle (5, 6, ... all shown done); any such
+  // count folds back into one cycle here. The break that ends a cycle keeps it full.
+  function state(saved, set) {
+    var s = assign(IDLE, saved || {}), n = Math.max(1, Number((set || DEFAULTS).longEvery) || 4)
+    if (s.round >= n && !(s.mode !== 'focus' && s.round === n)) s.round = s.mode === 'focus' ? s.round % n : (s.round - 1) % n + 1
+    return s
+  }
   function dur(mode, set) { return Math.max(1, Number(set[mode]) || DEFAULTS[mode]) * 60000 }
   function left(s, set, now) {
     if (s.status === 'running') return Math.max(0, s.endAt - now)

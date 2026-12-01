@@ -12,7 +12,7 @@ const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); re
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const set = () => C.settings(load(K.settings, {}))
-const st = () => C.state(load(K.state, {}))
+const st = () => C.state(load(K.state, {}), set())
 const tasks = () => load(K.tasks, [])
 const MODE_TEXT = { focus: 'Focus block', short: 'Short break', long: 'Long break' }
 
@@ -131,7 +131,8 @@ function draw() {
   const pos = s.mode === 'focus' ? s.round + 1 : s.round
   $('cycle').innerHTML = C.cycle(cfg).map(c => {
     if (c.kind === 'walk') {
-      const cls = s.round > c.after || (s.walk && s.round === c.after) ? (s.walk && s.round === c.after ? 'now' : 'done') : ''
+      // The walk is done once the block after it has begun (round === after, back in focus).
+      const cls = s.walk && s.round === c.after ? 'now' : s.round > c.after || (s.round === c.after && s.mode === 'focus') ? 'done' : ''
       return '<span class="' + cls + '" title="Walk break">' + CYCLE_ICON.walk + '</span>'
     }
     const cls = c.n < pos || (c.n === pos && s.mode !== 'focus') ? 'done' : c.n === pos ? 'now' : ''

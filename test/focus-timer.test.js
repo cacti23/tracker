@@ -204,3 +204,29 @@ test('Pause keeps the mode colour in a break, never the filled-button text colou
   assert.doesNotMatch(css, /body\.mode-(short|long) \.start(?!\.on|:not)[^{]*\{[^}]*color/)
   assert.match(css, /\.start\.on \{[^}]*color: var\(--mode\)/)
 })
+
+test('clicking the Focus tab in the break after a full cycle starts a fresh cycle', () => {
+  const set = C.settings(), now = Date.UTC(2026, 11, 1, 4)
+  let s = C.state({}, set)
+  for (let i = 0; i < 4; i++) {
+    s = runFocus(s, set, now).state
+    if (i < 3) s = C.state(C.advance(C.start(s, set, now), set, now + C.dur(s.mode, set), true).state, set)
+  }
+  assert.equal(s.round, 4, 'the break after block 4 shows the whole cycle done')
+  s = C.state(C.setMode(s, 'focus'), set)
+  assert.equal(s.round, 0, 'the next focus block is block 1 again, sitting')
+  assert.equal(runFocus(s, set, now).state.round, 1)
+})
+
+test('a count saved past the cycle folds back into one cycle', () => {
+  const set = C.settings()
+  assert.equal(C.state({ mode: 'focus', round: 15 }, set).round, 3, '15 done = 3 into the 4th cycle')
+  assert.equal(C.state({ mode: 'short', round: 8 }, set).round, 4, 'a break after a full cycle still shows it full')
+  assert.equal(C.state({ mode: 'short', round: 5 }, set).round, 1)
+  assert.equal(C.state({ mode: 'focus', round: 2 }, set).round, 2)
+})
+
+test('the walk icon counts as done once the standing block after it has begun', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
+  assert.match(js, /s\.round === c\.after && s\.mode === 'focus'\) \? 'done'/)
+})
