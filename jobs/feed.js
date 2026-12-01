@@ -43,7 +43,7 @@
       ? '⚠ Source errors: ' + failed.map(s => s.company + ' (' + (s.error || 'unknown') + ')').join(' · ')
       : '✓ All ' + totalSources + ' watched company sources responded'
     box.innerHTML = list.length ? '<div class="tbl"><table><thead><tr><th>Posted / first seen</th><th>Company</th><th>Role</th><th>Where</th><th>Location</th></tr></thead><tbody>' +
-      list.map(j => '<tr><td>' + (fresh(j) ? '🆕 ' : '') + esc(j.posted ? ago(j.posted) : 'First seen ' + ago(j.firstSeen)) + '</td><td>' + esc(j.company) + '</td>' +
+      list.map(j => '<tr><td>' + (fresh(j) ? '🆕 ' : '') + esc(j.posted ? ago(j.posted) : 'First seen ' + ago(j.firstSeen)) + '</td><td>' + esc(j.company) + (j.stale ? ' <small>⚠ Last known · source failed</small>' : '') + '</td>' +
         '<td><a href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(j.title) + ' ↗</a></td><td>' + (WHERE[j.where] || '') + '</td>' +
         '<td class="loc">' + esc(j.location) + '</td></tr>').join('') + '</tbody></table></div>'
       : '<p class="none">' + (matching.length
