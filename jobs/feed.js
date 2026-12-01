@@ -34,6 +34,7 @@
     return null
   }
   function effectiveWhere(j) {
+    if (INDIA_BLOCK.test(j.location || '')) return null
     if (j.where === 'in' || j.where === 'on') return j.where
     // Older feed records may have been labelled worldwide/APAC. Keep them only when India
     // itself is named in the location line; otherwise the country eligibility is unconfirmed.
