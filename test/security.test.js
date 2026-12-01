@@ -60,7 +60,7 @@ test('Atkinson Hyperlegible is served locally with its OFL license', () => {
     assert.ok(fs.existsSync(path.join(ROOT, 'fonts', 'AtkinsonHyperlegible-' + name + '.woff2')), name)
   }
   assert.ok(fs.existsSync(path.join(ROOT, 'fonts', 'OFL.txt')))
-  assert.match(css, /font-display:\\s*swap/)
+  assert.match(css, /font-display:\s*swap/)
 })
 
 test('outbound images and frames cannot be used as arbitrary token-exfiltration beacons', () => {
