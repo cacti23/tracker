@@ -39,9 +39,11 @@
       '<td>' + esc(j.role) + '</td><td>' + (JOB_WHERE[j.where] || '') + '</td><td>' + esc(j.found) + '</td>' +
       '<td>' + speed(j) + '</td><td>' + (Array.isArray(j.checks) ? j.checks.length : 0) + '/6</td>' +
       '<td>' + esc(j.nextAction || '') + '</td><td>' + esc(j.followUp || '') + '</td>' +
-      '<td><select data-id="' + esc(id) + '" aria-label="Status of ' + esc(j.company) + '">' + STATUSES.map(s => '<option' + (s === j.status ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></td>' +
+      '<td><div>' + esc(j.contact || '') + '</div><div class="note">' + esc(j.salary || '') + ' · ' + esc(j.resumeVersion || '') + '</div><div class="note">' + esc(j.notes || '') + '</div></td>' +
+      '<td><select data-id="' + esc(id) + '" aria-label="Status of ' + esc(j.company) + '">' + STATUSES.map(s => '<option' + (s === j.status ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select>' +
+      '<div class="note">' + (Array.isArray(j.history) ? j.history.map(h => esc(h.status) + ' · ' + esc((h.at || '').slice(0,10))).join(' → ') : '') + '</div></td>' +
       '<td><button type="button" class="btn quiet" data-del="' + esc(id) + '" aria-label="Delete ' + esc(j.company) + '">✕</button></td></tr>'
-    ).join('') : '<tr><td colspan="10" class="note">No jobs yet. Add the first one above: company, role and link are enough.</td></tr>'
+    ).join('') : '<tr><td colspan="11" class="note">No jobs yet. Add the first one above: company, role and link are enough.</td></tr>'
   }
 
   function add(fields) {
