@@ -29,6 +29,10 @@ This is the normalized working inventory from the user-provided list. Each row i
 
 Approximately 4.5 years; TypeScript / JavaScript, Node.js, React, REST APIs and microservices. Target roles: SWE II / SWE III / Senior Software Engineer, Full-stack, Backend, and relevant Frontend. Locations: India on-site/hybrid, remote India, and worldwide remote only when India eligibility is explicit.
 
+## Priority review
+
+See [priority-review.md](priority-review.md) for the first evidence-backed A/B/C employer shortlist. Only a small subset is ranked so far; the rest remains unranked until verified.
+
 ## Files
 
 - `company-sources-01.tsv`: sources 001–110
