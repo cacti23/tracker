@@ -75,3 +75,28 @@ The earlier candidates remain unverified under the same API-plus-current-India-e
 ## Added 2026-12-02 (14 boards)
 Each board's public ATS API returned HTTP 200. India engineering roles seen on the day: Glean (4), Definitive Healthcare India (3), Zimperium (1), Supa (1); the other boards were only partly read, so their India counts are unconfirmed. Boards with no India role simply add 0 jobs: the feed keeps only jobs that name India.
 Greenhouse: Glean, Toast, Dialpad, OneTrust, Definitive Healthcare India. Lever: JumpCloud, Hevo Data, Acceldata, Zimperium. Ashby: Ema, Supa, AiPrise, Broccoli AI, Parspec.
+
+## Additional company discovery — 2026-12-02
+
+No entries were added to `jobs/watchlist.json`. Direct public ATS API requests could not be completed in this environment: the lookup service returned an inaccessible-endpoint error rather than an HTTP response. That is **not** evidence of HTTP 200, 404, or any other status, so no token can be marked verified. The watchlist remains unchanged rather than risking failing sources.
+
+### New India-engineering leads not added
+
+Search results surfaced India-based engineering openings for the following companies. Their public API HTTP status could not be established because direct endpoint requests were inaccessible; tokens inferred from job-listing URLs are not treated as verified career-site tokens:
+
+- Doxel — Lever board candidate; India engineering roles surfaced. API HTTP status unavailable (endpoint inaccessible).
+- Skillz — Greenhouse board candidate; Bengaluru engineering roles surfaced. API HTTP status unavailable (endpoint inaccessible).
+- project44 — Greenhouse board candidate; Bengaluru engineering role surfaced. API HTTP status unavailable (endpoint inaccessible).
+- Forward Networks — Greenhouse board candidate; Bengaluru engineering role surfaced. API HTTP status unavailable (endpoint inaccessible).
+- Talkdesk — Greenhouse board candidate; Bengaluru engineering role surfaced. API HTTP status unavailable (endpoint inaccessible).
+- Commure — Ashby board candidate; Bengaluru software engineering role surfaced. API HTTP status unavailable (endpoint inaccessible).
+- Gainsight — Ashby board candidate; Bengaluru staff engineering role surfaced. API HTTP status unavailable (endpoint inaccessible).
+- Altimate AI — Ashby board candidate; Bengaluru staff engineering role surfaced. API HTTP status unavailable (endpoint inaccessible).
+- Saviynt — Lever board candidate; Bengaluru software engineering role surfaced. API HTTP status not checked because API access was unavailable after the initial endpoint probes.
+- Kobie — Lever board candidate; Bengaluru senior software engineering role surfaced. API HTTP status not checked because API access was unavailable after the initial endpoint probes.
+- Metropolis — Greenhouse board candidate; Bengaluru senior software engineering role surfaced. API HTTP status not checked because API access was unavailable after the initial endpoint probes.
+- Ethos Life — Greenhouse listing candidate; Bengaluru senior software engineering role surfaced. Official board token and API HTTP status not established.
+
+These are leads, not verified watchlist sources. The existing candidates and their prior reasons remain documented above. Re-run against each company's official careers link and supported public API when direct network access is available.
+
+**Outcome:** 0 companies added; `jobs/watchlist.json` unchanged. Verification remains untested for these candidates; no HTTP status or India-role count is claimed.
