@@ -1,0 +1,42 @@
+name: verify-candidate-boards
+
+on:
+  workflow_dispatch:
+    inputs:
+      add:
+        description: Add boards that return HTTP 200 and have India target roles
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify candidate ATS boards
+        run: node scripts/verify-boards.js
+        env:
+          ADD: ${{ inputs.add && '1' || '0' }}
+      - name: Commit report and optional watchlist additions on a new branch
+        run: |
+          if git diff --quiet -- jobs/verified-candidates.md jobs/watchlist.json; then
+            echo "No report or watchlist changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="verify-boards-${GITHUB_RUN_ID}"
+          git switch -c "$branch"
+          git add jobs/verified-candidates.md jobs/watchlist.json
+          git commit -m "jobs: report candidate board verification"
+          git push --set-upstream origin "$branch"
