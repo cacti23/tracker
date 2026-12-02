@@ -114,6 +114,24 @@ test('Jobs pages use the hub sidebar instead of duplicate in-page navigation', (
   for(const id of ['nav-jobfeed','nav-applications','nav-companies','nav-inventory','nav-jobs','nav-jobtools'])assert.match(hub,new RegExp('id="'+id+'"'))
   assert.match(fs.readFileSync(path.join(ROOT,'js','notebook','views.js'),'utf8'),/inventory:\s*\{[^\n]*jobs\/inventory\.html/)
 })
+test('Jobs sidebar entries restore hover titles and hide decorative icons from assistive tech', () => {
+  const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8')
+  const expected={
+    'nav-jobfeed':'Fresh roles from company hiring systems, India-eligible first',
+    'nav-applications':'Every job you saved or applied to, with follow-ups',
+    'nav-companies':'Companies that hire engineers in India, with source dates',
+    'nav-inventory':'All your saved company and job-board links, grouped',
+    'nav-jobs':'Job boards and sources, sorted by how they check jobs',
+    'nav-jobtools':'Search builder, link checker, location reader'
+  }
+  for(const [id,title] of Object.entries(expected)){
+    const button=html.match(new RegExp('<button[^>]*id="'+id+'"[^>]*>.*?<\\/button>','s'))
+    assert.ok(button,id+' exists')
+    assert.ok(button[0].includes('title="'+title+'"'),id+' has its tooltip')
+    assert.match(button[0],/<span class="nav-topic-icon" aria-hidden="true">/,id+' icon is decorative')
+  }
+})
+
 test('Fresh feed opens in the Jobs notebook', () => {
   const { sandbox, getElement } = loadAppWithDom()
   evalIn(sandbox, "loadEmbed('jobfeed')")
