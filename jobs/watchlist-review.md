@@ -31,3 +31,43 @@ Rule: add only when a supported Greenhouse, Lever or Ashby API returns HTTP 200 
 
 ## Job boards
 Instahyre, Cutshort, Hirist, Wellfound, Naukri, Foundit, TopStartups, YC Work at a Startup (India view), and Hacker News Who's Hiring were already listed in jobs/sources.js. No duplicate entries were added.
+
+
+## Additional India-focused company check — 2026-12-02
+
+No new companies were added to `jobs/watchlist.json`. The rule remains strict: a company is eligible only after its own careers page identifies a supported ATS board, that board's public API returns HTTP 200, and the response contains a current target engineering role in India or Remote India.
+
+### API check completed
+
+- Razorpay — Greenhouse board token `razorpaysoftwareprivatelimited`; public API returned HTTP 200. The response contained India-based openings, but no current target software-engineering role matching this feed's role rules. **Not added: no India target engineering role.**
+
+### Not added — ATS API status not established
+
+The available network lookup could not establish the official supported ATS board token and a successful API response for each of the following. No company is being inferred from third-party job boards, and none was added:
+
+- Zomato — ATS API HTTP status not established.
+- Nykaa — ATS API HTTP status not established.
+- Ola — ATS API HTTP status not established.
+- Lenskart — ATS API HTTP status not established.
+- Paytm — ATS API HTTP status not established for an engineering board; the discovered Lever board was Paytm Payments Services and its surfaced openings were sales roles.
+- Cars24 — ATS API HTTP status not established.
+- ShareChat — ATS API HTTP status not established.
+- InMobi — ATS API HTTP status not established.
+- Sprinklr — ATS API HTTP status not established.
+- Chargebee — ATS API HTTP status not established.
+- Zoho — skipped as requested unless its careers page exposes one of the supported ATS systems; supported ATS API status not established.
+- Gupshup — ATS API HTTP status not established.
+- Postman — ATS API HTTP status not established; previously surfaced careers listings used Workday, which is unsupported.
+- Hasura — ATS API HTTP status not established.
+- Atlan — ATS API HTTP status not established.
+- Setu — ATS API HTTP status not established.
+- Cashfree — ATS API HTTP status not established.
+- Rapido — ATS API HTTP status not established.
+- Dunzo — ATS API HTTP status not established.
+- Licious — ATS API HTTP status not established.
+
+### Earlier review candidates retained as not added
+
+The earlier candidates remain unverified under the same API-plus-current-India-engineering-role rule: Razorpay (see completed check above), Juspay, PhonePe, Groww, Swiggy, Zepto, Freshworks, BrowserStack, Rippling, Notion, Figma, Ramp, Vercel, Elastic, Confluent, Snowflake, Airtable, Canonical, Navi, Slice, Atlassian, Uber, and the previously listed Postman. No unsupported or stale ATS token was added.
+
+**Verification limitation:** this pass could not reliably retrieve and validate every candidate's official ATS API endpoint. The watchlist is intentionally unchanged rather than adding companies based on unverified assumptions. Re-run the candidate checks when direct endpoint access is available.
