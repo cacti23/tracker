@@ -27,6 +27,7 @@ function roleFit(title) {
   if (/\b(software development engineer|software engineer|software developer|sde\s*(?:[123]|i{1,3})?|swe\s*(?:[123]|i{1,3})?)\b/i.test(t)) return { category: 'Software engineering', reason: 'General software-engineering title; inspect the role description and level for fit.' }
   return null
 }
+const REMOTE_LEAD = /\b(remote|work from home|wfh|distributed|worldwide|world-wide|anywhere|apac|asia(?:-pacific)?)\b/i
 const MAX_JOBS = 500
 
 const API = {
@@ -54,15 +55,16 @@ function normalize(ats, data) {
   throw new Error('unknown hiring system: ' + ats)
 }
 
-// Keeps a job only when it is engineering and the location reader says you can take it from India.
+// Keep India-eligible roles in the main feed and ambiguous remote leads in a separate opt-in group.
 function keep(job) {
   if (!job.title || !/^https:\/\//.test(job.url || '')) return null
   const fit = roleFit(job.title)
   if (!fit) return null
   const loc = readLocation(job.location)
-  // Worldwide/APAC wording is not enough: only explicit India eligibility enters this feed.
-  if (!loc || !['in', 'on'].includes(loc.verdict)) return null
-  return Object.assign({}, job, { where: loc.verdict, roleFit: fit.category, matchReason: fit.reason, locationEvidence: loc.why })
+  if (!loc || loc.verdict === 'no') return null
+  if (loc.verdict === 'unclear' && !REMOTE_LEAD.test(job.location || '')) return null
+  const where = loc.verdict === 'unclear' ? 'ww' : loc.verdict
+  return Object.assign({}, job, { where, roleFit: fit.category, matchReason: fit.reason, locationEvidence: loc.why })
 }
 
 // firstSeen survives from the last feed, so "new" means new to us even when a system has no post date.
@@ -75,8 +77,15 @@ function build(companies, results, previous, now) {
     const r = results[i]
     if (r.error) { status.push({ company: c.name, ok: false, error: r.error }); return }
     const normalized = normalize(c.ats, r.data)
+    const target = normalized.filter(j => roleFit(j.title))
+    const notTarget = normalized.length - target.length
+    const notIndia = target.filter(j => {
+      const loc = readLocation(j.location)
+      return !loc || loc.verdict === 'no' || (loc.verdict === 'unclear' && !REMOTE_LEAD.test(j.location || ''))
+    }).length
     const kept = normalized.map(keep).filter(Boolean)
-    status.push({ company: c.name, ok: true, total: normalized.length, kept: kept.length })
+    const worldwide = kept.filter(j => j.where === 'ww').length
+    status.push({ company: c.name, ok: true, total: normalized.length, kept: kept.length, notIndia, notTarget, worldwide })
     for (const j of kept) { if (jobUrls.has(j.url)) continue; jobUrls.add(j.url); jobs.push(Object.assign({ company: c.name }, j, { firstSeen: seen.get(j.url) || now })) }
   })
   const when = j => j.posted || j.firstSeen
