@@ -87,6 +87,7 @@ test('Job sites filters, and My applications adds, re-statuses and deletes a job
     await page.goto(base + '/jobs/applications.html')
     await page.fill('#f-company', 'Acme')
     await page.fill('#f-role', 'SWE III')
+    await page.click('.more-fields summary')
     await page.fill('#f-posted', '2026-11-27')
     await page.fill('#f-applied', '2026-11-28')
     await page.fill('#f-follow-up', new Date().toISOString().slice(0, 10))

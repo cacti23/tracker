@@ -48,33 +48,56 @@ test('role matching focuses on full-stack, backend and frontend SWE titles', () 
   assert.equal(roleFit('Junior Software Engineer'), null)
 })
 
-test('only target roles with explicit India eligibility are kept', () => {
+test('India roles stay in the main feed and ambiguous remote roles are opt-in worldwide leads', () => {
   const kept = [...normalize('greenhouse', GH), ...normalize('lever', LEVER), ...normalize('ashby', ASHBY)].map(keep).filter(Boolean)
   assert.deepEqual(kept.map(j => [j.title, j.where]), [
     ['Senior Software Engineer, Backend', 'on'],
     ['Software Engineer', 'on'],
     ['Backend Engineer', 'on'],
     ['Full Stack Developer', 'in'],
+    ['Platform Engineer', 'ww'],
     ['Full Stack Engineer', 'in']
   ])
+  assert.match(kept.find(j => j.where === 'ww').locationEvidence, /APAC/)
 })
 
 test('the feed is newest first, keeps first-seen times, and survives a company that fails', () => {
-  const companies = [{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Down', ats: 'ashby' }]
+  const companies = [{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Gamma', ats: 'ashby' }, { name: 'Down', ats: 'greenhouse' }]
   const prev = { jobs: [{ url: 'https://jobs.lever.co/acme/a', firstSeen: '2026-11-27T01:00:00Z' }] }
-  const feed = build(companies, [{ data: GH }, { data: LEVER }, { error: 'HTTP 404' }], prev, '2026-11-29T09:00:00Z')
+  const feed = build(companies, [{ data: GH }, { data: LEVER }, { data: ASHBY }, { error: 'HTTP 404' }], prev, '2026-11-29T09:00:00Z')
   assert.equal(feed.jobs[0].title, 'Senior Software Engineer, Backend')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/a')).firstSeen, '2026-11-27T01:00:00Z')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/b')).firstSeen, '2026-11-29T09:00:00Z')
-  assert.deepEqual(feed.sources.map(s => s.ok), [true, true, false])
+  assert.deepEqual(feed.sources.map(s => s.ok), [true, true, true, false])
+  assert.equal(feed.sources[0].notTarget, 1)
+  assert.equal(feed.sources[0].notIndia, 1)
+  assert.equal(feed.sources[0].worldwide, 0)
   const xml = rss(feed, 'https://example.com/')
   assert.match(xml, /<item><title>Acme: Senior Software Engineer, Backend \(🏢 India on-site\)<\/title>/)
+  assert.match(xml, /Remote worldwide/)
   assert.doesNotMatch(xml, /Remote - US/)
 })
 
+test('feed refresh skips writes when jobs and source health are unchanged', () => {
+  const source=fs.readFileSync(path.join(ROOT,'scripts','fetch-jobs.js'),'utf8')
+  assert.match(source,/No job or source-health changes; skipping feed\.json\/feed\.xml writes/)
+})
+test('older-than-filter count only includes India-eligible target roles', () => {
+  const source=fs.readFileSync(path.join(ROOT,'jobs','feed.js'),'utf8')
+  assert.match(source,/effectiveWhere\(j\)==='in'\|\|effectiveWhere\(j\)==='on'/)
+})
+test('Applications keeps the add form compact and exposes the Today filters', () => {
+  const html=fs.readFileSync(path.join(ROOT,'jobs','applications.html'),'utf8')
+  assert.match(html,/<div id="today-actions"/)
+  assert.match(html,/<details class="more-fields">/)
+  for(const id of ['f-company','f-role','f-url','f-status'])assert.match(html,new RegExp('id="'+id+'"'))
+  const js=fs.readFileSync(path.join(ROOT,'jobs','applications.js'),'utf8')
+  for(const key of ['today-followup','today-saved','today-applied-week'])assert.ok(js.includes(key))
+})
 test('the watchlist names real systems, and the workflow refreshes every 3 hours without a vNNN commit', () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
-  assert.ok(list.length >= 40, 'expanded watchlist covers saved ATS employers')
+  assert.ok(list.length >= 35, 'expanded watchlist covers saved ATS employers')
+  assert.ok(!list.some(c => ['RevenueCat','Quantinuum','Dream11','Upstox','Deno','Whatnot','LMArena'].includes(c.name)), 'known 404 boards are retired until re-verified')
   const keys = list.map(c => c.ats + ':' + c.token.toLowerCase())
   assert.equal(new Set(keys).size, keys.length, 'no duplicate ATS boards')
   for (const c of list) assert.ok(['greenhouse', 'lever', 'ashby'].includes(c.ats) && c.name && c.token, JSON.stringify(c))
@@ -84,11 +107,20 @@ test('the watchlist names real systems, and the workflow refreshes every 3 hours
   assert.doesNotMatch(wf, /git commit -m "v\d/, 'a vNNN bot commit would break the footer-version check')
 })
 
+test('Jobs pages use the hub sidebar instead of duplicate in-page navigation', () => {
+  const pages=['jobs.html','feed.html','applications.html','companies.html','inventory.html','tools.html']
+  for(const page of pages)assert.doesNotMatch(fs.readFileSync(path.join(ROOT,'jobs',page),'utf8'),/class="jobs-nav"/,page)
+  const hub=fs.readFileSync(path.join(ROOT,'index.html'),'utf8')
+  for(const id of ['nav-jobfeed','nav-applications','nav-companies','nav-inventory','nav-jobs','nav-jobtools'])assert.match(hub,new RegExp('id="'+id+'"'))
+  assert.match(fs.readFileSync(path.join(ROOT,'js','notebook','views.js'),'utf8'),/inventory:\s*\{[^\n]*jobs\/inventory\.html/)
+})
 test('Fresh feed opens in the Jobs notebook', () => {
   const { sandbox, getElement } = loadAppWithDom()
   evalIn(sandbox, "loadEmbed('jobfeed')")
   assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/feed.html')
   assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
+  evalIn(sandbox, "loadEmbed('inventory')")
+  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/inventory.html')
 })
 
 test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async () => {
@@ -98,15 +130,27 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(base + '/jobs/feed.html')
+    assert.equal(await page.locator('.jobs-nav').count(), 0, 'standalone Jobs pages do not duplicate the hub sidebar')
     const now = new Date().toISOString()
-    const feed = build([{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Gamma', ats: 'ashby' }], [{ data: GH }, { data: LEVER }, { data: ASHBY }], null, now)
+    const feed = build([{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Gamma', ats: 'ashby' }, { name: 'Down', ats: 'greenhouse' }], [{ data: GH }, { data: LEVER }, { data: ASHBY }, { error: 'HTTP 404' }], null, now)
     await page.route('**/jobs/feed.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(feed) }))
     await page.addInitScript(() => localStorage.setItem('jobs-feed-last-visit-v1', '2026-01-01T00:00:00Z'))
     await page.goto(base + '/jobs/feed.html')
     await page.waitForSelector('#feed tbody tr')
     assert.equal(await page.$$eval('#feed tbody tr', r => r.length), 5)
     assert.match(await page.textContent('#feed tbody tr'), /🆕/)
-    assert.match(await page.textContent('#source-health'), /Acme/)
+    assert.match(await page.textContent('#feed-meta'), /Checked · 3\/4 sources OK/)
+    assert.match(await page.textContent('#source-health'), /Failing sources · 1/)
+    assert.match(await page.textContent('#source-health'), /Down: HTTP 404/)
+    assert.match(await page.textContent('#hidden-meta'), /Hidden:/)
+    assert.match(await page.textContent('#feed tbody tr:first-child'), /Why shown/)
+    assert.equal(await page.$$eval('#feed tbody tr', r => r.length), 5, 'worldwide lead is off by default')
+    await page.click('#worldwide-filter button')
+    assert.equal(await page.$$eval('#feed tbody tr', r => r.length), 6, 'worldwide lead appears only after opt-in')
+    assert.match(await page.textContent('#feed'), /check India eligibility/)
+    await page.click('#worldwide-filter button')
     assert.equal(await page.evaluate(() => window.__feed.effectiveWhere({ where: 'ww', location: 'Remote worldwide, India excluded' })), null)
     assert.equal(await page.evaluate(() => window.__feed.effectiveWhere({ where: 'in', location: 'Remote India not available' })), null)
     await page.click('#feed tbody tr:first-child button.save-job')

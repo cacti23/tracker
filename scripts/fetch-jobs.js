@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 📡 Jobs feed (Phase 3, Adi 2026-11-29): reads the open roles of the companies in
 // jobs/watchlist.json straight from their hiring systems' public job APIs (Greenhouse, Lever,
-// Ashby), keeps target software roles only when India is explicitly named in the location (same rules as the
+// Ashby), keeps India-eligible target roles and separately marks remote worldwide leads for manual country verification (same rules as the
 // 📍 Location reader), and writes jobs/feed.json plus jobs/feed.xml (RSS, for instant alerts in
 // any feed reader). Run by .github/workflows/jobs-feed.yml every 3 hours; locally: node scripts/fetch-jobs.js
 // The source is the employer's ATS; this removes board reposts. A job remains only while the ATS
@@ -27,6 +27,7 @@ function roleFit(title) {
   if (/\b(software development engineer|software engineer|software developer|sde\s*(?:[123]|i{1,3})?|swe\s*(?:[123]|i{1,3})?)\b/i.test(t)) return { category: 'Software engineering', reason: 'General software-engineering title; inspect the role description and level for fit.' }
   return null
 }
+const REMOTE_LEAD = /\b(remote|work from home|wfh|distributed|worldwide|world-wide|anywhere|apac|asia(?:-pacific)?)\b/i
 const MAX_JOBS = 500
 
 const API = {
@@ -54,15 +55,16 @@ function normalize(ats, data) {
   throw new Error('unknown hiring system: ' + ats)
 }
 
-// Keeps a job only when it is engineering and the location reader says you can take it from India.
+// Keep India-eligible roles in the main feed and ambiguous remote leads in a separate opt-in group.
 function keep(job) {
   if (!job.title || !/^https:\/\//.test(job.url || '')) return null
   const fit = roleFit(job.title)
   if (!fit) return null
   const loc = readLocation(job.location)
-  // Worldwide/APAC wording is not enough: only explicit India eligibility enters this feed.
-  if (!loc || !['in', 'on'].includes(loc.verdict)) return null
-  return Object.assign({}, job, { where: loc.verdict, roleFit: fit.category, matchReason: fit.reason, locationEvidence: loc.why })
+  if (!loc || loc.verdict === 'no') return null
+  if (loc.verdict === 'unclear' && !REMOTE_LEAD.test(job.location || '')) return null
+  const where = loc.verdict === 'unclear' ? 'ww' : loc.verdict
+  return Object.assign({}, job, { where, roleFit: fit.category, matchReason: fit.reason, locationEvidence: loc.why })
 }
 
 // firstSeen survives from the last feed, so "new" means new to us even when a system has no post date.
@@ -75,8 +77,15 @@ function build(companies, results, previous, now) {
     const r = results[i]
     if (r.error) { status.push({ company: c.name, ok: false, error: r.error }); return }
     const normalized = normalize(c.ats, r.data)
+    const target = normalized.filter(j => roleFit(j.title))
+    const notTarget = normalized.length - target.length
+    const notIndia = target.filter(j => {
+      const loc = readLocation(j.location)
+      return !loc || loc.verdict === 'no' || (loc.verdict === 'unclear' && !REMOTE_LEAD.test(j.location || ''))
+    }).length
     const kept = normalized.map(keep).filter(Boolean)
-    status.push({ company: c.name, ok: true, total: normalized.length, kept: kept.length })
+    const worldwide = kept.filter(j => j.where === 'ww').length
+    status.push({ company: c.name, ok: true, total: normalized.length, kept: kept.length, notIndia, notTarget, worldwide })
     for (const j of kept) { if (jobUrls.has(j.url)) continue; jobUrls.add(j.url); jobs.push(Object.assign({ company: c.name }, j, { firstSeen: seen.get(j.url) || now })) }
   })
   const when = j => j.posted || j.firstSeen
@@ -88,8 +97,8 @@ function rss(feed, site) {
   const x = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]))
   const where = { ww: '🌍 Remote worldwide', in: '🇮🇳 Remote India', on: '🏢 India on-site' }
   return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel>' +
-    '<title>Interview Prep Hub: fresh jobs you can take from India</title><link>' + x(site) + '</link>' +
-    '<description>Engineering roles straight from company hiring systems: remote worldwide, remote India, India on-site.</description>' +
+    '<title>Interview Prep Hub: India-eligible jobs and worldwide leads to verify</title><link>' + x(site) + '</link>' +
+    '<description>Engineering roles from company hiring systems: India-eligible openings plus worldwide remote leads that need country-eligibility checks.</description>' +
     '<lastBuildDate>' + new Date(feed.updated).toUTCString() + '</lastBuildDate>' +
     feed.jobs.slice(0, 100).map(j => '<item><title>' + x(j.company + ': ' + j.title + ' (' + where[j.where] + ')') + '</title>' +
       '<link>' + x(j.url) + '</link><guid isPermaLink="true">' + x(j.url) + '</guid>' +
@@ -110,11 +119,16 @@ async function main() {
     } catch (e) { return { error: e.name === 'TimeoutError' ? 'timeout' : 'network' } }
   }))
   const feed = build(companies, results, previous, new Date().toISOString())
-  // Nothing changed but the clock: keep the old file, so the Action makes no empty commit.
-  if (previous && JSON.stringify(previous.jobs) === JSON.stringify(feed.jobs)) { console.log('no change'); return }
+  const changed = !previous || JSON.stringify(feed.jobs) !== JSON.stringify(previous.jobs || []) ||
+    JSON.stringify(feed.sources) !== JSON.stringify(previous.sources || [])
+  if (!changed) {
+    console.log('No job or source-health changes; skipping feed.json/feed.xml writes.')
+    return
+  }
+  // Refresh the check timestamp only when meaningful job or source-health data is written.
   fs.writeFileSync(prevPath, JSON.stringify(feed, null, 1) + '\n')
   fs.writeFileSync(path.join(ROOT, 'jobs', 'feed.xml'), rss(feed, 'https://tracker-roan-nine.vercel.app/'))
-  console.log(feed.jobs.length + ' jobs from ' + feed.sources.filter(s => s.ok).length + '/' + companies.length + ' companies')
+  console.log(feed.jobs.length + ' jobs from ' + feed.sources.filter(s => s.ok).length + '/' + companies.length + ' companies; feed changed')
 }
 
 module.exports = { normalize, roleFit, keep, build, rss }

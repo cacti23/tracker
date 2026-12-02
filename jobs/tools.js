@@ -73,7 +73,7 @@
   const REGION = /\b(apac|asia(-pacific)?|emea|latam)\b/
   const INDIA_BLOCK = /\b(india (?:is )?(?:excluded|not eligible|not available|not supported|not permitted)|(?:excluding|except|not open to|not available in|not eligible in|not permitted in) india|no hiring in india|no india)\b/
   // Plain "us" is left out on purpose ("join us"); "Remote (US)" still matches as "remote us".
-  const LOCKED = /\b(remote us|us only|us-only|us[- ]based|us time ?zones?|us hours|us citizens?|usa|u\.s\.a?|united states|americas?|north america|canada|latam|eu|europe(an)?|emea|uk|united kingdom|germany|cet|cest|est|edt|pst|pdt|cst|cdt|mst|authori[sz]ed to work in the (us|uk|eu))\b/
+  const LOCKED = /\b(remote[\s-]+us|remote us|us only|us-only|us[- ]based|us time ?zones?|us hours|us citizens?|usa|u\.s\.a?|united states|americas?|north america|canada|latam|eu|europe(an)?|emea|uk|united kingdom|germany|cet|cest|est|edt|pst|pdt|cst|cdt|mst|authori[sz]ed to work in the (us|uk|eu))\b/
   const REMOTE = /\b(remote|work from home|wfh|distributed)\b/
   const HYBRID = /\b(hybrid|on-?site|in-?office|office)\b/
 

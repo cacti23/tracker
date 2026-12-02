@@ -24,12 +24,21 @@
     const today=LocalDate.key()
     const active=j=>!TERMINAL.includes(j.status)
     const due=j=>!!j.followUp&&j.followUp<=today&&active(j)
+    const week=new Date(today+'T00:00:00');week.setDate(week.getDate()-((week.getDay()+6)%7));
+    const weekStart=week.getFullYear()+'-'+String(week.getMonth()+1).padStart(2,'0')+'-'+String(week.getDate()).padStart(2,'0');
+    const savedNotApplied=j=>j.status==='🔖 Saved'&&!j.applied;
+    const appliedThisWeek=j=>!!j.applied&&j.applied>=weekStart&&j.applied<=today;
+    const todayCounts={followup:list.filter(([,j])=>due(j)).length,saved:list.filter(([,j])=>savedNotApplied(j)).length,applied:list.filter(([,j])=>appliedThisWeek(j)).length};
+    document.getElementById('today-actions').innerHTML=
+      '<button type="button" class="chip" data-s="today-followup" aria-pressed="'+(filter==='today-followup')+'">⏰ Follow-ups due <b>'+todayCounts.followup+'</b></button>'+
+      '<button type="button" class="chip" data-s="today-saved" aria-pressed="'+(filter==='today-saved')+'">🔖 Saved, not applied <b>'+todayCounts.saved+'</b></button>'+
+      '<button type="button" class="chip" data-s="today-applied-week" aria-pressed="'+(filter==='today-applied-week')+'">📨 Applied this week <b>'+todayCounts.applied+'</b></button>';
     const count=s=>s==='followup'?list.filter(([,j])=>due(j)).length:list.filter(([,j])=>j.status===s).length
     document.getElementById('summary').innerHTML=
       '<button type="button" class="chip" data-s="all" aria-pressed="'+(filter==='all')+'">All <b>'+list.length+'</b></button>'+
       '<button type="button" class="chip" data-s="followup" aria-pressed="'+(filter==='followup')+'">⏰ Follow-up due <b>'+count('followup')+'</b></button>'+
       STATUSES.map(s=>'<button type="button" class="chip" data-s="'+esc(s)+'" aria-pressed="'+(filter===s)+'">'+esc(s)+' <b>'+count(s)+'</b></button>').join('')
-    const shown=list.filter(([,j])=>filter==='all'||(filter==='followup'?due(j):j.status===filter))
+    const shown=list.filter(([,j])=>filter==='all'||(filter==='followup'||filter==='today-followup'?due(j):filter==='today-saved'?savedNotApplied(j):filter==='today-applied-week'?appliedThisWeek(j):j.status===filter))
     document.getElementById('rows').innerHTML=shown.length?shown.map(([id,j])=>{
       const follow=due(j)?'<span class="low">'+dateLabel(j.followUp)+' · due</span>':dateLabel(j.followUp)
       return '<tr><td>'+(j.url&&/^https?:\/\//i.test(j.url)?'<a href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.company)+' ↗</a>':esc(j.company))+'</td>'+
@@ -46,19 +55,19 @@
     save(all);return id
   }
   document.getElementById('f-status').innerHTML=STATUSES.map(s=>'<option>'+esc(s)+'</option>').join('')
-  document.getElementById('f-status').value=STATUSES[1]
-  document.getElementById('f-applied').value=LocalDate.key()
+  document.getElementById('f-status').value=STATUSES[0]
   document.getElementById('f-checks').insertAdjacentHTML('beforeend',CHECKS.map((c,i)=>'<label><input type="checkbox" value="'+i+'"> '+esc(c)+'</label>').join(''))
   document.getElementById('sources').innerHTML=JOB_SOURCES.map(s=>'<option value="'+esc(s.n)+'"></option>').join('')
   document.getElementById('add').addEventListener('submit',e=>{
     e.preventDefault()
     const v=id=>document.getElementById(id).value.trim()
+    const status=v('f-status'),applied=v('f-applied')||(status==='📨 Applied'?LocalDate.key():'');
     add({company:v('f-company'),role:v('f-role'),url:v('f-url'),where:v('f-where'),found:v('f-found'),
-      posted:v('f-posted'),applied:v('f-applied'),status:v('f-status'),followUp:v('f-follow-up'),
+      posted:v('f-posted'),applied,status,followUp:v('f-follow-up'),
       nextAction:v('f-next-action'),recruiter:v('f-recruiter'),salary:v('f-salary'),resume:v('f-resume'),
       rounds:v('f-rounds'),notes:v('f-notes'),
       checks:[...document.querySelectorAll('#f-checks input:checked')].map(c=>Number(c.value))})
-    for(const id of ['f-company','f-role','f-url','f-found','f-posted','f-follow-up','f-next-action','f-recruiter','f-salary','f-resume','f-rounds','f-notes'])document.getElementById(id).value=''
+    for(const id of ['f-company','f-role','f-url','f-found','f-posted','f-applied','f-follow-up','f-next-action','f-recruiter','f-salary','f-resume','f-rounds','f-notes'])document.getElementById(id).value=''
     document.querySelectorAll('#f-checks input').forEach(c=>{c.checked=false})
     render();document.getElementById('f-company').focus()
   })
@@ -84,6 +93,7 @@
     const all=load();delete all[b.dataset.del];save(all);render()
   })
   document.getElementById('summary').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;filter=b.dataset.s;render()})
+  document.getElementById('today-actions').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;filter=b.dataset.s;render()})
   window.addEventListener('storage',e=>{if(e.key===KEY)render()})
   render()
   window.__apps={KEY,STATUSES,load,add,render,daysToApply}
