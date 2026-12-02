@@ -44,4 +44,4 @@ const JOB_COMPANIES = [
   if(watchlist)fetch('watchlist.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('watchlist unavailable');return r.json()}).then(rows=>{
     watchlist.innerHTML=rows.map(c=>'<article class="src"><h3>'+esc(c.name)+'</h3><p>ATS: '+esc(c.ats)+' · '+esc(c.token)+'</p><div class="tags"><span class="tag">Verified '+esc(c.verifiedOn||'date unavailable')+'</span></div></article>').join('')
   }).catch(()=>{watchlist.innerHTML='<p class="none">Could not load watchlist verification dates.</p>'})
-})
+})()
