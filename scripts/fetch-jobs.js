@@ -119,8 +119,8 @@ async function main() {
     } catch (e) { return { error: e.name === 'TimeoutError' ? 'timeout' : 'network' } }
   }))
   const feed = build(companies, results, previous, new Date().toISOString())
-  // Nothing changed but the clock: keep the old file, so the Action makes no empty commit.
-  if (previous && JSON.stringify(previous.jobs) === JSON.stringify(feed.jobs)) { console.log('no change'); return }
+  // Persist every successful check: the timestamp and source-health counts are trust signals,
+  // even when no job has changed since the previous run.
   fs.writeFileSync(prevPath, JSON.stringify(feed, null, 1) + '\n')
   fs.writeFileSync(path.join(ROOT, 'jobs', 'feed.xml'), rss(feed, 'https://tracker-roan-nine.vercel.app/'))
   console.log(feed.jobs.length + ' jobs from ' + feed.sources.filter(s => s.ok).length + '/' + companies.length + ' companies')
