@@ -21,6 +21,7 @@ test('verifies supported ATS endpoints, counts India target roles and handles fa
     calls.push(url)
     if (url.includes('/example/')) return response(200, { jobs: [
       { title: 'Senior Software Engineer', location: { name: 'Bengaluru, India' }, absolute_url: 'https://jobs.example.com/in' },
+      { title: 'Backend Engineer', location: { name: 'Hyderabad, India' }, absolute_url: 'https://jobs.example.com/hyd' },
       { title: 'Backend Engineer', location: { name: 'New York, USA' }, absolute_url: 'https://jobs.example.com/us' }
     ] })
     if (url.includes('/postings/example?')) return response(200, [
@@ -41,8 +42,8 @@ test('verifies supported ATS endpoints, counts India target roles and handles fa
   const example = rows.filter(row => row.token.toLowerCase() === 'example' && row.name === 'Example')
   assert.equal(example.length, 3)
   assert.equal(example.find(row => row.ats === 'greenhouse').status, '200')
-  assert.equal(example.find(row => row.ats === 'greenhouse').total, 2)
-  assert.equal(example.find(row => row.ats === 'greenhouse').india, 1)
+  assert.equal(example.find(row => row.ats === 'greenhouse').total, 3)
+  assert.equal(example.find(row => row.ats === 'greenhouse').india, 2)
   assert.equal(example.find(row => row.ats === 'lever').india, 1)
   assert.equal(rows.filter(row => row.token === 'missing').every(row => row.status === '404'), true)
   assert.equal(rows.find(row => row.token === 'slow' && row.ats === 'greenhouse').status, 'timeout')
