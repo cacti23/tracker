@@ -7,7 +7,7 @@
   const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur)\b/i
   const REMOTE = /\b(remote|work from home|wfh|distributed)\b/i
   const INDIA_BLOCK = /\b(india (?:is )?(?:excluded|not eligible|not available|not supported|not permitted)|(?:excluding|except|not open to|not available in|not eligible in|not permitted in) india|no hiring in india|no india)\b/i
-  const NOT_TARGET = /\b(manager|director|principal|staff|architect|support|customer success|technical services|solutions engineer|developer relations|devrel|network engineer|site reliability|sre|devops|program manager|project manager|qa|quality assurance|test engineer|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
+  const NOT_TARGET = /\b(manager|director|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions engineer|sales engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   const state = { where: 'all', role: 'all', freshness: '7', q: '', worldwide: false, feed: null, lastVisit: null }
 
@@ -24,14 +24,19 @@
     return Number.isFinite(d) ? Math.max(0, Math.floor(((now || Date.now()) - d) / 86400000)) : null
   }
   function roleCategory(title) {
-    const t = String(title || '')
+    const t = String(title || '').replace(/technical staff/ig, 'mts')
     if (NOT_TARGET.test(t)) return null
+    if (/\bforward[ -]deployed\b/i.test(t)) return 'Forward-deployed'
     if (/\bfull[ -]?stack\b/i.test(t)) return 'Full-stack'
-    if (/\bback[ -]?end\b|\bnode(?:\.js)? (?:engineer|developer)\b|\btypescript developer\b/i.test(t)) return 'Backend'
-    if (/\bfront[ -]?end\b|\breact engineer\b/i.test(t)) return 'Frontend'
-    if (/\bproduct engineer\b/i.test(t)) return 'Product engineering'
-    if (/\bplatform engineer\b/i.test(t)) return 'Platform (adjacent)'
-    if (/\bsoftware development engineer\b|\bsoftware engineer\b|\bsoftware developer\b|\bsde\s*(?:[123]|i{1,3})?\b|\bswe\s*(?:[123]|i{1,3})?\b/i.test(t)) return 'Software engineering'
+    if (/\b(ai|a\.i\.|ml|machine learning|llm|genai|generative ai|applied scientist|research engineer|deep learning|nlp|computer vision)\b/i.test(t)) return 'AI / ML'
+    if (/\bback[ -]?end\b|\bnode(?:\.js)? (?:engineer|developer)\b|\b(?:java|python|golang|go|ruby|rust|scala|kotlin|c\+\+|\.net|php) (?:engineer|developer)\b|\btypescript developer\b|\bdistributed systems\b/i.test(t)) return 'Backend'
+    if (/\bfront[ -]?end\b|\breact(?:\.js)? (?:engineer|developer)\b|\bweb (?:engineer|developer)\b|\bui engineer\b/i.test(t)) return 'Frontend'
+    if (/\b(mobile|android|ios|flutter|react native)\b/i.test(t)) return 'Mobile'
+    if (/\bdata (?:engineer|platform|infrastructure)\b/i.test(t)) return 'Data'
+    if (/\b(platform|infrastructure|cloud|systems?) (?:engineer|developer)\b/i.test(t)) return 'Infra / Platform'
+    if (/\b(security|application security|appsec) (?:engineer|developer)\b/i.test(t)) return 'Security'
+    if (/\bproduct engineer\b|\bfounding engineer\b/i.test(t)) return 'Product engineering'
+    if (/\b(?:software|member of technical staff|mts)\b|\bsde\s*(?:[123]|i{1,3})?\b|\bswe\s*(?:[123]|i{1,3})?\b|\b(?:engineer|developer|programmer)\b/i.test(t)) return 'Software engineering'
     return null
   }
   function effectiveWhere(j) {

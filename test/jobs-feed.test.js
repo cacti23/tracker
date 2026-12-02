@@ -180,3 +180,9 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     assert.deepEqual(errors, [])
   } finally { await browser.close(); server.close() }
 })
+
+test('the title rule keeps every engineering role family and drops non-engineering ones', () => {
+  const kept = { 'AI Engineer': 'AI / ML', 'Machine Learning Engineer': 'AI / ML', 'Forward Deployed Engineer': 'Forward-deployed', 'Member of Technical Staff': 'Software engineering', 'Founding Engineer': 'Product engineering', 'iOS Engineer': 'Mobile', 'Data Engineer': 'Data', 'Infrastructure Engineer': 'Infra / Platform', 'Security Engineer': 'Security', 'Web Developer': 'Frontend', 'Java Developer': 'Backend', 'Engineer II': 'Software engineering', 'Staff Software Engineer': 'Software engineering', 'Principal Engineer': 'Software engineering' }
+  for (const [title, category] of Object.entries(kept)) assert.equal(roleFit(title) && roleFit(title).category, category, title)
+  for (const title of ['Recruiter', 'Account Executive', 'Sales Engineer', 'Hardware Engineer', 'Engineering Manager', 'Data Scientist', 'Software Engineer Intern']) assert.equal(roleFit(title), null, title)
+})
