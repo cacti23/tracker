@@ -195,3 +195,13 @@ test('the Jobs sidebar separates company career pages from job boards', () => {
   assert.ok(order.every(n => n > 0), 'every group and entry exists')
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'groups and entries are in the planned order')
 })
+
+test('Apply toolkit page is in the Jobs sidebar and only links to https sources', () => {
+  const hub = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+  assert.match(hub, /id="nav-apply"[^>]*data-args='\["apply"\]'/)
+  assert.match(fs.readFileSync(path.join(ROOT, 'js', 'notebook', 'views.js'), 'utf8'), /apply:\s*\{[^\n]*jobs\/apply\.html/)
+  const page = fs.readFileSync(path.join(ROOT, 'jobs', 'apply.html'), 'utf8')
+  assert.doesNotMatch(page, /utm_source|http:\/\//)
+  for (const m of page.matchAll(/<a [^>]*href="(https:[^"]+)"[^>]*>/g)) assert.match(m[0], /rel="noopener noreferrer"/, m[1])
+  assert.match(page, /Never pay/)
+})
