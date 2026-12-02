@@ -52,7 +52,7 @@
     const id='j'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)
     let posted=''
     try { if (j.posted) posted=new Date(j.posted).toISOString().slice(0,10) } catch {}
-    all[id]={added:new Date().toISOString(),company:j.company,role:j.title,url:j.url,where:effectiveWhere(j),found:'Tracker fresh feed',posted,applied:'',status:'🔖 Saved',checks:[],matchReason:j.matchReason || ''}
+    all[id]={added:new Date().toISOString(),savedOn:LocalDate.key(),company:j.company,role:j.title,url:j.url,where:effectiveWhere(j),found:'Tracker fresh feed',posted,applied:'',status:'🔖 Saved',checks:[],matchReason:j.matchReason || ''}
     try { localStorage.setItem(APP_KEY,JSON.stringify(all)) } catch {}
   }
   function render() {
@@ -79,7 +79,7 @@
     document.getElementById('worldwide-count').textContent = worldwideCount
     const hiddenOlder = state.freshness === 'all' ? 0 : f.jobs.filter(j => {
       const age = ageDays(j, now)
-      return roleCategory(j.title) && age !== null && age > Number(state.freshness)
+      return (effectiveWhere(j)==='in'||effectiveWhere(j)==='on') && roleCategory(j.title) && age !== null && age > Number(state.freshness)
     }).length
     const hasHiddenCounts = sources.every(s => Number.isFinite(s.notIndia) && Number.isFinite(s.notTarget))
     if (hasHiddenCounts) {

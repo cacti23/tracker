@@ -78,6 +78,22 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
   assert.doesNotMatch(xml, /Remote - US/)
 })
 
+test('feed refresh skips writes when jobs and source health are unchanged', () => {
+  const source=fs.readFileSync(path.join(ROOT,'scripts','fetch-jobs.js'),'utf8')
+  assert.match(source,/No job or source-health changes; skipping feed\.json\/feed\.xml writes/)
+})
+test('older-than-filter count only includes India-eligible target roles', () => {
+  const source=fs.readFileSync(path.join(ROOT,'jobs','feed.js'),'utf8')
+  assert.match(source,/effectiveWhere\(j\)==='in'\|\|effectiveWhere\(j\)==='on'/)
+})
+test('Applications keeps the add form compact and exposes the Today filters', () => {
+  const html=fs.readFileSync(path.join(ROOT,'jobs','applications.html'),'utf8')
+  assert.match(html,/<div id="today-actions"/)
+  assert.match(html,/<details class="more-fields">/)
+  for(const id of ['f-company','f-role','f-url','f-status'])assert.match(html,new RegExp('id="'+id+'"'))
+  const js=fs.readFileSync(path.join(ROOT,'jobs','applications.js'),'utf8')
+  for(const key of ['today-followup','today-saved','today-applied-week'])assert.ok(js.includes(key))
+})
 test('the watchlist names real systems, and the workflow refreshes every 3 hours without a vNNN commit', () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
   assert.ok(list.length >= 35, 'expanded watchlist covers saved ATS employers')
@@ -91,26 +107,20 @@ test('the watchlist names real systems, and the workflow refreshes every 3 hours
   assert.doesNotMatch(wf, /git commit -m "v\d/, 'a vNNN bot commit would break the footer-version check')
 })
 
-test('all Jobs pages share one accessible navigation with one current page', () => {
-  const pages = ['jobs.html','feed.html','applications.html','companies.html','inventory.html','tools.html']
-  const expected = ['feed.html','applications.html','companies.html','inventory.html','jobs.html#sources','tools.html','../dsa/how-to-use.html#jobs']
-  for (const page of pages) {
-    const html = fs.readFileSync(path.join(ROOT, 'jobs', page), 'utf8')
-    assert.match(html, /<nav class="jobs-nav" aria-label="Jobs pages">/, page)
-    assert.equal((html.match(/aria-current="page"/g) || []).length, 1, page)
-    const start = html.indexOf('<nav class="jobs-nav"')
-    const end = html.indexOf('</nav>', start) + 6
-    const nav = html.slice(start, end)
-    const links = [...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1])
-    assert.deepEqual(links, expected, page)
-  }
+test('Jobs pages use the hub sidebar instead of duplicate in-page navigation', () => {
+  const pages=['jobs.html','feed.html','applications.html','companies.html','inventory.html','tools.html']
+  for(const page of pages)assert.doesNotMatch(fs.readFileSync(path.join(ROOT,'jobs',page),'utf8'),/class="jobs-nav"/,page)
+  const hub=fs.readFileSync(path.join(ROOT,'index.html'),'utf8')
+  for(const id of ['nav-jobfeed','nav-applications','nav-companies','nav-inventory','nav-jobs','nav-jobtools'])assert.match(hub,new RegExp('id="'+id+'"'))
+  assert.match(fs.readFileSync(path.join(ROOT,'js','notebook','views.js'),'utf8'),/inventory:\s*\{[^\n]*jobs\/inventory\.html/)
 })
-
 test('Fresh feed opens in the Jobs notebook', () => {
   const { sandbox, getElement } = loadAppWithDom()
   evalIn(sandbox, "loadEmbed('jobfeed')")
   assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/feed.html')
   assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
+  evalIn(sandbox, "loadEmbed('inventory')")
+  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/inventory.html')
 })
 
 test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async () => {
@@ -122,25 +132,7 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     page.on('pageerror', e => errors.push(e.message))
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(base + '/jobs/feed.html')
-    await page.waitForSelector('.jobs-nav a')
-    const mobileNav = await page.evaluate(() => Array.from(document.querySelectorAll('.jobs-nav a')).map(a => {
-      const r = a.getBoundingClientRect()
-      return { href: a.getAttribute('href'), visible: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth }
-    }))
-    assert.deepEqual(mobileNav.map(x => x.href), ['feed.html','applications.html','companies.html','inventory.html','jobs.html#sources','tools.html','../dsa/how-to-use.html#jobs'])
-    assert.ok(mobileNav.every(x => x.visible), 'all Jobs navigation links fit within the 390px viewport')
-    for (const [href, expected] of [
-      ['applications.html', '/jobs/applications.html'],
-      ['companies.html', '/jobs/companies.html'],
-      ['inventory.html', '/jobs/inventory.html'],
-      ['jobs.html#sources', '/jobs/jobs.html#sources'],
-      ['tools.html', '/jobs/tools.html'],
-      ['../dsa/how-to-use.html#jobs', '/dsa/how-to-use.html#jobs']
-    ]) {
-      await page.goto(base + '/jobs/feed.html')
-      await page.click('.jobs-nav a[href="' + href + '"]')
-      assert.equal(await page.evaluate(() => location.pathname + location.hash), expected, href)
-    }
+    assert.equal(await page.locator('.jobs-nav').count(), 0, 'standalone Jobs pages do not duplicate the hub sidebar')
     const now = new Date().toISOString()
     const feed = build([{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Gamma', ats: 'ashby' }, { name: 'Down', ats: 'greenhouse' }], [{ data: GH }, { data: LEVER }, { data: ASHBY }, { error: 'HTTP 404' }], null, now)
     await page.route('**/jobs/feed.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(feed) }))

@@ -119,11 +119,16 @@ async function main() {
     } catch (e) { return { error: e.name === 'TimeoutError' ? 'timeout' : 'network' } }
   }))
   const feed = build(companies, results, previous, new Date().toISOString())
-  // Persist every successful check: the timestamp and source-health counts are trust signals,
-  // even when no job has changed since the previous run.
+  const changed = !previous || JSON.stringify(feed.jobs) !== JSON.stringify(previous.jobs || []) ||
+    JSON.stringify(feed.sources) !== JSON.stringify(previous.sources || [])
+  if (!changed) {
+    console.log('No job or source-health changes; skipping feed.json/feed.xml writes.')
+    return
+  }
+  // Refresh the check timestamp only when meaningful job or source-health data is written.
   fs.writeFileSync(prevPath, JSON.stringify(feed, null, 1) + '\n')
   fs.writeFileSync(path.join(ROOT, 'jobs', 'feed.xml'), rss(feed, 'https://tracker-roan-nine.vercel.app/'))
-  console.log(feed.jobs.length + ' jobs from ' + feed.sources.filter(s => s.ok).length + '/' + companies.length + ' companies')
+  console.log(feed.jobs.length + ' jobs from ' + feed.sources.filter(s => s.ok).length + '/' + companies.length + ' companies; feed changed')
 }
 
 module.exports = { normalize, roleFit, keep, build, rss }
