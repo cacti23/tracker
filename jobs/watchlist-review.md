@@ -71,3 +71,7 @@ The available network lookup could not establish the official supported ATS boar
 The earlier candidates remain unverified under the same API-plus-current-India-engineering-role rule: Razorpay (see completed check above), Juspay, PhonePe, Groww, Swiggy, Zepto, Freshworks, BrowserStack, Rippling, Notion, Figma, Ramp, Vercel, Elastic, Confluent, Snowflake, Airtable, Canonical, Navi, Slice, Atlassian, Uber, and the previously listed Postman. No unsupported or stale ATS token was added.
 
 **Verification limitation:** this pass could not reliably retrieve and validate every candidate's official ATS API endpoint. The watchlist is intentionally unchanged rather than adding companies based on unverified assumptions. Re-run the candidate checks when direct endpoint access is available.
+
+## Added 2026-12-02 (14 boards)
+Each board's public ATS API returned HTTP 200. India engineering roles seen on the day: Glean (4), Definitive Healthcare India (3), Zimperium (1), Supa (1); the other boards were only partly read, so their India counts are unconfirmed. Boards with no India role simply add 0 jobs: the feed keeps only jobs that name India.
+Greenhouse: Glean, Toast, Dialpad, OneTrust, Definitive Healthcare India. Lever: JumpCloud, Hevo Data, Acceldata, Zimperium. Ashby: Ema, Supa, AiPrise, Broccoli AI, Parspec.
