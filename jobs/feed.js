@@ -3,13 +3,13 @@
   'use strict'
   const SEEN_KEY = 'jobs-feed-last-visit-v1'
   const APP_KEY = 'jobs-applications-v1'
-  const WHERE = { in: '🇮🇳 Remote India', on: '🏢 India on-site / hybrid' }
+  const WHERE = { in: '🇮🇳 Remote India', on: '🏢 India on-site / hybrid', ww: '🌍 Verify: remote worldwide / unclear' }
   const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur)\b/i
   const REMOTE = /\b(remote|work from home|wfh|distributed)\b/i
   const INDIA_BLOCK = /\b(india (?:is )?(?:excluded|not eligible|not available|not supported|not permitted)|(?:excluding|except|not open to|not available in|not eligible in|not permitted in) india|no hiring in india|no india)\b/i
   const NOT_TARGET = /\b(manager|director|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions engineer|sales engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-  const state = { where: 'all', role: 'all', freshness: '7', q: '', worldwide: false, feed: null, lastVisit: null }
+  const state = { where: 'all', role: 'all', freshness: '7', q: '', worldwide: true, feed: null, lastVisit: null }
 
   function ago(iso, now) {
     const ms = (now || Date.now()) - new Date(iso).getTime()
@@ -67,11 +67,11 @@
     const list=f.jobs.filter(j=>{
       const where=effectiveWhere(j), category=j.roleFit || roleCategory(j.title), age=ageDays(j,now)
       return (where === 'ww' ? state.worldwide : !!where) &&
-        (where === 'ww' || state.where==='all' || where===state.where) &&
+        (state.where==='all' || where===state.where) &&
         (state.role==='all'||category===state.role) &&
         (state.freshness==='all'||age===null||age<=Number(state.freshness)) &&
         (!q||(j.company+' '+j.title+' '+j.location).toLowerCase().includes(q))
-    })
+    }).sort((a,b)=>(effectiveWhere(a)==='ww')-(effectiveWhere(b)==='ww'))  // India first, verify bucket after (stable)
     const fresh=j=>state.lastVisit && new Date(j.firstSeen)>new Date(state.lastVisit)
     const sources=f.sources||[], ok=sources.filter(s=>s.ok).length
     const checked = new Date(f.updated).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
@@ -100,7 +100,7 @@
         const age=ageDays(j,now), where=effectiveWhere(j), cat=j.roleFit||roleCategory(j.title), saved=isSaved(j)
         return '<tr><td>'+(fresh(j)?'🆕 ':'')+esc(ago(j.posted||j.firstSeen)||'Date unknown')+'</td><td>'+esc(j.company)+'</td>'+
           '<td><a href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+' ↗</a></td>'+
-          '<td><b>Why shown</b><br><small>'+esc(j.matchReason||'Title-based match; review stack and seniority.')+'</small><br><small>'+esc(j.locationEvidence||'Location evidence unavailable; verify the job post.')+'</small></td><td>'+(where==='ww'?'🌍 Worldwide lead':(WHERE[where]||''))+(where==='ww'?'<div class="note">⚠ check India eligibility on the post</div>':'')+'</td><td class="loc">'+esc(j.location)+'</td>'+
+          '<td><b>Why shown</b><br><small>'+esc(j.matchReason||'Title-based match; review stack and seniority.')+'</small><br><small>'+esc(j.locationEvidence||'Location evidence unavailable; verify the job post.')+'</small></td><td>'+(where==='ww'?'🌍 Verify: worldwide or unclear':(WHERE[where]||''))+(where==='ww'?'<div class="note">⚠ check India eligibility on the post</div>':'')+'</td><td class="loc">'+esc(j.location)+'</td>'+
           '<td><button type="button" class="btn quiet save-job" data-url="'+esc(j.url)+'" '+(saved?'disabled':'')+'>'+(saved?'Saved':'＋ Save')+'</button></td></tr>'
       }).join('')+'</tbody></table></div>':'<p class="none">No roles match these filters. Try 30 days or all active listings, or broaden the search.</p>'
     document.querySelectorAll('#where button.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===state.where)))
