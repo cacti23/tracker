@@ -9,7 +9,7 @@
   const INDIA_BLOCK = /\b(india (?:is )?(?:excluded|not eligible|not available|not supported|not permitted)|(?:excluding|except|not open to|not available in|not eligible in|not permitted in) india|no hiring in india|no india)\b/i
   const NOT_TARGET = /\b(manager|director|principal|staff|architect|support|customer success|technical services|solutions engineer|developer relations|devrel|network engineer|site reliability|sre|devops|program manager|project manager|qa|quality assurance|test engineer|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-  const state = { where: 'all', role: 'all', freshness: '7', q: '', feed: null, lastVisit: null }
+  const state = { where: 'all', role: 'all', freshness: '7', q: '', worldwide: false, feed: null, lastVisit: null }
 
   function ago(iso, now) {
     const ms = (now || Date.now()) - new Date(iso).getTime()
@@ -37,9 +37,9 @@
   function effectiveWhere(j) {
     if (INDIA_BLOCK.test(j.location || '')) return null
     if (j.where === 'in' || j.where === 'on') return j.where
-    // Older feed records may have been labelled worldwide/APAC. Keep them only when India
-    // itself is named in the location line; otherwise the country eligibility is unconfirmed.
-    if (j.where === 'ww' && INDIA.test(j.location || '') && REMOTE.test(j.location || '')) return 'in'
+    if (j.where === 'ww') return 'ww'
+    // Older records without a where field are kept only with an explicit India signal.
+    if (INDIA.test(j.location || '') && REMOTE.test(j.location || '')) return 'in'
     return null
   }
   function savedJobs() {
@@ -61,27 +61,52 @@
     const now=Date.now(), q=state.q.trim().toLowerCase()
     const list=f.jobs.filter(j=>{
       const where=effectiveWhere(j), category=j.roleFit || roleCategory(j.title), age=ageDays(j,now)
-      return !!where &&
-        (state.where==='all'||where===state.where) &&
+      return (where === 'ww' ? state.worldwide : !!where) &&
+        (where === 'ww' || state.where==='all' || where===state.where) &&
         (state.role==='all'||category===state.role) &&
         (state.freshness==='all'||age===null||age<=Number(state.freshness)) &&
         (!q||(j.company+' '+j.title+' '+j.location).toLowerCase().includes(q))
     })
     const fresh=j=>state.lastVisit && new Date(j.firstSeen)>new Date(state.lastVisit)
     const sources=f.sources||[], ok=sources.filter(s=>s.ok).length
-    document.getElementById('feed-meta').textContent=list.length+' matching roles · feed updated '+ago(f.updated)+' · '+ok+'/'+sources.length+' sources responding'
-    document.getElementById('source-health').innerHTML='<details><summary>Source health · '+ok+'/'+sources.length+' responding</summary><ul>'+sources.map(s=>'<li>'+esc(s.company)+': '+(s.ok?'OK · '+(s.kept||0)+' matching / '+(s.total||0)+' listed':'Needs checking · '+esc(s.error||'request failed'))+'</li>').join('')+'</ul></details>'
+    const checked = new Date(f.updated).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+    document.getElementById('feed-meta').textContent='Checked · '+ok+'/'+sources.length+' sources OK · '+checked+' · '+list.length+' matching roles'
+    const failed = sources.filter(s => !s.ok)
+    document.getElementById('source-health').innerHTML = failed.length
+      ? '<details><summary>Failing sources · '+failed.length+'</summary><ul>'+failed.map(s=>'<li>'+esc(s.company)+': '+esc(s.error||'request failed')+'</li>').join('')+'</ul></details>'
+      : '<p class="note">All watched sources responded successfully on this check.</p>'
+    const worldwideCount = f.jobs.filter(j => effectiveWhere(j) === 'ww').length
+    document.getElementById('worldwide-count').textContent = worldwideCount
+    const hiddenOlder = state.freshness === 'all' ? 0 : f.jobs.filter(j => {
+      const age = ageDays(j, now)
+      return roleCategory(j.title) && age !== null && age > Number(state.freshness)
+    }).length
+    const hasHiddenCounts = sources.every(s => Number.isFinite(s.notIndia) && Number.isFinite(s.notTarget))
+    if (hasHiddenCounts) {
+      const notIndia = sources.reduce((n,s) => n + s.notIndia, 0)
+      const notTarget = sources.reduce((n,s) => n + s.notTarget, 0)
+      document.getElementById('hidden-meta').textContent='Hidden: '+(notIndia+notTarget+hiddenOlder)+' (not India · '+notIndia+'; not target role · '+notTarget+'; older than filter · '+hiddenOlder+')'
+    } else {
+      document.getElementById('hidden-meta').textContent='Hidden: counts for not India and not target role will appear after the next feed refresh · older than filter · '+hiddenOlder
+    }
+    document.querySelector('#worldwide-filter button').setAttribute('aria-pressed', String(state.worldwide))
     box.innerHTML=list.length?'<div class="tbl"><table><thead><tr><th>Posted</th><th>Company</th><th>Role</th><th>Match</th><th>Where</th><th>Location</th><th></th></tr></thead><tbody>'+
       list.map(j=>{
         const age=ageDays(j,now), where=effectiveWhere(j), cat=j.roleFit||roleCategory(j.title), saved=isSaved(j)
         return '<tr><td>'+(fresh(j)?'🆕 ':'')+esc(ago(j.posted||j.firstSeen)||'Date unknown')+'</td><td>'+esc(j.company)+'</td>'+
           '<td><a href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+' ↗</a></td>'+
-          '<td><b>'+esc(cat||'Review role')+'</b><br><small>'+esc(j.matchReason||'Title-based match; review stack and seniority.')+'</small></td><td>'+(WHERE[where]||'')+'</td><td class="loc">'+esc(j.location)+'</td>'+
+          '<td><b>Why shown</b><br><small>'+esc(j.matchReason||'Title-based match; review stack and seniority.')+'</small><br><small>'+esc(j.locationEvidence||'Location evidence unavailable; verify the job post.')+'</small></td><td>'+(where==='ww'?'🌍 Worldwide lead':(WHERE[where]||''))+(where==='ww'?'<div class="note">⚠ check India eligibility on the post</div>':'')+'</td><td class="loc">'+esc(j.location)+'</td>'+
           '<td><button type="button" class="btn quiet save-job" data-url="'+esc(j.url)+'" '+(saved?'disabled':'')+'>'+(saved?'Saved':'＋ Save')+'</button></td></tr>'
       }).join('')+'</tbody></table></div>':'<p class="none">No roles match these filters. Try 30 days or all active listings, or broaden the search.</p>'
     document.querySelectorAll('#where button.chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===state.where)))
   }
   document.getElementById('where').addEventListener('click',e=>{const b=e.target.closest('button.chip');if(b){state.where=b.dataset.v;render()}})
+  document.getElementById('worldwide-filter').addEventListener('click', e => {
+    const b = e.target.closest('button.chip')
+    if (!b) return
+    state.worldwide = !state.worldwide
+    render()
+  })
   document.getElementById('feed-q').addEventListener('input',e=>{state.q=e.target.value;render()})
   document.getElementById('feed-role').addEventListener('change',e=>{state.role=e.target.value;render()})
   document.getElementById('feed-freshness').addEventListener('change',e=>{state.freshness=e.target.value;render()})
