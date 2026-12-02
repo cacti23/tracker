@@ -53,3 +53,12 @@ test('embedded pages tuck the top bar away while scrolling down', () => {
   assert.match(HTML, /body\.embed-view\.header-tucked header \{/)
   assert.match(HTML, /function _watchEmbedScroll\(frame\)/)
 })
+
+// Adi, 2026-12-02: the bar stayed hidden after switching page and flickered at the bottom of a page
+// (hiding it makes the frame taller, which moved scrollY and flipped it straight back).
+test('the top bar comes back on a new page and does not flip twice in a row', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js/notebook/views.js'), 'utf8')
+  const fn = src.slice(src.indexOf('function _watchEmbedScroll'), src.indexOf('// An embedded page fills exactly one screen'))
+  assert.match(fn, /classList\.remove\('header-tucked'\)/)
+  assert.match(fn, /lockUntil/)
+})

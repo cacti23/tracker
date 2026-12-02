@@ -270,13 +270,22 @@ function _watchEmbedScroll(frame) {
   if (!frame || frame.dataset.scrollWatch) return
   frame.dataset.scrollWatch = '1'
   frame.addEventListener('load', () => {
+    // A new page starts at the top, so its bar must be visible (it stayed hidden after a tuck on the old page).
+    document.body.classList.remove('header-tucked')
     let win
     try { win = frame.contentWindow; void win.scrollY } catch { return }
-    let last = 0
+    let last = 0, lockUntil = 0
     win.addEventListener('scroll', () => {
       const y = win.scrollY
+      // Hiding the bar makes the frame taller, which moves scrollY by itself near the bottom and would
+      // flip the bar straight back (flicker). Ignore the scroll events right after each flip.
+      if (Date.now() < lockUntil) { last = y; return }
       if (Math.abs(y - last) < 8) return
-      document.body.classList.toggle('header-tucked', y > last && y > 60)
+      const tuck = y > last && y > 60
+      if (tuck !== document.body.classList.contains('header-tucked')) {
+        document.body.classList.toggle('header-tucked', tuck)
+        lockUntil = Date.now() + 350
+      }
       last = y
     }, { passive: true })
   })
