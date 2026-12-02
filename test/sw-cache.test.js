@@ -69,7 +69,7 @@ function offlineFetch(file, url, cachedUrls) {
     open: async () => ({ put: async () => {} }),
   }
   const fetch = () => Promise.reject(new TypeError('offline'))
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), { self, caches, fetch, URL })
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), { self, caches, fetch, URL, setTimeout: () => {} })
   let out
   handlers.fetch({ request: { method: 'GET', mode: 'navigate', url }, respondWith: (p) => { out = p } })
   return out
@@ -99,4 +99,19 @@ test('habits service worker leaves other sites\' requests alone', () => {
   assert.strictEqual(handled('https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/4.png'), false)
   assert.strictEqual(handled('https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/4.png'), false)
   assert.strictEqual(handled('https://tracker.example/icons/icon-192.png'), true)
+})
+
+// A slow network (busy deploy) froze embedded Jobs pages until a refresh: after 4 s the worker
+// now shows the cached copy and lets the network answer refresh the cache.
+test('a page that is slow to load falls back to its cached copy after 4 seconds', async () => {
+  const handlers = {}
+  const self = { addEventListener: (t, fn) => { handlers[t] = fn }, skipWaiting() {}, clients: { claim() {} } }
+  let fire
+  const caches = { match: async (r) => 'CACHED ' + r.url, open: async () => ({ put: async () => {} }) }
+  const fetch = () => new Promise(() => {})
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), { self, caches, fetch, URL, setTimeout: (fn, ms) => { assert.strictEqual(ms, 4000); fire = fn } })
+  let out
+  handlers.fetch({ request: { method: 'GET', mode: 'navigate', url: 'https://t.example/jobs/applications.html' }, respondWith: (p) => { out = p } })
+  fire()
+  assert.strictEqual(await out, 'CACHED https://t.example/jobs/applications.html')
 })

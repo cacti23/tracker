@@ -27,14 +27,18 @@ self.addEventListener('fetch', (e) => {
   if (new URL(e.request.url).pathname.startsWith('/_vercel/')) return;
   // HTML/JS: network-first so new deploys show immediately; cache is the offline fallback
   if (e.request.mode === 'navigate' || e.request.url.endsWith('.html') || e.request.url.endsWith('.js')) {
+    // A slow network (a busy deploy, bad signal) must not freeze an embedded page: after 4 s, show the
+    // cached copy if there is one. The network answer still lands in the cache for next time.
+    const net = fetch(e.request).then((res) => {
+      if (res && res.status === 200) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+      }
+      return res;
+    });
+    const slow = new Promise((resolve) => setTimeout(() => caches.match(e.request).then((hit) => hit ? resolve(hit) : net.then(resolve, () => resolve(undefined))), 4000));
     e.respondWith(
-      fetch(e.request).then((res) => {
-        if (res && res.status === 200) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return res;
-      }).catch(() => caches.match(e.request).then((hit) => {
+      Promise.race([net, slow]).then((r) => r || net).catch(() => caches.match(e.request).then((hit) => {
         // The first visit to "/" runs before this worker controls the page, so only the
         // precached index.html is stored, not "/": serve it for a folder URL offline.
         if (hit || !new URL(e.request.url).pathname.endsWith('/')) return hit;
