@@ -80,12 +80,24 @@ test('the dashboard and global search render without throwing', () => {
   assert.doesNotThrow(() => evalIn(sandbox, "searchGlobalQuestions('two sum')"), 'searchGlobalQuestions() threw')
 })
 
-test('Google sidebar entry opens in-pane: loadGoogle() shows #view-google and embeds the onsite log (no tab row for one page)', () => {
+test('Google sidebar entry opens in-pane: loadGoogle() shows #view-google and embeds the onsite log, with a tab for Topics by company', () => {
   const { sandbox, getElement } = loadAppWithDom()
   evalIn(sandbox, 'loadGoogle()')
-  assert.equal(getElement('google-tabs').innerHTML, '', 'one page needs no tab row')
+  assert.match(getElement('google-tabs').innerHTML, /Topics by company/, 'two pages show a tab row')
   assert.equal(getElement('google-frame').getAttribute('src') || evalIn(sandbox, 'GOOGLE_TABS[0].src'), 'google/google-onsite-log.html')
   assert.equal(evalIn(sandbox, 'currentGoogleTab'), 'log')
+})
+
+test('Topics by company: the tab page, its script and every company row use the same topic keys', () => {
+  const fs = require('fs'), path = require('path')
+  const dir = path.join(__dirname, '..', 'google')
+  assert.ok(fs.existsSync(path.join(dir, 'company-topics.html')))
+  const data = JSON.parse(fs.readFileSync(path.join(dir, 'company-topics.json'), 'utf8'))
+  const keys = data.topics.map(t => t.key).sort()
+  for (const c of data.companies) {
+    assert.deepEqual(Object.keys(c.counts).sort(), keys, c.name + ' counts every topic')
+    assert.ok(c.reports > 0 && Object.values(c.counts).every(n => n <= c.reports), c.name + ' counts fit its report total')
+  }
 })
 
 test('Papers sidebar entry opens in-pane: loadPapers() shows #view-papers and embeds papers/paper-club.html', () => {
