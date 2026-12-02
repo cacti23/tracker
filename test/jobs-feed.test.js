@@ -5,6 +5,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('fs')
 const path = require('path')
+const vm = require('vm')
 const { normalize, roleFit, keep, build, rss } = require('../scripts/fetch-jobs')
 const { loadAppWithDom, evalIn } = require('./load-app')
 const { startServer, openBrowser, SKIP } = require('./prod-server')
@@ -204,4 +205,22 @@ test('Apply toolkit page is in the Jobs sidebar and only links to https sources'
   assert.doesNotMatch(page, /utm_source|http:\/\//)
   for (const m of page.matchAll(/<a [^>]*href="(https:[^"]+)"[^>]*>/g)) assert.match(m[0], /rel="noopener noreferrer"/, m[1])
   assert.match(page, /Never pay/)
+})
+
+test('Today page: lists fresh India roles that are not saved, India-first, and links to the live post', () => {
+  const t = fs.readFileSync(path.join(ROOT, 'jobs', 'today.js'), 'utf8')
+  const sandbox = { window: {}, localStorage: { getItem: () => null, setItem() {} }, document: { getElementById: () => ({ addEventListener() {} }) }, LocalDate: { key: () => '2026-12-02' } }
+  sandbox.window.fetch = () => new Promise(() => {})
+  vm.runInNewContext(t, sandbox)
+  const { newRoles } = sandbox.window.__today
+  const now = Date.parse('2026-12-02T12:00:00Z')
+  const job = (title, where, hoursOld, extra) => Object.assign({ company: 'Co', title, url: 'https://x/' + title, where, roleFit: 'Backend', posted: new Date(now - hoursOld * 3600000).toISOString() }, extra)
+  const feed = { jobs: [job('onsite', 'on', 5), job('remote', 'in', 20), job('old', 'in', 200), job('verify', 'ww', 2), job('saved', 'in', 3), job('misc', 'in', 2, { roleFit: 'Mobile' })] }
+  const out = newRoles(feed, { a: { url: 'https://x/saved' } }, now).map(x => x.j.title)
+  assert.deepEqual(out, ['remote', 'onsite', 'misc'])
+})
+test('Today page is the first Jobs sidebar entry', () => {
+  const hub = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+  assert.ok(hub.indexOf('id="nav-jobtoday"') > hub.indexOf('Jobs · daily') && hub.indexOf('id="nav-jobtoday"') < hub.indexOf('id="nav-jobfeed"'))
+  assert.match(fs.readFileSync(path.join(ROOT, 'js', 'notebook', 'views.js'), 'utf8'), /jobtoday:\s*\{[^\n]*jobs\/today\.html/)
 })

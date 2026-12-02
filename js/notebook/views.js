@@ -79,6 +79,7 @@ const EMBEDS = {
   howto:      { view: 'view-page',    frame: 'page-frame',    title: '📖 How to use Interview Prep Hub', src: 'dsa/how-to-use.html' },
   jobs:       { view: 'view-page',    frame: 'page-frame',    title: '🔎 Job sites',    src: 'jobs/jobs.html', hub: 'jobs' },
   applications: { view: 'view-page',  frame: 'page-frame',    title: '📋 My applications', src: 'jobs/applications.html', hub: 'jobs' },
+  jobtoday:   { view: 'view-page',    frame: 'page-frame',    title: '☀️ Today',        src: 'jobs/today.html', hub: 'jobs' },
   jobfeed:    { view: 'view-page',    frame: 'page-frame',    title: '📡 Fresh feed',   src: 'jobs/feed.html', hub: 'jobs' },
   jobtools:   { view: 'view-page',    frame: 'page-frame',    title: '🧰 Job tools',    src: 'jobs/tools.html', hub: 'jobs' },
   apply:      { view: 'view-page',    frame: 'page-frame',    title: '✍ Apply toolkit', src: 'jobs/apply.html', hub: 'jobs' },
