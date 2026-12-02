@@ -95,23 +95,14 @@ test('the watchlist names real systems, and the workflow refreshes every 3 hours
 
 test('all Jobs pages share one accessible navigation with one current page', () => {
   const pages = ['jobs.html','feed.html','applications.html','companies.html','inventory.html','tools.html']
-  for (const page of pages) {
-    const html = fs.readFileSync(path.join(ROOT, 'jobs', page), 'utf8')
-    assert.match(html, /<nav class="jobs-nav" aria-label="Jobs pages">/, page)
-    assert.equal((html.match(/aria-current="page"/g) || []).length, 1, page)
-    const links = [...html.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]).filter(h => /feed\.html|applications\.html|companies\.html|inventory\.html|jobs\.html#sources|tools\.html|how-to-use\.html#jobs/.test(h))
-    assert.deepEqual(links, ['feed.html','applications.html','companies.html','inventory.html','jobs.html#sources','tools.html','../dsa/how-to-use.html#jobs'], page)
-  }
-})
-
-test('all Jobs pages share one accessible navigation with one current page', () => {
-  const pages = ['jobs.html','feed.html','applications.html','companies.html','inventory.html','tools.html']
   const expected = ['feed.html','applications.html','companies.html','inventory.html','jobs.html#sources','tools.html','../dsa/how-to-use.html#jobs']
   for (const page of pages) {
     const html = fs.readFileSync(path.join(ROOT, 'jobs', page), 'utf8')
     assert.match(html, /<nav class="jobs-nav" aria-label="Jobs pages">/, page)
     assert.equal((html.match(/aria-current="page"/g) || []).length, 1, page)
-    const nav = html.match(/<nav class="jobs-nav"[\\s\\S]*?<\\/nav>/)?.[0] || ''
+    const start = html.indexOf('<nav class="jobs-nav"')
+    const end = html.indexOf('</nav>', start) + 6
+    const nav = html.slice(start, end)
     const links = [...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1])
     assert.deepEqual(links, expected, page)
   }
