@@ -15,16 +15,22 @@ global.window = global.window || {}
 require(path.join(ROOT, 'jobs', 'tools.js'))
 const { readLocation } = global.window.JobTools
 
-const NOT_TARGET = /\b(manager|director|principal|staff|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
+const NOT_TARGET = /\b(manager|director|principal|staff|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions engineer|sales engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
 function roleFit(title) {
-  const t = String(title || '')
+  // "Member of Technical Staff" is an engineering title: hide the word "staff" before the exclusions run.
+  const t = String(title || '').replace(/technical staff/ig, 'mts')
   if (NOT_TARGET.test(t)) return null
-  if (/\b(full[ -]?stack)\b/i.test(t)) return { category: 'Full-stack', reason: 'Title explicitly matches full-stack engineering.' }
-  if (/\b(back[ -]?end|backend)\b|\bnode(?:\.js)? (?:engineer|developer)\b|\btypescript developer\b/i.test(t)) return { category: 'Backend', reason: 'Title explicitly matches backend or Node.js/TypeScript engineering.' }
-  if (/\b(front[ -]?end|frontend|react engineer)\b/i.test(t)) return { category: 'Frontend', reason: 'Title explicitly matches frontend/React engineering.' }
-  if (/\b(product engineer)\b/i.test(t)) return { category: 'Product engineering', reason: 'Product engineering is adjacent to full-stack work; review the stack.' }
-  if (/\b(platform engineer)\b/i.test(t)) return { category: 'Platform (adjacent)', reason: 'Platform engineering may fit backend experience; review infrastructure requirements.' }
-  if (/\b(software development engineer|software engineer|software developer|sde\s*(?:[123]|i{1,3})?|swe\s*(?:[123]|i{1,3})?)\b/i.test(t)) return { category: 'Software engineering', reason: 'General software-engineering title; inspect the role description and level for fit.' }
+  if (/\bforward[ -]deployed\b/i.test(t)) return { category: 'Forward-deployed', reason: 'Forward-deployed engineering: customer-facing software role; review the scope.' }
+  if (/\bfull[ -]?stack\b/i.test(t)) return { category: 'Full-stack', reason: 'Title explicitly matches full-stack engineering.' }
+  if (/\b(ai|a\.i\.|ml|machine learning|llm|genai|generative ai|applied scientist|research engineer|deep learning|nlp|computer vision)\b/i.test(t)) return { category: 'AI / ML', reason: 'AI/ML engineering title; check how much is research vs product code.' }
+  if (/\bback[ -]?end\b|\bnode(?:\.js)? (?:engineer|developer)\b|\b(?:java|python|golang|go|ruby|rust|scala|kotlin|c\+\+|\.net|php) (?:engineer|developer)\b|\btypescript developer\b|\bdistributed systems\b/i.test(t)) return { category: 'Backend', reason: 'Title matches backend or language-specific server-side engineering.' }
+  if (/\bfront[ -]?end\b|\breact(?:\.js)? (?:engineer|developer)\b|\bweb (?:engineer|developer)\b|\bui engineer\b/i.test(t)) return { category: 'Frontend', reason: 'Title matches frontend or web engineering.' }
+  if (/\b(mobile|android|ios|flutter|react native)\b/i.test(t)) return { category: 'Mobile', reason: 'Title matches mobile engineering.' }
+  if (/\bdata (?:engineer|platform|infrastructure)\b/i.test(t)) return { category: 'Data', reason: 'Data engineering title; check the stack.' }
+  if (/\b(platform|infrastructure|cloud|systems?) (?:engineer|developer)\b/i.test(t)) return { category: 'Infra / Platform', reason: 'Platform or infrastructure engineering; may fit backend experience.' }
+  if (/\b(security|application security|appsec) (?:engineer|developer)\b/i.test(t)) return { category: 'Security', reason: 'Security engineering title; check the scope.' }
+  if (/\bproduct engineer\b|\bfounding engineer\b/i.test(t)) return { category: 'Product engineering', reason: 'Product or founding engineering; review the stack.' }
+  if (/\b(?:software|member of technical staff|mts)\b|\bsde\s*(?:[123]|i{1,3})?\b|\bswe\s*(?:[123]|i{1,3})?\b|\b(?:engineer|developer|programmer)\b/i.test(t)) return { category: 'Software engineering', reason: 'General engineering title; inspect the role description and stack.' }
   return null
 }
 const REMOTE_LEAD = /\b(remote|work from home|wfh|distributed|worldwide|world-wide|anywhere|apac|asia(?:-pacific)?)\b/i
