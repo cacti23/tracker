@@ -120,6 +120,26 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(base + '/jobs/feed.html')
+    const mobileNav = await page.$eval('.jobs-nav a', links => links.map(a => {
+      const r = a.getBoundingClientRect()
+      return { href: a.getAttribute('href'), visible: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth }
+    }))
+    assert.deepEqual(mobileNav.map(x => x.href), ['feed.html','applications.html','companies.html','inventory.html','jobs.html#sources','tools.html','../dsa/how-to-use.html#jobs'])
+    assert.ok(mobileNav.every(x => x.visible), 'all Jobs navigation links fit within the 390px viewport')
+    for (const [href, expected] of [
+      ['applications.html', '/jobs/applications.html'],
+      ['companies.html', '/jobs/companies.html'],
+      ['inventory.html', '/jobs/inventory.html'],
+      ['jobs.html#sources', '/jobs/jobs.html#sources'],
+      ['tools.html', '/jobs/tools.html'],
+      ['../dsa/how-to-use.html#jobs', '/dsa/how-to-use.html#jobs']
+    ]) {
+      await page.goto(base + '/jobs/feed.html')
+      await page.click('.jobs-nav a[href="' + href + '"]')
+      assert.equal(await page.evaluate(() => location.pathname + location.hash), expected, href)
+    }
     const now = new Date().toISOString()
     const feed = build([{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Gamma', ats: 'ashby' }, { name: 'Down', ats: 'greenhouse' }], [{ data: GH }, { data: LEVER }, { data: ASHBY }, { error: 'HTTP 404' }], null, now)
     await page.route('**/jobs/feed.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(feed) }))
