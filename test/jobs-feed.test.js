@@ -48,15 +48,17 @@ test('role matching focuses on full-stack, backend and frontend SWE titles', () 
   assert.equal(roleFit('Junior Software Engineer'), null)
 })
 
-test('only target roles with explicit India eligibility are kept', () => {
+test('India roles stay in the main feed and ambiguous remote roles are opt-in worldwide leads', () => {
   const kept = [...normalize('greenhouse', GH), ...normalize('lever', LEVER), ...normalize('ashby', ASHBY)].map(keep).filter(Boolean)
   assert.deepEqual(kept.map(j => [j.title, j.where]), [
     ['Senior Software Engineer, Backend', 'on'],
     ['Software Engineer', 'on'],
     ['Backend Engineer', 'on'],
     ['Full Stack Developer', 'in'],
+    ['Platform Engineer', 'ww'],
     ['Full Stack Engineer', 'in']
   ])
+  assert.match(kept.find(j => j.where === 'ww').locationEvidence, /APAC/)
 })
 
 test('the feed is newest first, keeps first-seen times, and survives a company that fails', () => {
@@ -67,6 +69,9 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
   assert.equal(feed.jobs.find(j => j.url.endsWith('/a')).firstSeen, '2026-11-27T01:00:00Z')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/b')).firstSeen, '2026-11-29T09:00:00Z')
   assert.deepEqual(feed.sources.map(s => s.ok), [true, true, false])
+  assert.equal(feed.sources[0].notTarget, 1)
+  assert.equal(feed.sources[0].notIndia, 1)
+  assert.equal(feed.sources[0].worldwide, 0)
   const xml = rss(feed, 'https://example.com/')
   assert.match(xml, /<item><title>Acme: Senior Software Engineer, Backend \(🏢 India on-site\)<\/title>/)
   assert.doesNotMatch(xml, /Remote - US/)
@@ -74,7 +79,8 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
 
 test('the watchlist names real systems, and the workflow refreshes every 3 hours without a vNNN commit', () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
-  assert.ok(list.length >= 40, 'expanded watchlist covers saved ATS employers')
+  assert.ok(list.length >= 35, 'expanded watchlist covers saved ATS employers')
+  assert.ok(!list.some(c => ['RevenueCat','Quantinuum','Dream11','Upstox','Deno','Whatnot','LMArena'].includes(c.name)), 'known 404 boards are retired until re-verified')
   const keys = list.map(c => c.ats + ':' + c.token.toLowerCase())
   assert.equal(new Set(keys).size, keys.length, 'no duplicate ATS boards')
   for (const c of list) assert.ok(['greenhouse', 'lever', 'ashby'].includes(c.ats) && c.name && c.token, JSON.stringify(c))
@@ -82,6 +88,17 @@ test('the watchlist names real systems, and the workflow refreshes every 3 hours
   assert.match(wf, /cron: '17 \*\/3 \* \* \*'/)
   assert.match(wf, /node scripts\/fetch-jobs\.js/)
   assert.doesNotMatch(wf, /git commit -m "v\d/, 'a vNNN bot commit would break the footer-version check')
+})
+
+test('all Jobs pages share one accessible navigation with one current page', () => {
+  const pages = ['jobs.html','feed.html','applications.html','companies.html','inventory.html','tools.html']
+  for (const page of pages) {
+    const html = fs.readFileSync(path.join(ROOT, 'jobs', page), 'utf8')
+    assert.match(html, /<nav class="jobs-nav" aria-label="Jobs pages">/, page)
+    assert.equal((html.match(/aria-current="page"/g) || []).length, 1, page)
+    const links = [...html.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]).filter(h => /feed\.html|applications\.html|companies\.html|inventory\.html|jobs\.html#sources|tools\.html|how-to-use\.html#jobs/.test(h))
+    assert.deepEqual(links, ['feed.html','applications.html','companies.html','inventory.html','jobs.html#sources','tools.html','../dsa/how-to-use.html#jobs'], page)
+  }
 })
 
 test('Fresh feed opens in the Jobs notebook', () => {
@@ -106,7 +123,14 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     await page.waitForSelector('#feed tbody tr')
     assert.equal(await page.$$eval('#feed tbody tr', r => r.length), 5)
     assert.match(await page.textContent('#feed tbody tr'), /🆕/)
-    assert.match(await page.textContent('#source-health'), /Acme/)
+    assert.match(await page.textContent('#feed-meta'), /Checked · 3\/3 sources OK/)
+    assert.match(await page.textContent('#source-health'), /All watched sources responded/)
+    assert.match(await page.textContent('#feed tbody tr:first-child'), /Why shown/)
+    assert.equal(await page.$eval('#feed tbody tr', r => r.length), 5, 'worldwide lead is off by default')
+    await page.click('#worldwide-filter button')
+    assert.equal(await page.$eval('#feed tbody tr', r => r.length), 6, 'worldwide lead appears only after opt-in')
+    assert.match(await page.textContent('#feed tbody tr'), /check India eligibility/)
+    await page.click('#worldwide-filter button')
     assert.equal(await page.evaluate(() => window.__feed.effectiveWhere({ where: 'ww', location: 'Remote worldwide, India excluded' })), null)
     assert.equal(await page.evaluate(() => window.__feed.effectiveWhere({ where: 'in', location: 'Remote India not available' })), null)
     await page.click('#feed tbody tr:first-child button.save-job')
