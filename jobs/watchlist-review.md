@@ -100,3 +100,7 @@ Search results surfaced India-based engineering openings for the following compa
 These are leads, not verified watchlist sources. The existing candidates and their prior reasons remain documented above. Re-run against each company's official careers link and supported public API when direct network access is available.
 
 **Outcome:** 0 companies added; `jobs/watchlist.json` unchanged. Verification remains untested for these candidates; no HTTP status or India-role count is claimed.
+
+## Added 2026-12-02 from the seed-list verify run (v689)
+
+The manual "verify boards" run (GitHub Actions run 46858498656) tested 504 candidates on Greenhouse, Lever and Ashby. These 14 returned HTTP 200 and had at least one India target job: Axicorp (5), ChargePoint (6), Cowbell (1), DISCO (1), Graphcore (17), Gruve (3), iCapital (6), Mediabrands (2), Picarro (1), StarTree (2), Syndigo (3), Veeam (8), Xometry (3), Zocdoc (3). Full table: `jobs/verified-candidates.md` on branch verify-boards-46858498656. Counts are one run on 2026-12-02. Mediabrands is an advertising group, so its 2 roles may be marketing technology; the feed's role filter decides.

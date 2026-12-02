@@ -44,6 +44,8 @@ test('embedded page: no outer scroll, frame clears the bar, and fills the bottom
     await page.click('.hub-tabs button[data-mode="sd"]')
     const frame = page.frameLocator('#sysdesign-frame')
     await frame.locator('body').waitFor()
+    // A page's load resets the tucked bar (v688), so let the frame finish loading before tucking it by hand.
+    await page.waitForFunction(() => [...document.querySelectorAll('iframe')].find(i => i.offsetParent)?.contentDocument?.readyState === 'complete')
     const measure = () => page.evaluate(() => {
       const fr = [...document.querySelectorAll('iframe')].find(i => i.offsetParent)
       return { docH: document.documentElement.scrollHeight, frameBottom: fr.getBoundingClientRect().bottom, dockBottom: document.getElementById('study-tools').getBoundingClientRect().bottom }
