@@ -72,6 +72,9 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
   assert.equal(feed.sources[0].notTarget, 1)
   assert.equal(feed.sources[0].notIndia, 1)
   assert.equal(feed.sources[0].worldwide, 0)
+  assert.equal(feed.sources[0].notTarget, 1)
+  assert.equal(feed.sources[0].notIndia, 1)
+  assert.equal(feed.sources[0].worldwide, 0)
   const xml = rss(feed, 'https://example.com/')
   assert.match(xml, /<item><title>Acme: Senior Software Engineer, Backend \(🏢 India on-site\)<\/title>/)
   assert.doesNotMatch(xml, /Remote - US/)
@@ -98,6 +101,19 @@ test('all Jobs pages share one accessible navigation with one current page', () 
     assert.equal((html.match(/aria-current="page"/g) || []).length, 1, page)
     const links = [...html.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]).filter(h => /feed\.html|applications\.html|companies\.html|inventory\.html|jobs\.html#sources|tools\.html|how-to-use\.html#jobs/.test(h))
     assert.deepEqual(links, ['feed.html','applications.html','companies.html','inventory.html','jobs.html#sources','tools.html','../dsa/how-to-use.html#jobs'], page)
+  }
+})
+
+test('all Jobs pages share one accessible navigation with one current page', () => {
+  const pages = ['jobs.html','feed.html','applications.html','companies.html','inventory.html','tools.html']
+  const expected = ['feed.html','applications.html','companies.html','inventory.html','jobs.html#sources','tools.html','../dsa/how-to-use.html#jobs']
+  for (const page of pages) {
+    const html = fs.readFileSync(path.join(ROOT, 'jobs', page), 'utf8')
+    assert.match(html, /<nav class="jobs-nav" aria-label="Jobs pages">/, page)
+    assert.equal((html.match(/aria-current="page"/g) || []).length, 1, page)
+    const nav = html.match(/<nav class="jobs-nav"[\\s\\S]*?<\\/nav>/)?.[0] || ''
+    const links = [...nav.matchAll(/<a href="([^"]+)"/g)].map(m => m[1])
+    assert.deepEqual(links, expected, page)
   }
 })
 
