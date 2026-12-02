@@ -122,7 +122,8 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     page.on('pageerror', e => errors.push(e.message))
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(base + '/jobs/feed.html')
-    const mobileNav = await page.$eval('.jobs-nav a', links => Array.from(links).map(a => {
+    await page.waitForSelector('.jobs-nav a')
+    const mobileNav = await page.evaluate(() => Array.from(document.querySelectorAll('.jobs-nav a')).map(a => {
       const r = a.getBoundingClientRect()
       return { href: a.getAttribute('href'), visible: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth }
     }))
