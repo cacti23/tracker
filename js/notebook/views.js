@@ -32,9 +32,10 @@ function _restoreView() {
 }
 
 // ─── GOOGLE (in-pane, same layout as a topic: header title + tab pills + content) ───
-// One page now: the sources live in an accordion at the top of the log. The tab row only shows with 2+ tabs.
+// The sources live in an accordion at the top of the log. The tab row only shows with 2+ tabs.
 const GOOGLE_TABS = [
-  { key: 'log', label: '📓 Onsite Log', src: 'google/google-onsite-log.html' }
+  { key: 'log', label: '📓 Onsite Log', src: 'google/google-onsite-log.html' },
+  { key: 'topics', label: '📊 Topics by company', src: 'google/company-topics.html' }
 ]
 let currentGoogleTab = 'log'
 function loadGoogle(tab) {
