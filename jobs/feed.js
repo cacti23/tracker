@@ -1,4 +1,4 @@
-// 📡 Fresh feed: only target software roles with explicit India location eligibility.
+// 📡 Fresh feed: India-eligible target roles plus opt-in worldwide remote leads.
 (function () {
   'use strict'
   const SEEN_KEY = 'jobs-feed-last-visit-v1'
