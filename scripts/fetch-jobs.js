@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 📡 Jobs feed (Phase 3, Adi 2026-11-29): reads the open roles of the companies in
 // jobs/watchlist.json straight from their hiring systems' public job APIs (Greenhouse, Lever,
-// Ashby), keeps target software roles only when India is explicitly named in the location (same rules as the
+// Ashby), keeps India-eligible target roles and separately marks remote worldwide leads for manual country verification (same rules as the
 // 📍 Location reader), and writes jobs/feed.json plus jobs/feed.xml (RSS, for instant alerts in
 // any feed reader). Run by .github/workflows/jobs-feed.yml every 3 hours; locally: node scripts/fetch-jobs.js
 // The source is the employer's ATS; this removes board reposts. A job remains only while the ATS
@@ -97,8 +97,8 @@ function rss(feed, site) {
   const x = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]))
   const where = { ww: '🌍 Remote worldwide', in: '🇮🇳 Remote India', on: '🏢 India on-site' }
   return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel>' +
-    '<title>Interview Prep Hub: fresh jobs you can take from India</title><link>' + x(site) + '</link>' +
-    '<description>Engineering roles straight from company hiring systems: remote worldwide, remote India, India on-site.</description>' +
+    '<title>Interview Prep Hub: India-eligible jobs and worldwide leads to verify</title><link>' + x(site) + '</link>' +
+    '<description>Engineering roles from company hiring systems: India-eligible openings plus worldwide remote leads that need country-eligibility checks.</description>' +
     '<lastBuildDate>' + new Date(feed.updated).toUTCString() + '</lastBuildDate>' +
     feed.jobs.slice(0, 100).map(j => '<item><title>' + x(j.company + ': ' + j.title + ' (' + where[j.where] + ')') + '</title>' +
       '<link>' + x(j.url) + '</link><guid isPermaLink="true">' + x(j.url) + '</guid>' +
