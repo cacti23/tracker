@@ -226,3 +226,9 @@ test('Today page is the first Jobs sidebar entry', () => {
   assert.ok(hub.indexOf('id="nav-jobtoday"') > hub.indexOf('Jobs · daily') && hub.indexOf('id="nav-jobtoday"') < hub.indexOf('id="nav-jobfeed"'))
   assert.match(fs.readFileSync(path.join(ROOT, 'js', 'notebook', 'views.js'), 'utf8'), /jobtoday:\s*\{[^\n]*jobs\/today\.html/)
 })
+
+test('the find-companies Cline workflow keeps its accuracy gates', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.clinerules', 'workflows', 'find-companies.md'), 'utf8')
+  for (const gate of [/Never invent a token/, /Drop it unless the status is 200/, /Never add a row I did not approve/, /Merge it\?/, /verify boards/, /NOT OPENED/]) assert.match(wf, gate)
+  assert.doesNotMatch(wf, /ghp_|gho_|github_pat_/, 'no tokens in a public repo')
+})
