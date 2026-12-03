@@ -71,6 +71,11 @@ function click(starting) { if (set().clickSound) tone(starting ? 660 : 440, 0, 0
 function toggle() {
   audio()
   const s = st(), now = Date.now(), starting = s.status !== 'running'
+  // A focus block always counts toward a task: a deleted or finished pick gives way to the newest open one.
+  if (starting && s.mode === 'focus') {
+    const pick = C.pickTask(tasks(), load(K.active, null))
+    if (pick && pick !== load(K.active, null)) { save(K.active, pick); drawTasks() }
+  }
   click(starting)
   write(starting ? C.start(s, set(), now) : C.pause(s, set(), now))
 }
@@ -253,7 +258,7 @@ function saveEditor(li) {
   if (li.dataset.id === 'new') {
     const id = 't' + Date.now().toString(36)
     list.push({ id, title, est, act: 0, done: false, note })
-    if (!load(K.active, null)) save(K.active, id)
+    save(K.active, id) // a new task is today's task, so it is the one picked
   } else Object.assign(list.find(x => x.id === li.dataset.id) || {}, { title, est, note })
   save(K.tasks, list)
   editing = null
@@ -270,7 +275,12 @@ $('task-list').addEventListener('click', e => {
     else if (act === 'note') e.target.outerHTML = '<textarea placeholder="Some notes..."></textarea>'
     else if (act === 'cancel') { editing = null; drawTasks() }
     else if (act === 'save') saveEditor(li)
-    else if (act === 'delete') { save(K.tasks, tasks().filter(t => t.id !== id)); editing = null; drawTasks() }
+    else if (act === 'delete') {
+      const rest = tasks().filter(t => t.id !== id)
+      save(K.tasks, rest)
+      if (load(K.active, null) === id) save(K.active, C.pickTask(rest, null))
+      editing = null; drawTasks()
+    }
     return
   }
   const list = tasks(), t = list.find(x => x.id === id); if (!t) return
@@ -365,3 +375,10 @@ window.addEventListener('storage', e => { if (e.key && e.key.startsWith('focus-'
 document.addEventListener('pointerdown', audio, { once: true })
 draw()
 drawTasks()
+// One-off (Adi, 2026-12-03): that day's first blocks ran with no task picked, so "3 Dec" showed 0.
+// Credits them once (the task keeps a mark). Safe to delete after December 2026.
+function repairDec3() {
+  const fixed = C.creditUntagged(tasks(), log(), '2026-12-03', '3 Dec', 'fix-3dec')
+  if (fixed) { save(K.tasks, fixed); drawTasks() }
+}
+if (navigator.locks) navigator.locks.request('focus-timer-end', repairDec3); else repairDec3()

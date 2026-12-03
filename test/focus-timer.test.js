@@ -302,3 +302,26 @@ test('the tab icon is red while focus runs, green in a break, grey otherwise', (
   assert.match(js, /ICON_FILL = \{ focus: '#e5484d', short: '#30a46c', long: '#12a594', off: '#8b8d98' \}/)
   assert.match(js, /document\.querySelector\('link\[rel=icon\]'\)\.href = 'data:image\/svg\+xml,'/)
 })
+
+test('Start always has a task: a missing or finished pick falls back to the newest open task', () => {
+  const list = [{ id: 'a', done: true }, { id: 'b', done: false }, { id: 'c', done: false }]
+  assert.equal(C.pickTask(list, 'b'), 'b', 'a valid pick stays')
+  assert.equal(C.pickTask(list, 'gone'), 'c', 'a deleted pick falls back to the newest open task')
+  assert.equal(C.pickTask(list, 'a'), 'c', 'a finished pick too')
+  assert.equal(C.pickTask([{ id: 'a', done: true }], null), null, 'no open task, no pick')
+})
+
+test('blocks logged with no task are credited once to the named task', () => {
+  const log = [
+    { id: 'f1', type: 'focus', d: '2026-12-03', min: 25, done: true },
+    { id: 'f2', type: 'focus', d: '2026-12-03', min: 25, done: true, task: '3 Dec' },
+    { id: 'f3', type: 'focus', d: '2026-12-03', min: 12, done: false },
+    { id: 'f4', type: 'focus', d: '2026-12-02', min: 25, done: true },
+    { id: 'f5', type: 'focus', d: '2026-12-03', min: 25, done: true },
+  ]
+  const tasks = [{ id: 't1', title: '3 Dec', est: 20, act: 1 }]
+  const fixed = plain(C.creditUntagged(tasks, log, '2026-12-03', '3 Dec', 'fix-3dec'))
+  assert.deepEqual([fixed[0].act, fixed[0]['fix-3dec']], [3, true], 'only finished, untagged blocks of that day count')
+  assert.equal(C.creditUntagged(fixed, log, '2026-12-03', '3 Dec', 'fix-3dec'), null, 'never twice')
+  assert.equal(C.creditUntagged([{ id: 'x', title: 'Other', act: 0 }], log, '2026-12-03', '3 Dec', 'fix-3dec'), null)
+})
