@@ -191,6 +191,25 @@ var FocusCore = (function () {
   }
   function hm(min) { return min >= 60 ? Math.floor(min / 60) + 'h ' + (min % 60) + 'm' : min + 'm' }
 
-  return { KEYS: KEYS, DEFAULTS: DEFAULTS, settings: settings, state: state, cleanLog: cleanLog, cleanTasks: cleanTasks, dur: dur, left: left, start: start, pause: pause,
+  // The task a focus block counts toward: the picked one while it exists and is open, else the
+  // newest open task. A deleted pick used to linger, so blocks went to no task at all.
+  function pickTask(tasks, activeId) {
+    var open = tasks.filter(function (t) { return !t.done })
+    if (open.some(function (t) { return t.id === activeId })) return activeId
+    return open.length ? open[open.length - 1].id : null
+  }
+
+  // One-off repair: credits a day's finished focus blocks that were logged with no task to the task
+  // with this title. The mark on the task (merged with it by sync) stops it from counting twice.
+  // Returns the new task list, or null when there is nothing to do.
+  function creditUntagged(tasks, log, d, title, mark) {
+    var hits = tasks.filter(function (t) { return t.title === title })
+    if (hits.length !== 1 || hits[0][mark]) return null
+    var n = log.filter(function (r) { return r.type === 'focus' && r.d === d && r.done && !r.task }).length
+    if (!n) return null
+    return tasks.map(function (t) { return t === hits[0] ? assign(t, { act: (t.act || 0) + n }, (function (o) { o[mark] = true; return o })({})) : t })
+  }
+
+  return { KEYS: KEYS, pickTask: pickTask, creditUntagged: creditUntagged, DEFAULTS: DEFAULTS, settings: settings, state: state, cleanLog: cleanLog, cleanTasks: cleanTasks, dur: dur, left: left, start: start, pause: pause,
     setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, report: report, clock: clock, hm: hm }
 })()
