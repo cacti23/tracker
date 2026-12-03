@@ -3584,6 +3584,28 @@ ORDER BY price</pre>
     <li><b class="hd">6️⃣ Shard: consider whether sharding is necessary</b>If yes, choose a shard key that matches your main access pattern.</li>
   </ul>
   <p>🖼️ The finished whiteboard is the <a href="#sd-dm-databases--where-it-shows-up-in-the-interview">sketch at the top of card ①</a>: Postgres with Posts, Users and Comments, their keys and indexes.</p>
+  <h5>🔑 Keep forever: the one-minute recap</h5>
+  <div class="tscroll"><table class="cidr-t ver-t wrap">
+    <tr><th>🧮 Formula</th><th>💻 Example</th></tr>
+    <tr><td>Per second = per day ÷ 86,400 · per month ÷ ~2.6M</td><td>5M/day ≈ 58/s · 50M/day ≈ 580/s · 100M/month ≈ 38/s</td></tr>
+    <tr><td>Cache misses = reads × (1 − hit rate)</td><td>Hit rate 95% → 80%: misses go 5% → 20%, <b>4×</b> the database load</td></tr>
+    <tr><td>Index size = rows × bytes per entry, then compare with RAM</td><td>2B rows × 40 B = 80 GB &gt; 64 GB RAM: it won't stay in memory</td></tr>
+    <tr><td>Shards = total data ÷ (disk × 50% fill)</td><td>100 TB ÷ (4 TB × 50%) = <b>50</b> shards</td></tr>
+    <tr><td>Polling waste = 1 − changes ÷ polls</td><td>5 changes in 800 polls → 1 − 5/800 ≈ <b>99.4%</b> wasted</td></tr>
+  </table></div>
+  <p class="bridge"><b>🧭 Rules.</b></p>
+  <ol>
+    <li>Access patterns decide the keys, indexes and shard key. Size for the working set, not the total.</li>
+    <li>Index: equality columns first, range or sort column last. The primary key is already an index.</li>
+    <li>Normalize first; denormalize only for a measured read. "Should it change when the source changes?" No → snapshot it.</li>
+    <li>Content others depend on → soft delete + purge, not CASCADE.</li>
+    <li>Writes fit but storage doesn't → shard by the main read (food delivery → by city). A second read pattern → a lookup table.</li>
+    <li>Connect timeout → safe to retry. Read timeout on a write → it may have happened, so use a UNIQUE idempotency key (or check first).</li>
+    <li>Rare changes + constant reads → push instead of polling: write the database, then publish, then SSE to clients; keep the latest value in Redis.</li>
+    <li>Too many connections → a pooler (PgBouncer, RDS Proxy).</li>
+  </ol>
+  <p class="bridge"><b>🔢 Numbers.</b> RAM ~100 ns · SSD read ~0.1 ms · same-datacenter hop ~0.5 ms · Redis GET ~0.5–1 ms · indexed Postgres query ~1–5 ms · cross-continent ~150 ms. One Postgres primary ≈ 10–20k writes/s · one DynamoDB partition ≈ 1,000 writes/s · MongoDB document ≤ 16 MB. More in <a href="#sd-num-hw">Numbers to Know</a>.</p>
+  <div class="warn"><b>⚠️ Traps</b><br>1️⃣ A foreign key doesn't stop duplicates; a UNIQUE on the pair does.<br>2️⃣ A time range as the shard key for live writes makes one hot shard (fine as a <i>partition</i> key for dropping old data).<br>3️⃣ A query that isn't on the shard key asks every shard (scatter-gather).</div>
 
   <div class="learned">
     <h4>🧠 Live Insights</h4>
