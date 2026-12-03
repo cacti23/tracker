@@ -5,7 +5,6 @@ const JOB_COMPANIES = [
   { n: 'Microsoft', where: 'on', city: 'Hyderabad, Bengaluru, Noida', u: 'https://jobs.careers.microsoft.com/global/en/search?lc=India' },
   { n: 'Amazon', where: 'on', city: 'Bengaluru, Hyderabad, Chennai', u: 'https://www.amazon.jobs/en/search?base_query=&loc_query=India' },
   { n: 'Atlassian', where: 'in', city: 'Bengaluru, remote in India', u: 'https://www.atlassian.com/company/careers/all-jobs' },
-  { n: 'Uber', where: 'on', city: 'Bengaluru, Hyderabad', u: 'https://jobs.uber.com/en/jobs/?location=IND' },
   { n: 'Adobe', where: 'on', city: 'Noida, Bengaluru', u: 'https://careers.adobe.com/' },
   { n: 'Salesforce', where: 'on', city: 'Hyderabad, Bengaluru', u: 'https://www.salesforce.com/company/careers/' },
   { n: 'Postman', where: 'on', city: 'Bengaluru', u: 'https://www.postman.com/company/careers/' },
@@ -24,7 +23,38 @@ const JOB_COMPANIES = [
   { n: 'Canonical', where: 'in', city: 'All remote', u: 'https://canonical.com/careers' },
   { n: 'Zapier', where: 'in', city: 'All remote', u: 'https://zapier.com/jobs' },
   { n: 'Doist', where: 'in', city: 'All remote', u: 'https://doist.com/careers' },
-  { n: 'Remote', where: 'in', city: 'All remote', u: 'https://remote.com/careers' }
+  { n: 'Remote', where: 'in', city: 'All remote', u: 'https://remote.com/careers' },
+
+  // 🤖 AI / ML focused companies
+  { n: 'OpenAI', where: 'in', city: 'All remote', u: 'https://openai.com/jobs' },
+  { n: 'Anthropic', where: 'in', city: 'All remote', u: 'https://www.anthropic.com/jobs' },
+  { n: 'Inflection AI', where: 'in', city: 'All remote', u: 'https://inflection.ai/careers' },
+  { n: 'DeepMind', where: 'in', city: 'London, UK (global hiring)', u: 'https://deepmind.com/careers' },
+
+  // ☁️ Cloud & Data platforms
+  { n: 'Snowflake', where: 'on', city: 'Bengaluru, Chicago, Dublin', u: 'https://snowflake.com/careers' },
+  { n: 'Databricks', where: 'on', city: 'Bengaluru, San Francisco', u: 'https://databricks.com/careers' },
+  { n: 'Cloudera', where: 'on', city: 'Bengaluru, Houston', u: 'https://www.cloudera.com/careers/' },
+  { n: 'Redis', where: 'on', city: 'Bengaluru, Fremont', u: 'https://redislabs.com/careers/' },
+
+  // 🎯 Developer tools & platforms
+  { n: 'Sentry', where: 'on', city: 'Bengaluru, Austin', u: 'https://sentry.io/careers/' },
+  { n: 'DataDog', where: 'on', city: 'Bengaluru, New York', u: 'https://www.datadoghq.com/careers/' },
+  { n: 'HashiCorp', where: 'in', city: 'All remote', u: 'https://www.hashicorp.com/jobs' },
+
+  // 🚗 Transportation & logistics tech
+  { n: 'Uber', where: 'on', city: 'Bengaluru, Hyderabad', u: 'https://jobs.uber.com/en/jobs/?location=IND' },
+  { n: 'Grab', where: 'in', city: 'Southeast Asia + remote', u: 'https://grab.com/careers' },
+
+  // 📱 Mobile & consumer tech
+  { n: 'Spotify', where: 'in', city: 'New York, London, remote', u: 'https://jobs.spotify.com/' },
+  { n: 'Netflix', where: 'in', city: 'Los Gatos, remote', u: 'https://jobs.netflix.com/' },
+
+  // 💰 Finance & fintech
+  { n: 'Stripe', where: 'on', city: 'Bengaluru, Dublin', u: 'https://stripe.com/careers' },
+
+  // 🏢 Enterprise software
+  { n: 'ServiceNow', where: 'on', city: 'Bengaluru', u: 'https://www.servicenow.com/careers/' },
 ]
 ;(function () {
   if (typeof document === 'undefined' || !document.getElementById('co-list')) return

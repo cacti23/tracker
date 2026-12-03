@@ -19,18 +19,44 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/fetch-jobs.js
-      # Not a vNNN message on purpose: test/footer-version.test.js only counts vNNN commits.
-      - run: |
-          if git diff --quiet -- jobs/feed.json jobs/feed.xml; then echo "no change"; exit 0; fi
+
+      - name: Run job feed fetcher
+        run: node scripts/fetch-jobs.js
+        timeout-minutes: 15
+
+      - name: Check for changes
+        id: changes
+        run: |
+          if git diff --quiet -- jobs/feed.json jobs/feed.xml; then
+            echo "no_change=true" >> $GITHUB_OUTPUT
+          else
+            echo "no_change=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit and push feed changes
+        if: steps.changes.outputs.no_change == 'false'
+        run: |
           git config user.name "jobs-feed bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add jobs/feed.json jobs/feed.xml
-          git commit -m "jobs feed: refresh"
+          TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          git commit -m "jobs feed: refresh ${TIMESTAMP}"
           git push
+
+      - name: Notify on completion
+        if: always()
+        run: |
+          if [ "${{ steps.changes.outputs.no_change }}" = "true" ]; then
+            echo "🟢 No job feed changes detected"
+          else
+            echo "🟡 Job feed updated successfully"
+          fi
