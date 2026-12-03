@@ -154,6 +154,8 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     assert.equal(await page.locator('.jobs-nav').count(), 0, 'standalone Jobs pages do not duplicate the hub sidebar')
     const now = new Date().toISOString()
     const feed = build([{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Gamma', ats: 'ashby' }, { name: 'Down', ats: 'greenhouse' }], [{ data: GH }, { data: LEVER }, { data: ASHBY }, { error: 'HTTP 404' }], null, now)
+    // The fixtures use fixed 2026-11 dates; the page's 7-day filter would hide them once they age. Keep them fresh.
+    for (const j of feed.jobs) j.posted = new Date(Date.now() - 86400000).toISOString()
     await page.route('**/jobs/feed.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(feed) }))
     await page.addInitScript(() => localStorage.setItem('jobs-feed-last-visit-v1', '2026-01-01T00:00:00Z'))
     await page.goto(base + '/jobs/feed.html')
