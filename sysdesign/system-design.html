@@ -3256,6 +3256,10 @@ GET /bookings/{id}
   <div class="rem"><b>✅ Remember</b> "SQL doesn't scale" is exaggerated. Modern SQL databases scale with read replicas, sharding, connection pooling and caching, and Facebook and Airbnb run on relational foundations. Scale comes from how you design around the database, not only which one you pick. <span class="aws">☁️ RDS read replicas · RDS Proxy for pooling</span></div>
   <p>🧰 <b>Example technologies include</b> PostgreSQL, MySQL and SQLite. <span class="aws">☁️ On AWS: RDS · Aurora</span></p>
   <p class="ana">🏫 A school register: the same fixed columns (roll no., name, class) for every student, and the roll number links each student to the marks sheet. </p>
+  <h5>👀 Read your own writes on replicas</h5>
+  <p class="bridge"><b>📖 What it is.</b> Replicas copy the primary a moment later (replica lag). A user who just saved something and reads from a replica can see the old value.</p>
+  <p class="bridge"><b>💻 Example.</b> Priya edits her bio and the page reloads from a replica 200 ms behind: her old bio shows. Fix: for a few seconds after a user writes, send <b>that user's</b> reads of their own data to the primary. Everyone else keeps reading replicas.</p>
+  <p class="ana">📝 You hand in a form and ask the same clerk to check it, not the branch office that gets the copy tomorrow.</p>
 
   <h4>📄 Document Databases</h4>
   <p class="bridge">JSON-like documents with a flexible schema. Instead of splitting data across tables, you nest related data inside one document. Here the same posts live inside the user:</p>
@@ -3278,6 +3282,7 @@ GET /bookings/{id}
     <li><b class="hd">🧬 Data modeling impact: embed and copy more, to avoid lookups across collections</b>You denormalize more aggressively: more storage and harder updates, in exchange for faster reads.</li>
   </ul>
   <div class="rem"><b>✅ Remember</b> Interviews keep functional requirements small and clear, so "evolving schemas" rarely come up. That removes the main reason for a document database. Consider one only if the interviewer says the data structure changes fast.</div>
+  <div class="warn"><b>⚠️ Watch out: one document has a size cap</b> MongoDB caps a document at <b>16 MB</b>. Embed every review inside a restaurant and a popular one with 50,000 reviews × ~1 KB = ~50 MB breaks the cap (and every read drags all of it). Embed small, bounded lists; put unbounded ones (reviews, comments) in their own collection with a <code>restaurant_id</code>.</div>
   <p class="ana">🗂️ One file folder per customer: everything about them is inside, easy to grab at once. But a fact copied into many folders must be fixed in every folder. </p>
   <p>🧰 <b>Example technologies include</b> MongoDB, Firestore and CouchDB. <span class="aws">☁️ On AWS: DocumentDB (MongoDB-compatible)</span></p>
 
@@ -3291,6 +3296,18 @@ GET /bookings/{id}
   <div class="seq" data-seq="kv-cache"></div>
   <p class="figcap">🖼️ The picture: 1. check cache, 2. if miss, check DB, and the cache "can contain a flattened document based on the query pattern". Steps ③ and ④ fill in the rest.</p>
   <p class="ana">🧥 A coat check: hand over ticket 42 and get coat 42 back, instantly. Ask "which coats are blue?" and the attendant can't help. </p>
+  <h5>🟧 DynamoDB keys: partition key + sort key</h5>
+  <ul class="lines roomy heads">
+    <li><b class="hd">📖 Partition key picks the machine, sort key orders items inside it</b>Orders table: partition key <code>user_id</code>, sort key <code>created_at</code>. "Priya's last 20 orders" is one fast query on one partition.</li>
+    <li><b class="hd">🔍 Another way to query? Add a GSI (global secondary index)</b>"Orders for restaurant 42" needs a GSI with partition key <code>restaurant_id</code>: a second copy of the data, keyed differently, kept in step by DynamoDB.</li>
+    <li><b class="hd">🧊 Sparse GSI: index only the items that have the attribute</b>Put <code>open_order_at</code> only on open orders, and the GSI holds just those: a small, cheap "open orders" list.</li>
+    <li><b class="hd">🔥 Hot partition: one partition takes ~1,000 writes/s</b>(and ~3,000 reads/s). A celebrity's id as partition key overloads one partition however big the table is. Spread it: add a suffix (<code>post42#1</code> … <code>#10</code>).</li>
+  </ul>
+  <h5>🟥 Redis: how much can you lose, and leaderboards</h5>
+  <ul class="lines roomy heads">
+    <li><b class="hd">💾 Snapshots (RDB) lose minutes; AOF everysec loses about 1 s</b>A snapshot saves the whole dataset every few minutes, so a crash loses everything since. AOF logs each write and flushes once a second, so a crash loses at most ~1 s. Fine for a cache or counters; not for money.</li>
+    <li><b class="hd">🏆 Sorted sets are the leaderboard tool</b><code>ZINCRBY game:scores 50 priya</code> adds points; <code>ZREVRANGE game:scores 0 9</code> returns the top 10, already sorted. Details in <a href="#sd-redis-basics">Redis</a>.</li>
+  </ul>
   <p>🧰 <b>Example technologies include</b> Redis, DynamoDB and Memcached. <span class="aws">☁️ On AWS: DynamoDB · ElastiCache</span></p>
 
   <h4>📊 Wide-Column Databases</h4>
@@ -3307,6 +3324,9 @@ GET /bookings/{id}
     <li><b class="hd">🧬 Data modeling impact: design around the queries, even more than in SQL</b>Data is often copied into several column families, one per access pattern. Time becomes a first-class part of the model.</li>
   </ul>
   <p class="ana">📔 A diary per user: each new entry goes on the next line with its date. Writing is adding a line. Reading "last week" is reading a few lines in a row. </p>
+  <h5>🪣 Keep partitions bounded: bucket by time</h5>
+  <p class="bridge"><b>💻 Example.</b> Chat messages with partition key <code>chat_id</code>: a busy group chat grows forever into one huge partition on one node (aim for under ~100 MB per partition). Use <code>(chat_id, month)</code> instead: each month is its own partition, and "latest messages" reads only the current month.</p>
+  <p class="ana">📔 Start a new diary each month instead of one diary that never ends.</p>
   <p>🧰 <b>Example technologies include</b> Cassandra and HBase. <span class="aws">☁️ On AWS: Keyspaces (Cassandra-compatible)</span></p>
 
   <h4>🕸️ Graph Databases</h4>
@@ -3391,6 +3411,15 @@ likes:    user_id (FK → users.id),
   <div class="rem"><b>✅ Remember</b> Use the problem's own names: <code>users</code>, <code>tweets</code>, <code>follows</code> for Twitter, not abstract "entities" and "relationships". Then show how keys, foreign keys and constraints keep that model correct and scalable.</div>
   <p class="ana">🏫 The school again: your roll number is the primary key (given by the school, unique, unlike your name). "Class teacher no." on your form is a foreign key: it must be a real teacher. </p>
 
+  <h5>🗑️ Deleting a user: soft delete, not CASCADE</h5>
+  <ul class="lines roomy heads">
+    <li><b class="hd">📖 Soft delete: mark the row, don't remove it</b>Set <code>deleted_at</code>; show "deleted user" on their old posts and comments, so threads still make sense. A purge job removes the personal data later (privacy laws).</li>
+    <li><b class="hd">⚠️ CASCADE only for data private to the parent</b><code>ON DELETE CASCADE</code> on a user's saved cards or settings is fine. On posts and replies, it silently tears holes in other people's threads.</li>
+  </ul>
+  <h5>🔁 Idempotency key: a retry must not order twice</h5>
+  <p class="bridge"><b>💻 Example.</b> The app sends "place order" with a random <code>idempotency_key</code>; the network drops the reply and the app retries. A <code>UNIQUE (user_id, idempotency_key)</code> on orders makes the second insert fail, and the server returns the <b>first</b> order instead of creating a new one.</p>
+  <p class="ana">🧾 A cheque number: the bank cashes cheque 0042 once, however many times it's presented.</p>
+
   <h4>📇 Indexing for Access Patterns</h4>
   <p class="bridge">An index lets the database find rows without reading every row. Say which columns you index, and why.</p>
   <p class="ana">📖 The index at the back of a book: to find "normalization" you don't read every page. You look it up and jump to page 149.</p>
@@ -3471,6 +3500,12 @@ ORDER BY price</pre>
   <p class="figcap">ℹ️ Postgres 18 and MySQL 8 can sometimes "skip scan" past a missing first column when it has few distinct values. Don't count on it in an interview. </p>
   <div class="rem"><b>✅ Remember</b> Say it like this: <i>"I'd create a composite index on (user_id, created_at), so the feed query filters by user and returns sorted results without a separate sort step."</i></div>
   <div class="rem"><b>✅ Remember</b> Tie each index to an API endpoint: <i>"GET /users/{id}/posts needs an index on posts.user_id."</i> That shows you think about real query speed.</div>
+  <h5>🎯 Partial index: index only the rows you query</h5>
+  <p class="bridge"><b>💻 Example.</b> A restaurant's screen polls "orders still placed, newest first", but 99% of orders are delivered. Index only the live ones:</p>
+<pre>CREATE INDEX orders_live
+  ON orders (restaurant_id, created_at)
+  WHERE status = 'placed';</pre>
+  <p>⚡ The index stays tiny (only open orders), so it fits in memory and writes to finished orders don't touch it.</p>
   <p>🔗 How indexes work inside (B-trees, LSM trees, hash indexes) is the next lesson: <a href="#sd-idx-core">Database Indexing</a>.</p>
 
   <h4>🧩 Normalization vs Denormalization</h4>
@@ -3498,6 +3533,12 @@ ORDER BY price</pre>
   </ul>
   <p class="ana">📱 Your phone contacts: change a friend's number once and every chat shows it (normalized). Writing the number on 50 sticky notes is quicker to glance at, but now you must fix all 50 (denormalized). </p>
 
+  <h5>📸 Snapshot rule: copy what must not change later</h5>
+  <p class="bridge"><b>📖 Ask one question.</b> "If the source changes, should this change too?" No → copy it. An order stores the item's <b>price and name at purchase</b>, so a price rise next week doesn't rewrite last week's bill. Yes → keep only the foreign key (the user's current name).</p>
+  <h5>📊 Heavy reports: a warehouse with a star schema</h5>
+  <p class="bridge"><b>📖 What it is.</b> Copy data into a separate analytics database (Snowflake, BigQuery, Redshift), so a big report doesn't slow the app's database. Shape it as a <b>star</b>: one <b>fact</b> table of events (each order: amount, time, ids) surrounded by <b>dimension</b> tables that describe them (restaurant, city, date).</p>
+  <p class="ana">⭐ The fact table is the till receipt; the dimensions are the menu, the shop list and the calendar you look things up in.</p>
+
   <h4>📚 Scaling and Sharding</h4>
   <p class="bridge">When the data outgrows one database, you shard it across machines. The skill is picking a split that keeps data read together on the same shard. <span class="aws">☁️ DynamoDB shards by partition key for you</span></p>
   <div class="dg" role="img" aria-label="Sharding: a server sends to three shards. Shard 1 holds posts 0 to 10k, Shard 2 posts 10k to 20k, Shard 3 posts 20k to 30k.">
@@ -3512,6 +3553,18 @@ ORDER BY price</pre>
   <div class="warn"><b>⚠️ Watch out</b> Be careful with sharding by time range. It sounds good for "recent posts", but every new write goes to the shard for the latest time range: a <b>hot shard</b>. It's usually an anti-pattern for write-heavy systems. Time ranges suit archives and analytics, where recent data is read a lot but writes are spread out.</div>
   <div class="warn"><b>⚠️ Watch out</b> The shard key is often permanent, and it affects every query. Think hard about the main access patterns before you choose it.</div>
   <p class="ana">📚 A city library too big for one building splits its books across branches. Split by author name, and "all books by Rowling" is one trip. Split by the date bought, and every new book goes to the same branch, which is packed while the rest sit empty. </p>
+
+  <h5>🔥 Size for the working set, not the total</h5>
+  <p class="bridge"><b>💻 Example.</b> 11 TB of orders over 5 years, but users only open the last few months: ~1 TB hot. Size memory and fast storage for that 1 TB; old orders can live on cheaper storage or partitions.</p>
+  <h5>🔎 A second access pattern on a sharded table: a small lookup table</h5>
+  <p class="bridge"><b>💻 Example.</b> Orders are sharded by <code>restaurant_id</code>, but "my orders" is by user. Keep a small <code>user_orders (user_id, order_id, restaurant_id)</code> table <b>sharded by user_id</b>: one shard tells you which orders to fetch, instead of asking every shard.</p>
+  <h5>🆔 IDs across shards: time-ordered and unique</h5>
+  <div class="tscroll"><table class="cidr-t ver-t wrap">
+    <tr><th>ID type</th><th>What happens</th><th>Pick?</th></tr>
+    <tr><td>🔢 Auto-increment per shard</td><td>Every shard counts 1, 2, 3… so two shards both make order 1001.</td><td class="bad">❌ Collides</td></tr>
+    <tr><td>🎲 UUIDv4 (random)</td><td>Unique, but random: each insert lands on a random index page, so writes scatter and pages split.</td><td>⚠️ Works, slower writes</td></tr>
+    <tr><td>⏱️ UUIDv7 / Snowflake</td><td>Starts with the time, so new ids sort last: inserts append to the index, and ids sort by creation time.</td><td class="ok">✅ Yes</td></tr>
+  </table></div>
 
   <h4>🏁 Conclusion</h4>
   <p class="bridge">Data modeling is a core part of system design interviews but not the focus: design a reasonable schema that supports the requirements, then move on. 🎤 Outline the core entities early. Then, when you introduce a database in the high-level design, walk these six steps in order.</p>
@@ -3551,11 +3604,12 @@ ORDER BY price</pre>
     <ul><li>The foreign key lives on the "many" side: <code>posts.user_id</code>, never a list of post ids in users.</li>
       <li>post_id is the <b>primary key</b> of posts and a <b>foreign key</b> in comments and likes: the same value, two roles.</li></ul>
     <h5>🏊 Connection pooling</h5>
-    <ul><li>Keep a set of open database connections and reuse them, instead of opening a new one per request: lower latency, less CPU and memory.</li></ul>
+    <ul><li>Keep a set of open database connections and reuse them, instead of opening a new one per request: lower latency, less CPU and memory.</li>
+      <li>💻 Do the maths: 200 app servers × 50 connections each = <b>10,000</b> connections, but the database allows ~500. Put a pooler in between (<b>PgBouncer</b>, or <b>RDS Proxy</b> on AWS): the app servers share a few hundred real connections.</li></ul>
     <h5>🚫 Don't chase buzzwords</h5>
     <ul><li>A payments-style app built on Cassandra purely because it was trendy can create operational problems. The designer left before the problems showed, and others cleaned up. Choose from the requirements.</li></ul>
     <h5>📭 Also worth knowing</h5>
-    <ul><li>Star and snowflake schemas for reporting; cloud-neutral options to DynamoDB (on Google Cloud: Firestore or Bigtable; on Azure: Cosmos DB ); how to know you need sharding ("check the numbers": estimate data size and writes per second against one machine).</li></ul>
+    <ul><li>Snowflake schemas (a star with split dimensions) for reporting; cloud-neutral options to DynamoDB (on Google Cloud: Firestore or Bigtable; on Azure: Cosmos DB ); how to know you need sharding ("check the numbers": estimate data size and writes per second against one machine).</li></ul>
   </div>
 </section>
 
