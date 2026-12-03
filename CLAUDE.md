@@ -44,3 +44,17 @@ The service worker (`sw.js`) caches an app-shell list in `ASSETS`. If you add a 
 - Every PR bumps the version in the sidebar footer (`vNNN · Interview Prep Hub` in `index.html`) to its commit's `vNNN`; pick the next number after the newest `vNNN` in `git log origin/main`. `test/footer-version.test.js` fails if the footer is older than any `vNNN` commit, so other PRs' versions can't leave the live site showing an old number.
 - Comments explain why, not what. Match the surrounding style (the notebook scripts use no semicolons, `data.js` is mixed).
 - No new implicit state: model a mode as one status value with named states, or derive it from the source of truth. Any change to sync or merge needs a test that fails before the change.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in this repo's GitHub Issues (uses the `gh` CLI). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: `GLOSSARY.md` at the repo root plus `docs/adr/`. See `docs/agents/domain.md`.
