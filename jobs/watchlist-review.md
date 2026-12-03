@@ -104,3 +104,12 @@ These are leads, not verified watchlist sources. The existing candidates and the
 ## Added 2026-12-02 from the seed-list verify run (v689)
 
 The manual "verify boards" run (GitHub Actions run 46858498656) tested 504 candidates on Greenhouse, Lever and Ashby. These 14 returned HTTP 200 and had at least one India target job: Axicorp (5), ChargePoint (6), Cowbell (1), DISCO (1), Graphcore (17), Gruve (3), iCapital (6), Mediabrands (2), Picarro (1), StarTree (2), Syndigo (3), Veeam (8), Xometry (3), Zocdoc (3). Full table: `jobs/verified-candidates.md` on branch verify-boards-46858498656. Counts are one run on 2026-12-02. Mediabrands is an advertising group, so its 2 roles may be marketing technology; the feed's role filter decides.
+
+## AI Studio company list, checked 2026-12-03 (v695)
+
+Google AI Studio proposed 30 Greenhouse/Lever/Ashby names. It could not open this site, so nothing was deduplicated and no token or India role was checked. Triage:
+- Already in the watchlist (14, skipped): Databricks, GitLab, Okta, Twilio, Sumo Logic, Toast, Grafana Labs, Airbnb, Stripe, CRED, Meesho, Paytm, Hevo Data, Supabase.
+- Already tested by the 2 Dec verify run and not added: Razorpay and Postman (HTTP 404 on all three ATS types), Groww, Figma and Canonical (HTTP 200 but 0 India target jobs).
+- New and added to jobs/candidate-boards.json for the manual "verify boards" run (11): Samsara, Together AI (togetherai, together), DoorDash India (doordashindia, doordash), 6sense, Conviva, Palantir, Outreach, FloQast, Netomi, ClickHouse, Zapier. They are not on the watchlist yet. A token enters the watchlist only if the run returns HTTP 200 and at least 1 India target job. Wrong guesses such as doordashindia fail harmlessly.
+
+Second AI Studio list (2026-12-03): 14 more names (Couchbase, Gen Digital, Hinge Health, Cyberhaven, Sauce Labs, Redwood Software, Plane, Wikimedia Foundation, Truveta, Speechify, Sardine, Diagrid, Granica, Commure) added to jobs/candidate-boards.json for the same verify run. The coordinator then supplied 16 more rows as text (Ethos Life to Outmarket AI), also added. Tokens come from AI Studio's board URLs and are unchecked until the run.
