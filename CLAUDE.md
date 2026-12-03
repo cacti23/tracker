@@ -49,7 +49,7 @@ The service worker (`sw.js`) caches an app-shell list in `ASSETS`. If you add a 
 
 ### Issue tracker
 
-Issues live in this repo's GitHub Issues (uses the `gh` CLI). See `docs/agents/issue-tracker.md`.
+Issues live as markdown files in `.scratch/` (local markdown tracker). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
