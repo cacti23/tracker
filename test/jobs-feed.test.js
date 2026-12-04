@@ -130,6 +130,7 @@ test('an application can be edited and keep its resume version link', { skip: SK
     await page.goto(base + '/jobs/applications.html')
     await page.fill('#f-company', 'Acme')
     await page.fill('#f-role', 'Software Engineer')
+    await page.locator('.more-fields summary').click()
     await page.fill('#f-resume', 'Backend v3')
     await page.fill('#f-resume-url', 'https://drive.google.com/file/d/resume-v3')
     await page.click('#add button[type="submit"]')
