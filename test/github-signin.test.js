@@ -139,12 +139,12 @@ function fakeAccountBtn() {
     classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) } }
 }
 
-test('the separate account button signs in when signed out', () => {
+test('the separate account button says Sign in and starts GitHub OAuth when signed out', () => {
   const { sandbox, location } = loadSync('')
   const btn = fakeAccountBtn()
   sandbox.document.getElementById = (id) => (id === 'dataAccountBtn' ? btn : null)
   sandbox.DataSync.init({ appId: 'habits', keys: [] })
-  assert.equal(btn.label.textContent, 'Sign in with GitHub')
+  assert.equal(btn.label.textContent, 'Sign in')
   assert.equal(btn.classList.contains('ds-token-set'), false)
   sandbox.DataSync.account()
   assert.equal(location.href, '/api/github-oauth?return=%2Fapps%2Fhabits.html')
@@ -160,7 +160,7 @@ test('after sign-in the account button shows the GitHub username, and tapping it
   assert.equal(btn.classList.contains('ds-token-set'), true)
   sandbox.DataSync.account()   // confirm() → true: sign out
   assert.equal(localStorage.getItem('tracker-sync-token'), null)
-  assert.equal(btn.label.textContent, 'Sign in with GitHub')
+  assert.equal(btn.label.textContent, 'Sign in')
 })
 
 test('⚙ stays the manual paste-a-token path and never starts a sign-in', () => {
@@ -171,7 +171,7 @@ test('⚙ stays the manual paste-a-token path and never starts a sign-in', () =>
   assert.equal(location.href, 'https://t.example/apps/habits.html')
 })
 
-test('every synced page has the separate Sign in with GitHub button', () => {
+test('every synced page has the separate account button', () => {
   for (const f of ['index.html', 'apps/habits.html', 'apps/gym-5day.html']) {
     assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /id="dataAccountBtn"[^>]*data-click="DataSync\.account"/, f)
   }

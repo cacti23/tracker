@@ -6,7 +6,8 @@ name: jobs-feed
 
 on:
   schedule:
-    - cron: '17 */3 * * *'   # off the hour: GitHub delays jobs queued at :00
+    - cron: '17 */3 * * *'   # primary refresh, away from the top of the hour
+    - cron: '47 */3 * * *'   # 30-minute fallback if GitHub drops the primary event
   workflow_dispatch:
 
 permissions:
@@ -29,12 +30,27 @@ jobs:
         with:
           node-version: 22
 
+      - name: Check whether this is a redundant fallback run
+        id: freshness
+        if: github.event_name == 'schedule' && github.event.schedule == '47 */3 * * *'
+        run: |
+          decision=$(node scripts/should-refresh-jobs-feed.js)
+          if [ "$decision" = "skip" ]; then
+            echo "skip=true" >> $GITHUB_OUTPUT
+            echo "Feed refreshed recently; skipping the fallback trigger."
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+            echo "Feed is stale; running the fallback refresh."
+          fi
+
       - name: Run job feed fetcher
+        if: steps.freshness.outputs.skip != 'true'
         run: node scripts/fetch-jobs.js
         timeout-minutes: 15
 
       - name: Check for changes
         id: changes
+        if: steps.freshness.outputs.skip != 'true'
         run: |
           if git diff --quiet -- jobs/feed.json jobs/feed.xml; then
             echo "no_change=true" >> $GITHUB_OUTPUT
@@ -43,7 +59,7 @@ jobs:
           fi
 
       - name: Commit and push feed changes
-        if: steps.changes.outputs.no_change == 'false'
+        if: steps.freshness.outputs.skip != 'true' && steps.changes.outputs.no_change == 'false'
         run: |
           git config user.name "jobs-feed bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -55,8 +71,12 @@ jobs:
       - name: Notify on completion
         if: always()
         run: |
-          if [ "${{ steps.changes.outputs.no_change }}" = "true" ]; then
+          if [ "${{ steps.freshness.outputs.skip }}" = "true" ]; then
+            echo "🟢 Skipped the fallback trigger; the feed was refreshed recently"
+          elif [ "${{ steps.changes.outputs.no_change }}" = "true" ]; then
             echo "🟢 No job feed changes detected"
-          else
+          elif [ "${{ steps.changes.outputs.no_change }}" = "false" ]; then
             echo "🟡 Job feed updated successfully"
+          else
+            echo "⚪ Feed refresh did not run"
           fi

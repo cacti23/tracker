@@ -77,14 +77,15 @@ const EMBEDS = {
   // Owner only: the page reads the questions from the private repo cacti23/sd-quiz-private.
   myquestions: { view: 'view-page',  frame: 'page-frame',    title: '🔒 My questions', src: 'sysdesign/my-questions.html' },
   howto:      { view: 'view-page',    frame: 'page-frame',    title: '📖 How to use Interview Prep Hub', src: 'dsa/how-to-use.html' },
-  jobs:       { view: 'view-page',    frame: 'page-frame',    title: '🔎 Job sites',    src: 'jobs/jobs.html', hub: 'jobs' },
+  jobs:       { view: 'view-page',    frame: 'page-frame',    title: '🏢 Company Directory', src: 'jobs/companies.html', hub: 'jobs' },
   applications: { view: 'view-page',  frame: 'page-frame',    title: '📋 My applications', src: 'jobs/applications.html', hub: 'jobs' },
   jobtoday:   { view: 'view-page',    frame: 'page-frame',    title: '☀️ Today',        src: 'jobs/today.html', hub: 'jobs' },
   jobfeed:    { view: 'view-page',    frame: 'page-frame',    title: '📡 Fresh feed',   src: 'jobs/feed.html', hub: 'jobs' },
-  jobtools:   { view: 'view-page',    frame: 'page-frame',    title: '🧰 Job tools',    src: 'jobs/tools.html', hub: 'jobs' },
-  apply:      { view: 'view-page',    frame: 'page-frame',    title: '✍ Apply toolkit', src: 'jobs/apply.html', hub: 'jobs' },
+  jobtools:   { view: 'view-page',    frame: 'page-frame',    title: '🧰 Job Toolkit',  src: 'jobs/toolkit.html', hub: 'jobs' },
+  jobtoolkit: { view: 'view-page',    frame: 'page-frame',    title: '🧰 Job Toolkit',  src: 'jobs/toolkit.html', hub: 'jobs' },
+  apply:      { view: 'view-page',    frame: 'page-frame',    title: '🧰 Job Toolkit',  src: 'jobs/toolkit.html', hub: 'jobs' },
   companies:  { view: 'view-page',    frame: 'page-frame',    title: '🏢 Hires in India', src: 'jobs/companies.html', hub: 'jobs' },
-  inventory:  { view: 'view-page',    frame: 'page-frame',    title: '🗂 Company inventory', src: 'jobs/inventory.html', hub: 'jobs' },
+  inventory:  { view: 'view-page',    frame: 'page-frame',    title: '🏢 Company Directory', src: 'jobs/companies.html', hub: 'jobs' },
   sysdesign:  { view: 'view-sysdesign', frame: 'sysdesign-frame', title: '🏛️ System Design', src: 'sysdesign/system-design.html', hub: 'sd' },
 }
 for (const k of ['visuals', 'thoughts', 'jsbuiltins', 'howto']) EMBEDS[k].hub = 'dsa'
@@ -101,10 +102,14 @@ function setHubMode(m) {
   document.querySelectorAll('.hub-tabs button').forEach(b => {
     if (b.dataset.mode === m) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current')
   })
-  // One search box: in System Design it searches the notes and glossary, elsewhere the problems.
+  // Keep global search visible only where it has a real, section-specific search index.
+  // Jobs and Interviews currently have their own page-level navigation/search, not a hub-wide index.
   const search = document.getElementById('global-search-input')
-  // Interviews and Jobs have no search of their own, so say plainly that the box searches DSA problems.
-  if (search) search.placeholder = m === 'sd' ? '🔍 Search notes and terms…' : m === 'dsa' ? '🔍 Search problems…' : '🔍 Search DSA problems…'
+  if (search) {
+    search.hidden = m === 'jobs' || m === 'exp'
+    search.placeholder = m === 'sd' ? '🔍 Search notes and terms…' : '🔍 Search problems…'
+    if (search.hidden) search.value = ''
+  }
   // The System Design sidebar is drawn from the notes page, so load it as soon as the notebook
   // opens (from Paper Club too), not only when the notes themselves are shown.
   if (m === 'sd') {
@@ -118,7 +123,7 @@ function switchHub(m) {
   try { last = JSON.parse(localStorage.getItem(HUB_LAST_VIEW_KEY) || '{}')[m] } catch {}
   // Set the mode first: a shared page (Study Sites, Privacy) opens in the tab you clicked.
   setHubMode(m)
-  const home = m === 'sd' ? () => loadEmbed('sysdesign') : m === 'exp' ? loadGoogle : m === 'jobs' ? () => loadEmbed('jobs') : loadDashboard
+  const home = m === 'sd' ? () => loadEmbed('sysdesign') : m === 'exp' ? loadGoogle : m === 'jobs' ? () => loadEmbed('jobtoday') : loadDashboard
   _openView(last, home)
 }
 

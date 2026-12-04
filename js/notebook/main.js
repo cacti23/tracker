@@ -73,7 +73,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') return toggleStudyTools(false)
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     const box = document.getElementById('global-search-input')
-    if (box) { e.preventDefault(); box.focus(); box.select() }
+    if (box && !box.hidden) { e.preventDefault(); box.focus(); box.select() }
     return
   }
   const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')

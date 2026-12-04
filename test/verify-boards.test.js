@@ -2,7 +2,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { verifyCandidates, additionsFrom } = require('../scripts/verify-boards')
+const { verifyCandidates, additionsFrom, markdown } = require('../scripts/verify-boards')
 
 const candidates = [
   { name: 'Example', token: 'example' },
@@ -72,4 +72,15 @@ test('adds only HTTP 200 boards with India target jobs and never duplicates an A
   const existing = [{ name: 'A', ats: 'greenhouse', token: 'a' }]
   const added = additionsFrom(rows, existing, '2026-12-02')
   assert.deepEqual(added, [{ name: 'C', ats: 'ashby', token: 'c', verifiedOn: '2026-12-02' }])
+})
+
+test('verification report records when it ran and how many companies and ATS boards it checked', () => {
+  const report = markdown([
+    { name: 'Acme', ats: 'greenhouse', token: 'acme', status: '200', total: 3, india: 2 },
+    { name: 'Acme', ats: 'lever', token: 'acme', status: '404' },
+    { name: 'Beta', ats: 'ashby', token: 'beta', status: '200', total: 1, india: 1 }
+  ], '2026-12-04T10:00:00.000Z')
+  assert.match(report, /Generated:\*\* 2026-12-04T10:00:00\.000Z/)
+  assert.match(report, /Candidate companies:\*\* 2/)
+  assert.match(report, /ATS checks:\*\* 3/)
 })

@@ -55,23 +55,81 @@ const JOB_COMPANIES = [
 
   // 🏢 Enterprise software
   { n: 'ServiceNow', where: 'on', city: 'Bengaluru', u: 'https://www.servicenow.com/careers/' },
+  // Additional global engineering employers: official careers links; exact India eligibility is checked per opening.
+  { n: 'NVIDIA', where: 'on', city: 'Bengaluru, Pune · verify the exact engineering opening', u: 'https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite' },
+  { n: 'Apple', where: 'on', city: 'India careers search · review team and role', u: 'https://jobs.apple.com/en-in/search?location=india-INDC' },
+  { n: 'Tesla', where: 'unknown', city: 'Global careers · India location not confirmed', u: 'https://www.tesla.com/careers' },
+  { n: 'CrowdStrike', where: 'unknown', city: 'Global careers · verify India location on each opening', u: 'https://www.crowdstrike.com/en-us/careers/' },
 ]
 ;(function () {
   if (typeof document === 'undefined' || !document.getElementById('co-list')) return
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-  const label = { on: '🏢 India office source', in: '🌐 Remote role · verify India' }
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  const labels = { on: '🏢 India office / hybrid source', in: '🌐 Remote source · verify India', unknown: 'Location not verified' }
   let filter = 'all'
+  let companies = JOB_COMPANIES.map(c => Object.assign({}, c, { feedConnected: false }))
+  function careerUrl(c) {
+    if (c.u) return c.u
+    if (!c.ats || !c.token) return ''
+    const host = { greenhouse: 'https://boards.greenhouse.io/', lever: 'https://jobs.lever.co/', ashby: 'https://jobs.ashbyhq.com/' }[c.ats]
+    return host ? host + encodeURIComponent(c.token) : ''
+  }
   function render() {
-    document.getElementById('co-list').innerHTML = JOB_COMPANIES.filter(c => filter === 'all' || c.where === filter)
+    const query = (document.getElementById('co-search')?.value || '').trim().toLowerCase()
+    const rows = companies.filter(c =>
+      (filter === 'all' || (filter === 'feed' ? c.feedConnected : c.where === filter)) &&
+      (!query || (c.n + ' ' + (c.city || '') + ' ' + (c.ats || '') + ' ' + (c.token || '')).toLowerCase().includes(query)))
       .sort((a, b) => a.n.localeCompare(b.n))
-      .map(c => '<a class="src" href="' + esc(c.u) + '" target="_blank" rel="noopener"><h3>' + esc(c.n) + ' ↗</h3><p>' + esc(c.city) +
-        '</p><div class="tags"><span class="tag">' + label[c.where] + '</span></div></a>').join('')
+    const meta = document.getElementById('co-meta')
+    if (meta) meta.textContent = rows.length + ' of ' + companies.length + ' companies · ' + companies.filter(c => c.feedConnected).length + ' connected to the live job feed'
+    document.getElementById('co-list').innerHTML = rows.map(c => {
+      const url = careerUrl(c)
+      const badges = (c.feedConnected ? '<span class="tag">📡 Feed connected · ' + esc(c.ats) + '</span>' : '') +
+        '<span class="tag">' + esc(labels[c.where] || labels.unknown) + '</span>' +
+        (c.verifiedOn ? '<span class="tag">Board checked ' + esc(c.verifiedOn) + '</span>' : '')
+      const title = url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(c.n) + ' ↗</a>' : esc(c.n)
+      return '<article class="src"><h3>' + title + '</h3><p>' + esc(c.city || 'Company is in the automated watchlist; verify location on the job post.') + '</p>' +
+        (c.ats ? '<p>Hiring system: ' + esc(c.ats) + ' · Board: ' + esc(c.token) + '</p>' : '') +
+        '<div class="tags">' + badges + '</div></article>'
+    }).join('') || '<p class="none">No companies match these filters.</p>'
     document.querySelectorAll('#co-filter button.chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === filter)))
   }
-  document.getElementById('co-filter').addEventListener('click', e => { const b = e.target.closest('button.chip'); if (b) { filter = b.dataset.v; render() } })
+  document.getElementById('co-filter').addEventListener('click', e => {
+    const b = e.target.closest('button.chip')
+    if (b) { filter = b.dataset.v; render() }
+  })
+  document.getElementById('co-search')?.addEventListener('input', render)
+  fetch('watchlist.json', { cache: 'no-store' }).then(r => {
+    if (!r.ok) throw new Error('watchlist unavailable')
+    return r.json()
+  }).then(rows => {
+    const byName = new Map(companies.map(c => [c.n.toLowerCase(), c]))
+    for (const item of rows) {
+      const key = String(item.name || '').toLowerCase()
+      if (!key) continue
+      const existing = byName.get(key)
+      if (existing) Object.assign(existing, { ats: item.ats, token: item.token, verifiedOn: item.verifiedOn, feedConnected: true })
+      else {
+        const company = { n: item.name, where: 'unknown', city: 'Location not verified — check the official job post', ats: item.ats, token: item.token, verifiedOn: item.verifiedOn, feedConnected: true }
+        companies.push(company); byName.set(key, company)
+      }
+    }
+    render()
+  }).catch(() => {
+    render()
+    const meta = document.getElementById('co-meta')
+    if (meta) meta.textContent = 'Curated companies shown; automated watchlist could not be loaded.'
+  })
   render()
-  const watchlist=document.getElementById('watchlist-companies')
-  if(watchlist)fetch('watchlist.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('watchlist unavailable');return r.json()}).then(rows=>{
-    watchlist.innerHTML=rows.map(c=>'<article class="src"><h3>'+esc(c.name)+'</h3><p>ATS: '+esc(c.ats)+' · '+esc(c.token)+'</p><div class="tags"><span class="tag">Verified '+esc(c.verifiedOn||'date unavailable')+'</span></div></article>').join('')
-  }).catch(()=>{watchlist.innerHTML='<p class="none">Could not load watchlist verification dates.</p>'})
+  const fundingBox = document.getElementById('funding-leads')
+  if (fundingBox) fetch('funding-leads.json', { cache: 'no-store' }).then(r => {
+    if (!r.ok) throw new Error('Funding feed unavailable')
+    return r.json()
+  }).then(data => {
+    const leads = Array.isArray(data.leads) ? data.leads : []
+    fundingBox.innerHTML = leads.length ? leads.map(item =>
+      '<article class="src"><h3>' + esc(item.title) + '</h3><p>' + esc(item.publishedAt || 'Date unavailable') + ' · ' + esc(item.source || 'Funding news') + '</p>' +
+      '<p>' + esc(item.summary || 'Review the article to identify the company and verify its careers page.') + '</p>' +
+      '<a href="' + esc(item.url) + '" target="_blank" rel="noopener noreferrer">Read funding signal ↗</a></article>'
+    ).join('') : '<p class="none">No recent funding signals matched the discovery rules.</p>'
+  }).catch(() => { fundingBox.innerHTML = '<p class="none">Funding signals could not be refreshed. Use the discovery sources above instead.</p>' })
 })()

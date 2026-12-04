@@ -93,3 +93,25 @@ test('the Interview experiences button opens Google, and a reload stays there', 
   evalIn(sandbox, "switchHub('dsa')")
   assert.equal(mode(sandbox), 'dsa')
 })
+
+
+test('global search is visible only in notebooks with a supported hub-wide search', () => {
+  const { sandbox, getElement } = loadAppWithDom()
+  const search = getElement('global-search-input')
+  assert.equal(search.hidden, false, 'DSA keeps problem search')
+  assert.match(search.placeholder, /Search problems/)
+
+  evalIn(sandbox, "switchHub('sd')")
+  assert.equal(search.hidden, false, 'System Design keeps notes and glossary search')
+  assert.match(search.placeholder, /Search notes and terms/)
+
+  evalIn(sandbox, "switchHub('exp')")
+  assert.equal(search.hidden, true, 'Interviews hides the unrelated DSA search')
+  evalIn(sandbox, "switchHub('jobs')")
+  assert.equal(search.hidden, true, 'Jobs hides the unrelated DSA search')
+  assert.equal(search.value, '', 'switching to a notebook without global search clears stale text')
+
+  evalIn(sandbox, "switchHub('dsa')")
+  assert.equal(search.hidden, false, 'returning to DSA restores problem search')
+  assert.match(search.placeholder, /Search problems/)
+})
