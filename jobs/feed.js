@@ -64,7 +64,6 @@
     const box=document.getElementById('feed'), f=state.feed
     if(!f || !f.updated){box.innerHTML='<p class="none">The first refresh has not run yet. It runs every 3 hours, or by hand from the repository Actions tab.</p>';return}
     const now=Date.now(), q=state.q.trim().toLowerCase()
-    const refreshAge=now-new Date(f.updated).getTime(), stale=Number.isFinite(refreshAge)&&refreshAge>4*60*60*1000
     const list=f.jobs.filter(j=>{
       const where=effectiveWhere(j), category=j.roleFit || roleCategory(j.title), age=ageDays(j,now)
       return (where === 'ww' ? state.worldwide : !!where) &&
@@ -76,11 +75,11 @@
     const fresh=j=>state.lastVisit && new Date(j.firstSeen)>new Date(state.lastVisit)
     const sources=f.sources||[], ok=sources.filter(s=>s.ok).length
     const checked = new Date(f.updated).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
-    document.getElementById('feed-meta').textContent=(stale?'⚠ Feed may be stale · ':'Checked · ')+ok+'/'+sources.length+' sources OK · '+checked+' · '+list.length+' matching roles'
+    document.getElementById('feed-meta').textContent='Feed data updated · '+ok+'/'+sources.length+' sources last recorded OK · '+checked+' · '+list.length+' matching roles'
     const failed = sources.filter(s => !s.ok)
     document.getElementById('source-health').innerHTML = failed.length
       ? '<details><summary>Failing sources · '+failed.length+'</summary><ul>'+failed.map(s=>'<li>'+esc(s.company)+': '+esc(s.error||'request failed')+'</li>').join('')+'</ul></details>'
-      : '<p class="note">All watched sources responded successfully on this check.</p>'
+      : '<p class="note">All watched sources were healthy at the last recorded feed update.</p>'
     const worldwideCount = f.jobs.filter(j => effectiveWhere(j) === 'ww').length
     document.getElementById('worldwide-count').textContent = worldwideCount
     const hiddenOlder = state.freshness === 'all' ? 0 : f.jobs.filter(j => {
