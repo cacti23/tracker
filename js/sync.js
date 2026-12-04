@@ -937,18 +937,18 @@
     var a = document.getElementById('dataAccountBtn');
     if (!a) return;
     var login = localStorage.getItem(LOGIN_KEY);
-    var label = !getToken() ? 'Sign in with GitHub' : login ? '@' + login : 'Signed in';
+    var label = !getToken() ? 'Sign in' : login ? '@' + login : 'Signed in';
     var span = a.querySelector ? a.querySelector('.ds-account-label') : null;
     if (span) span.textContent = label; else a.textContent = label;
     a.classList.toggle('ds-token-set', !!getToken());
-    a.title = getToken() ? 'Syncing with GitHub' + (login ? ' as @' + login : '') + '. ' + healthText() + '\nTap to sign out on this device.' : 'Sign in with GitHub to sync across your devices';
+    a.title = getToken() ? 'Syncing with GitHub' + (login ? ' as @' + login : '') + '. ' + healthText() + '\nTap to sign out on this device.' : 'Sign in to sync across your devices';
   }
   function rememberLogin(login) {
     if (login) localStorage.setItem(LOGIN_KEY, login);
     refreshBtnState();
   }
 
-  // Account button: signed out → Sign in with GitHub; signed in → offer to sign out.
+  // Account button: signed out → Sign in; signed in → offer to sign out.
   // Sign-out cancels the token at GitHub (a sign-in token never expires on its own, so a copied
   // one would keep working), then offers to erase this browser's progress: on a shared or public
   // computer, the next person would otherwise be able to read it.

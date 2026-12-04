@@ -54,9 +54,11 @@ function handleGlobalSearch() {
   const input = document.getElementById('global-search-input')
   if (!input) return
   
+  const mode = document.body.dataset.hubMode
+  if (mode === 'jobs' || mode === 'exp') return
   const query = input.value.trim()
   
-  if (query.length === 0 && document.body.dataset.hubMode === 'sd') {
+  if (query.length === 0 && mode === 'sd') {
     try { document.getElementById(EMBEDS.sysdesign.frame).contentWindow.SDNAV_search('') } catch {}
     return
   }
@@ -68,7 +70,7 @@ function handleGlobalSearch() {
   }
   
   // In System Design the same box searches the notes and glossary, inside the notes page.
-  if (document.body.dataset.hubMode === 'sd') {
+  if (mode === 'sd') {
     if (document.getElementById('view-sysdesign').classList.contains('d-none')) loadEmbed('sysdesign')
     try { document.getElementById(EMBEDS.sysdesign.frame).contentWindow.SDNAV_search(query) } catch {}
     return

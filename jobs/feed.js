@@ -7,7 +7,7 @@
   const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur)\b/i
   const REMOTE = /\b(remote|work from home|wfh|distributed)\b/i
   const INDIA_BLOCK = /\b(india (?:is )?(?:excluded|not eligible|not available|not supported|not permitted)|(?:excluding|except|not open to|not available in|not eligible in|not permitted in) india|no hiring in india|no india)\b/i
-  const NOT_TARGET = /\b(manager|director|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions engineer|sales engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
+  const NOT_TARGET = /\b(manager|director|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|sales engineer|developer relations|devrel|program manager|project manager|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|intern(ship)?)\b/i
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   const state = { where: 'all', role: 'all', freshness: '7', q: '', worldwide: true, feed: null, lastVisit: null }
 
@@ -27,6 +27,9 @@
     const t = String(title || '').replace(/technical staff/ig, 'mts')
     if (NOT_TARGET.test(t)) return null
     if (/\bforward[ -]deployed\b/i.test(t)) return 'Forward-deployed'
+    if (/\b(?:qa|quality assurance|test automation|software test)\b.*\bengineer\b|\bquality engineer\b/i.test(t)) return 'Quality engineering'
+    if (/\b(site reliability|sre|devops|network|cloud) (?:engineer|developer)\b/i.test(t)) return 'Infra / Platform'
+    if (/\b(solutions?|customer) engineer\b/i.test(t)) return 'Customer / Solutions engineering'
     if (/\bfull[ -]?stack\b/i.test(t)) return 'Full-stack'
     if (/\b(ai|a\.i\.|ml|machine learning|llm|genai|generative ai|applied scientist|research engineer|deep learning|nlp|computer vision)\b/i.test(t)) return 'AI / ML'
     if (/\bback[ -]?end\b|\bnode(?:\.js)? (?:engineer|developer)\b|\b(?:java|python|golang|go|ruby|rust|scala|kotlin|c\+\+|\.net|php) (?:engineer|developer)\b|\btypescript developer\b|\bdistributed systems\b/i.test(t)) return 'Backend'
@@ -75,10 +78,10 @@
     const fresh=j=>state.lastVisit && new Date(j.firstSeen)>new Date(state.lastVisit)
     const sources=f.sources||[], ok=sources.filter(s=>s.ok).length
     const checked = new Date(f.updated).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
-    document.getElementById('feed-meta').textContent='Checked · '+ok+'/'+sources.length+' sources OK · '+checked+' · '+list.length+' matching roles'
+    document.getElementById('feed-meta').textContent='Feed data updated · '+ok+'/'+sources.length+' sources last recorded OK · '+checked+' · '+list.length+' matching roles'
     const failed = sources.filter(s => !s.ok)
     document.getElementById('source-health').innerHTML = failed.length
-      ? '<details><summary>Failing sources · '+failed.length+'</summary><ul>'+failed.map(s=>'<li>'+esc(s.company)+': '+esc(s.error||'request failed')+'</li>').join('')+'</ul></details>'
+      ? '<details><summary>Failing sources · '+failed.length+'</summary><ul>'+failed.map(s=>'<li>'+esc(s.company)+': '+esc(s.error||'request failed')+(s.staleJobs?' · '+s.staleJobs+' last-known listing(s) retained':'')+'</li>').join('')+'</ul></details>'
       : '<p class="note">All watched sources responded successfully on this check.</p>'
     const worldwideCount = f.jobs.filter(j => effectiveWhere(j) === 'ww').length
     document.getElementById('worldwide-count').textContent = worldwideCount
@@ -98,7 +101,8 @@
     box.innerHTML=list.length?'<div class="tbl"><table><thead><tr><th>Posted</th><th>Company</th><th>Role</th><th>Match</th><th>Where</th><th>Location</th><th></th></tr></thead><tbody>'+
       list.map(j=>{
         const age=ageDays(j,now), where=effectiveWhere(j), cat=j.roleFit||roleCategory(j.title), saved=isSaved(j)
-        return '<tr><td>'+(fresh(j)?'🆕 ':'')+esc(ago(j.posted||j.firstSeen)||'Date unknown')+'</td><td>'+esc(j.company)+'</td>'+
+        const staleNote=j.sourceStale?'<div class="note">⚠ Last-known listing · source temporarily unavailable</div>':''
+        return '<tr><td>'+(fresh(j)?'🆕 ':'')+esc(ago(j.posted||j.firstSeen)||'Date unknown')+'</td><td>'+esc(j.company)+staleNote+'</td>'+
           '<td><a href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+' ↗</a></td>'+
           '<td><b>Why shown</b><br><small>'+esc(j.matchReason||'Title-based match; review stack and seniority.')+'</small><br><small>'+esc(j.locationEvidence||'Location evidence unavailable; verify the job post.')+'</small></td><td>'+(where==='ww'?'🌍 Verify: worldwide or unclear':(WHERE[where]||''))+(where==='ww'?'<div class="note">⚠ check India eligibility on the post</div>':'')+'</td><td class="loc">'+esc(j.location)+'</td>'+
           '<td><button type="button" class="btn quiet save-job" data-url="'+esc(j.url)+'" '+(saved?'disabled':'')+'>'+(saved?'Saved':'＋ Save')+'</button></td></tr>'
