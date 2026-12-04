@@ -72,23 +72,24 @@ test('search builder: newest-first links filtered to the chosen place and window
   for (const l of [...ww, ...on]) assert.match(l.u, /^https:\/\//)
 })
 
-test('Tools and Hires in India open in the Jobs notebook', () => {
+test('Job Toolkit and Company Directory open in the Jobs notebook', () => {
   const { sandbox, getElement } = loadAppWithDom()
   evalIn(sandbox, "loadEmbed('jobtools')")
-  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/tools.html')
+  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/toolkit.html')
   assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
   evalIn(sandbox, "loadEmbed('companies')")
   assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/companies.html')
 })
 
-test('every company has an https careers link and a known place, listed once', () => {
+test('every company has an https careers link and an explicit location status, listed once', () => {
   const sb = {}
   vm.createContext(sb)
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'jobs', 'companies.js'), 'utf8') + ';this.C = JOB_COMPANIES', sb)
   const names = new Set()
   for (const c of sb.C) {
     assert.match(c.u, /^https:\/\//, c.n)
-    assert.ok(['on', 'in'].includes(c.where), c.n)
+    assert.ok(['on', 'in', 'unknown'].includes(c.where), c.n)
+    if (c.where === 'unknown') assert.match(c.city, /not confirmed|verify/i, c.n)
     assert.ok(!names.has(c.n), c.n + ' twice')
     names.add(c.n)
   }
@@ -108,7 +109,9 @@ test('the tools page answers as you type', { skip: SKIP }, async () => {
     await page.fill('#lc-in', 'https://t.me/jobs')
     assert.match(await page.textContent('#lc-out'), /Chat app/)
     await page.goto(base + '/jobs/companies.html')
-    assert.ok(await page.$$eval('#co-list .src', a => a.length) >= 20)
+    await page.waitForFunction(() => /78 connected to the live job feed/.test(document.querySelector('#co-meta')?.textContent || ''))
+    assert.match(await page.textContent('#co-meta'), /78 connected to the live job feed/)
+    assert.ok(await page["$$eval"]('#co-list .src', a => a.length) >= 100)
     await page.goto(base + '/jobs/inventory.html')
     await page.waitForSelector('#inventory-list .inventory-card')
     assert.ok(await page.$$eval('#inventory-list .inventory-card', a => a.length) >= 100)

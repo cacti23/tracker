@@ -15,7 +15,7 @@ global.window = global.window || {}
 require(path.join(ROOT, 'jobs', 'tools.js'))
 const { readLocation } = global.window.JobTools
 
-const NOT_TARGET = /\b(manager|director|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|sales engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
+const NOT_TARGET = /\b(manager|director|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|sales engineer|developer relations|devrel|program manager|project manager|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|intern(ship)?)\b/i
 function roleFit(title) {
   // "Member of Technical Staff" is an engineering title: hide the word "staff" before the exclusions run.
   const t = String(title || '').replace(/technical staff/ig, 'mts')
@@ -24,6 +24,9 @@ function roleFit(title) {
   const adjacentEngineering = /\b(?:solutions?|customer|quality)(?: assurance)? engineer\b|\bqa engineer\b/i.test(t)
   if (NOT_TARGET.test(t) && !adjacentEngineering) return null
   if (/\bforward[ -]deployed\b/i.test(t)) return { category: 'Forward-deployed', reason: 'Forward-deployed engineering: customer-facing software role; review the scope.' }
+  if (/\b(solutions?|customer) engineer\b/i.test(t)) return { category: 'Customer / Solutions engineering', reason: 'Customer-facing technical engineering role; review the software and implementation scope.' }
+  if (/\b(?:qa|quality assurance|test automation|software test)\b.*\bengineer\b|\bquality engineer\b/i.test(t)) return { category: 'Quality engineering', reason: 'Quality or test engineering role; review the software automation scope.' }
+  if (/\b(site reliability|sre|devops|network|cloud) (?:engineer|developer)\b/i.test(t)) return { category: 'Infra / Platform', reason: 'Infrastructure, SRE, DevOps or network engineering role.' }
   if (/\bfull[ -]?stack\b/i.test(t)) return { category: 'Full-stack', reason: 'Title explicitly matches full-stack engineering.' }
   if (/\b(ai|a\.i\.|ml|machine learning|llm|genai|generative ai|applied scientist|research engineer|deep learning|nlp|computer vision)\b/i.test(t)) return { category: 'AI / ML', reason: 'AI/ML engineering title; check how much is research vs product code.' }
   if (/\bback[ -]?end\b|\bnode(?:\.js)? (?:engineer|developer)\b|\b(?:java|python|golang|go|ruby|rust|scala|kotlin|c\+\+|\.net|php) (?:engineer|developer)\b|\btypescript developer\b|\bdistributed systems\b/i.test(t)) return { category: 'Backend', reason: 'Title matches backend or language-specific server-side engineering.' }
@@ -112,11 +115,13 @@ function build(companies, results, previous, now) {
   // Apply the capacity limit only after India-eligible roles have been ranked ahead of
   // worldwide leads. Otherwise newer worldwide jobs can crowd out relevant India openings.
   const priority = j => {
-    // Truly remote-first leads come before India roles; APAC-only leads stay last.
-    if (j.where === 'ww' && /\b(remote|work from home|wfh|distributed|worldwide|world-wide|anywhere)\b/i.test(j.location || '')) return 0
-    if (j.where === 'in') return 1
-    if (j.where === 'on') return 2
-    return 3
+    // India-eligible remote first, then India office roles. Truly remote global
+    // leads follow; region-only or vague locations stay last for manual review.
+    if (j.where === 'in') return 0
+    if (j.where === 'on') return 1
+    if (j.where === 'ww' && /\b(remote|work from home|wfh|distributed|worldwide|world-wide|anywhere)\b/i.test(j.location || '')) return 2
+    if (j.where === 'ww') return 3
+    return 4
   }
   jobs.sort((a, b) =>
     priority(a) - priority(b) ||

@@ -7,7 +7,7 @@
   const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur)\b/i
   const REMOTE = /\b(remote|work from home|wfh|distributed)\b/i
   const INDIA_BLOCK = /\b(india (?:is )?(?:excluded|not eligible|not available|not supported|not permitted)|(?:excluding|except|not open to|not available in|not eligible in|not permitted in) india|no hiring in india|no india)\b/i
-  const NOT_TARGET = /\b(manager|director|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions engineer|sales engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
+  const NOT_TARGET = /\b(manager|director|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|sales engineer|developer relations|devrel|program manager|project manager|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|intern(ship)?)\b/i
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   const state = { where: 'all', role: 'all', freshness: '7', q: '', worldwide: true, feed: null, lastVisit: null }
 
@@ -27,6 +27,9 @@
     const t = String(title || '').replace(/technical staff/ig, 'mts')
     if (NOT_TARGET.test(t)) return null
     if (/\bforward[ -]deployed\b/i.test(t)) return 'Forward-deployed'
+    if (/\b(?:qa|quality assurance|test automation|software test)\b.*\bengineer\b|\bquality engineer\b/i.test(t)) return 'Quality engineering'
+    if (/\b(site reliability|sre|devops|network|cloud) (?:engineer|developer)\b/i.test(t)) return 'Infra / Platform'
+    if (/\b(solutions?|customer) engineer\b/i.test(t)) return 'Customer / Solutions engineering'
     if (/\bfull[ -]?stack\b/i.test(t)) return 'Full-stack'
     if (/\b(ai|a\.i\.|ml|machine learning|llm|genai|generative ai|applied scientist|research engineer|deep learning|nlp|computer vision)\b/i.test(t)) return 'AI / ML'
     if (/\bback[ -]?end\b|\bnode(?:\.js)? (?:engineer|developer)\b|\b(?:java|python|golang|go|ruby|rust|scala|kotlin|c\+\+|\.net|php) (?:engineer|developer)\b|\btypescript developer\b|\bdistributed systems\b/i.test(t)) return 'Backend'

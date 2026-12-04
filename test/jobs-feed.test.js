@@ -39,20 +39,26 @@ test('each hiring system is read into the same shape', () => {
   assert.throws(() => normalize('workday', {}))
 })
 
-test('role matching focuses on full-stack, backend and frontend SWE titles', () => {
+test('role matching includes adjacent software engineering disciplines without filtering by seniority', () => {
   assert.equal(roleFit('Senior Backend Engineer').category, 'Backend')
   assert.equal(roleFit('Full Stack Software Engineer').category, 'Full-stack')
   assert.equal(roleFit('Frontend Engineer').category, 'Frontend')
   assert.equal(roleFit('Engineering Manager'), null)
   assert.equal(roleFit('Technical Support Engineer'), null)
-  assert.equal(roleFit('Solutions Engineer').category, 'Software engineering')
-  assert.equal(roleFit('Senior Solutions Engineer').category, 'Software engineering')
-  assert.equal(roleFit('Customer Engineer').category, 'Software engineering')
-  assert.equal(roleFit('Quality Engineer').category, 'Software engineering')
-  assert.equal(roleFit('Quality Assurance Engineer').category, 'Software engineering')
-  assert.equal(roleFit('QA Engineer').category, 'Software engineering')
+  assert.equal(roleFit('Solutions Engineer').category, 'Customer / Solutions engineering')
+  assert.equal(roleFit('Senior Solutions Engineer').category, 'Customer / Solutions engineering')
+  assert.equal(roleFit('Customer Engineer').category, 'Customer / Solutions engineering')
+  assert.equal(roleFit('Quality Engineer').category, 'Quality engineering')
+  assert.equal(roleFit('Quality Assurance Engineer').category, 'Quality engineering')
+  assert.equal(roleFit('QA Engineer').category, 'Quality engineering')
   assert.equal(roleFit('SDE III').category, 'Software engineering')
-  assert.equal(roleFit('Junior Software Engineer'), null)
+  assert.equal(roleFit('Junior Software Engineer').category, 'Software engineering')
+  assert.equal(roleFit('Software Architect').category, 'Software engineering')
+  assert.equal(roleFit('Site Reliability Engineer').category, 'Infra / Platform')
+  assert.equal(roleFit('DevOps Engineer').category, 'Infra / Platform')
+  assert.equal(roleFit('Network Engineer').category, 'Infra / Platform')
+  assert.equal(roleFit('QA Engineer').category, 'Quality engineering')
+  assert.equal(roleFit('Test Automation Engineer').category, 'Quality engineering')
 })
 
 test('India roles stay in the main feed and ambiguous remote roles are opt-in worldwide leads', () => {
@@ -72,7 +78,8 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
   const companies = [{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Gamma', ats: 'ashby' }, { name: 'Down', ats: 'greenhouse' }]
   const prev = { jobs: [{ url: 'https://jobs.lever.co/acme/a', firstSeen: '2026-11-27T01:00:00Z' }] }
   const feed = build(companies, [{ data: GH }, { data: LEVER }, { data: ASHBY }, { error: 'HTTP 404' }], prev, '2026-11-29T09:00:00Z')
-  assert.equal(feed.jobs[0].title, 'Platform Engineer', 'worldwide remote leads rank ahead of India roles')
+  assert.equal(feed.jobs[0].title, 'Full Stack Developer', 'India-eligible remote roles rank first')
+  assert.ok(feed.jobs.findIndex(j => j.where === 'on') < feed.jobs.findIndex(j => j.where === 'ww'), 'India office roles rank before worldwide leads')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/a')).firstSeen, '2026-11-27T01:00:00Z')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/b')).firstSeen, '2026-11-29T09:00:00Z')
   assert.deepEqual(feed.sources.map(s => s.ok), [true, true, true, false])
@@ -80,7 +87,7 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
   assert.equal(feed.sources[0].notIndia, 1)
   assert.equal(feed.sources[0].worldwide, 0)
   const xml = rss(feed, 'https://example.com/')
-  assert.ok(xml.includes('Gamma: Platform Engineer'), 'RSS includes the prioritized worldwide role')
+  assert.ok(xml.includes('Beta: Full Stack Developer'), 'RSS includes the prioritized India-eligible remote role')
   assert.match(xml, /Remote worldwide/)
   assert.doesNotMatch(xml, /Remote - US/)
 })
@@ -118,18 +125,21 @@ test('Jobs pages use the hub sidebar instead of duplicate in-page navigation', (
   const pages=['jobs.html','feed.html','applications.html','companies.html','inventory.html','tools.html']
   for(const page of pages)assert.doesNotMatch(fs.readFileSync(path.join(ROOT,'jobs',page),'utf8'),/class="jobs-nav"/,page)
   const hub=fs.readFileSync(path.join(ROOT,'index.html'),'utf8')
-  for(const id of ['nav-jobfeed','nav-applications','nav-companies','nav-inventory','nav-jobs','nav-jobtools'])assert.match(hub,new RegExp('id="'+id+'"'))
-  assert.match(fs.readFileSync(path.join(ROOT,'js','notebook','views.js'),'utf8'),/inventory:\s*\{[^\n]*jobs\/inventory\.html/)
+  for(const id of ['nav-jobfeed','nav-applications','nav-companies','nav-jobtoolkit'])assert.match(hub,new RegExp('id="'+id+'"'))
+  for(const id of ['nav-inventory','nav-jobs','nav-jobtools','nav-apply'])assert.doesNotMatch(hub,new RegExp('id="'+id+'"'))
+  assert.match(fs.readFileSync(path.join(ROOT,'js','notebook','views.js'),'utf8'),/companies:\s*\{[^\n]*jobs\/companies\.html/)
+  assert.match(fs.readFileSync(path.join(ROOT,'jobs','companies.html'),'utf8'),/id="inventory-list"/)
+  assert.match(fs.readFileSync(path.join(ROOT,'jobs','companies.html'),'utf8'),/id="tiers"/)
+  assert.match(fs.readFileSync(path.join(ROOT,'jobs','companies.html'),'utf8'),/id="funding-leads"/)
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT,'jobs','companies.html'),'utf8'),/id="watchlist-companies"/)
 })
 test('Jobs sidebar entries restore hover titles and hide decorative icons from assistive tech', () => {
   const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8')
   const expected={
     'nav-jobfeed':'Fresh roles from company hiring systems, India-eligible first',
     'nav-applications':'Every job you saved or applied to, with follow-ups',
-    'nav-companies':'Companies that hire engineers in India, with source dates',
-    'nav-inventory':'All your saved company and job-board links, grouped',
-    'nav-jobs':'Job boards and sources, sorted by how they check jobs',
-    'nav-jobtools':'Search builder, link checker, location reader'
+    'nav-companies':'Employers, saved links, hiring systems and startup discovery',
+    'nav-jobtoolkit':'Search, verify, prepare your resume and get referrals'
   }
   for(const [id,title] of Object.entries(expected)){
     const button=html.match(new RegExp('<button[^>]*id="'+id+'"[^>]*>.*?<\\/button>','s'))
@@ -144,8 +154,10 @@ test('Fresh feed opens in the Jobs notebook', () => {
   evalIn(sandbox, "loadEmbed('jobfeed')")
   assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/feed.html')
   assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
-  evalIn(sandbox, "loadEmbed('inventory')")
-  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/inventory.html')
+  evalIn(sandbox, "loadEmbed('companies')")
+  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/companies.html')
+  evalIn(sandbox, "loadEmbed('jobtoolkit')")
+  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/toolkit.html')
 })
 
 test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async () => {
@@ -197,18 +209,22 @@ test('the title rule keeps every engineering role family and drops non-engineeri
   for (const title of ['Recruiter', 'Account Executive', 'Sales Engineer', 'Hardware Engineer', 'Engineering Manager', 'Data Scientist', 'Software Engineer Intern']) assert.equal(roleFit(title), null, title)
 })
 
-test('the Jobs sidebar separates company career pages from job boards', () => {
+test('the Jobs sidebar consolidates companies, inventory and discovery sources', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
   const at = s => html.indexOf(s)
-  const order = ['Jobs · daily', 'id="nav-jobfeed"', 'id="nav-applications"', '🏢 Company career pages', 'id="nav-companies"', 'id="nav-inventory"', '📋 Job boards and tools', 'id="nav-jobs"', 'id="nav-jobtools"'].map(at)
-  assert.ok(order.every(n => n > 0), 'every group and entry exists')
+  const order = ['Jobs · daily', 'id="nav-jobfeed"', 'id="nav-applications"', '🏢 Job discovery', 'id="nav-companies"', 'id="nav-jobtoolkit"'].map(at)
+  assert.ok(order.every(n => n > 0), 'every remaining group and entry exists')
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'groups and entries are in the planned order')
+  for (const removed of ['nav-inventory','nav-jobs','nav-jobtools','nav-apply']) assert.equal(at('id="'+removed+'"'), -1)
 })
 
-test('Apply toolkit page is in the Jobs sidebar and only links to https sources', () => {
+test('Job Toolkit groups search tools and application resources', () => {
   const hub = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-  assert.match(hub, /id="nav-apply"[^>]*data-args='\["apply"\]'/)
-  assert.match(fs.readFileSync(path.join(ROOT, 'js', 'notebook', 'views.js'), 'utf8'), /apply:\s*\{[^\n]*jobs\/apply\.html/)
+  assert.match(hub, /id="nav-jobtoolkit"[^>]*data-args='\["jobtoolkit"\]'/)
+  assert.match(fs.readFileSync(path.join(ROOT, 'js', 'notebook', 'views.js'), 'utf8'), /jobtoolkit:\s*\{[^\n]*jobs\/toolkit\.html/)
+  const toolkit = fs.readFileSync(path.join(ROOT, 'jobs', 'toolkit.html'), 'utf8')
+  assert.match(toolkit, /href="tools\.html"/)
+  assert.match(toolkit, /href="apply\.html"/)
   const page = fs.readFileSync(path.join(ROOT, 'jobs', 'apply.html'), 'utf8')
   assert.doesNotMatch(page, /utm_source|http:\/\//)
   for (const m of page.matchAll(/<a [^>]*href="(https:[^"]+)"[^>]*>/g)) assert.match(m[0], /rel="noopener noreferrer"/, m[1])
@@ -239,7 +255,7 @@ test('the find-companies Cline workflow keeps its accuracy gates', () => {
   assert.doesNotMatch(wf, /ghp_|gho_|github_pat_/, 'no tokens in a public repo')
 })
 
-test('worldwide remote roles rank before India roles when the feed reaches its cap', () => {
+test('India-eligible roles are retained before worldwide leads when the feed reaches its cap', () => {
   const jobs = Array.from({ length: 510 }, (_, i) => ({
     title: 'Software Engineer',
     location: { name: i < 60 ? 'Bengaluru, India' : 'Remote worldwide' },
@@ -253,10 +269,10 @@ test('worldwide remote roles rank before India roles when the feed reaches its c
     '2026-12-04T09:00:00Z'
   )
   assert.equal(feed.jobs.length, 500)
-  assert.equal(feed.jobs.filter(j => j.where === 'ww').length, 450, 'all worldwide remote roles rank first')
-  assert.equal(feed.jobs.filter(j => j.where === 'on').length, 50, 'the remaining capacity retains 50 India on-site roles')
-  assert.ok(feed.jobs.slice(0, 450).every(j => j.where === 'ww'))
-  assert.ok(feed.jobs.slice(450).every(j => j.where === 'on'))
+  assert.equal(feed.jobs.filter(j => j.where === 'on').length, 60, 'all India on-site roles are retained')
+  assert.equal(feed.jobs.filter(j => j.where === 'ww').length, 440, 'worldwide leads fill remaining capacity')
+  assert.ok(feed.jobs.slice(0, 60).every(j => j.where === 'on'))
+  assert.ok(feed.jobs.slice(60).every(j => j.where === 'ww'))
 })
 
 test('last-known jobs remain visible and are marked stale when their ATS is unavailable', () => {
@@ -339,7 +355,7 @@ test('application editing updates one record, keeps history, and displays its li
   } finally { await browser.close(); server.close() }
 })
 
-test('feed priority is worldwide remote, India remote, India on-site, then other regional leads', () => {
+test('feed priority is India remote, India on-site, worldwide remote, then regional-only leads', () => {
   const jobs = [
     { title: 'Software Engineer', location: { name: 'Bengaluru, India' }, absolute_url: 'https://boards.greenhouse.io/acme/jobs/in-onsite', first_published: '2026-12-04T12:00:00Z' },
     { title: 'Software Engineer', location: { name: 'APAC' }, absolute_url: 'https://boards.greenhouse.io/acme/jobs/apac', first_published: '2026-12-04T15:00:00Z' },
@@ -347,6 +363,6 @@ test('feed priority is worldwide remote, India remote, India on-site, then other
     { title: 'Software Engineer', location: { name: 'Remote - India' }, absolute_url: 'https://boards.greenhouse.io/acme/jobs/in-remote', first_published: '2026-12-04T08:00:00Z' }
   ]
   const feed = build([{ name: 'Acme', ats: 'greenhouse' }], [{ data: { jobs } }], null, '2026-12-04T16:00:00Z')
-  assert.deepEqual(feed.jobs.map(j => j.url.split('/').pop()), ['remote', 'in-remote', 'in-onsite', 'apac'])
+  assert.deepEqual(feed.jobs.map(j => j.url.split('/').pop()), ['in-remote', 'in-onsite', 'remote', 'apac'])
 })
 
