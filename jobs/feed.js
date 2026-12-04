@@ -66,7 +66,7 @@
     const now=Date.now(), q=state.q.trim().toLowerCase()
     const list=f.jobs.filter(j=>{
       const where=effectiveWhere(j), category=roleCategory(j.title), age=ageDays(j,now)
-      return (where === 'ww' ? state.worldwide : !!where) &&
+      return !!category && (where === 'ww' ? state.worldwide : !!where) &&
         (state.where==='all' || where===state.where) &&
         (state.role==='all'||category===state.role) &&
         (state.freshness==='all'||age===null||age<=Number(state.freshness)) &&
