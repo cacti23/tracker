@@ -15,7 +15,7 @@ global.window = global.window || {}
 require(path.join(ROOT, 'jobs', 'tools.js'))
 const { readLocation } = global.window.JobTools
 
-const NOT_TARGET = /\b(manager|director|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions engineer|sales engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
+const NOT_TARGET = /\b(manager|director|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions? engineer|customer engineer|customer experience engineer|sales engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|quality engineer|sdet|engineer in test|test automation|strategist|test engineer|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
 function roleFit(title) {
   // "Member of Technical Staff" is an engineering title: hide the word "staff" before the exclusions run.
   const t = String(title || '').replace(/technical staff/ig, 'mts')
