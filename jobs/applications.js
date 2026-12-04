@@ -7,6 +7,7 @@
   const CHECKS=['On the company careers page','Posted in the last 30 days','Location really fits','Real recruiter','No ghost-job reviews','Pay checks out']
   const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
   let filter='all'
+  let editingId=null
   function load(){try{const v=JSON.parse(localStorage.getItem(KEY));return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return {}}}
   function save(all){try{localStorage.setItem(KEY,JSON.stringify(all))}catch{/* browser storage may be blocked */}}
   function daysToApply(j){if(!j.posted||!j.applied)return null;return Math.round((new Date(j.applied+'T00:00')-new Date(j.posted+'T00:00'))/86400000)}
@@ -14,10 +15,11 @@
   function dateLabel(value){if(!value)return '—';const d=new Date(value+'T00:00');return Number.isNaN(d.getTime())?esc(value):d.toLocaleDateString()}
   function detailRows(j){
     const fields=[['Next action',j.nextAction],['Recruiter / contact',j.recruiter],['Salary range',j.salary],['Resume version',j.resume],['Interview rounds',j.rounds],['Notes',j.notes]]
+    const resumeLink=j.resumeUrl&&/^https:\/\//i.test(j.resumeUrl)?'<p><b>Resume file:</b> <a href="'+esc(j.resumeUrl)+'" target="_blank" rel="noopener noreferrer">Open linked resume ↗</a></p>':''
     const content=fields.filter(([,v])=>String(v||'').trim()).map(([k,v])=>'<p><b>'+k+':</b> '+esc(v)+'</p>').join('')
     const history=Array.isArray(j.history)?j.history:[]
     const timeline=history.length?'<p><b>Status timeline</b></p><ul>'+history.map(x=>'<li>'+esc(x.status)+' · '+esc(x.at?new Date(x.at).toLocaleString():'date unknown')+'</li>').join('')+'</ul>':'<p class="note">No status changes recorded yet.</p>'
-    return (content||'<p class="note">No extra details yet.</p>')+timeline
+    return (content||'<p class="note">No extra details yet.</p>')+resumeLink+timeline
   }
   function render(){
     const all=load(),list=Object.entries(all).sort((a,b)=>String(b[1].added).localeCompare(String(a[1].added)))
@@ -46,7 +48,7 @@
         '<td>'+speed(j)+'</td><td>'+(Array.isArray(j.checks)?j.checks.length:0)+'/6</td><td>'+follow+'</td>'+
         '<td><details class="app-details"><summary>Details</summary>'+detailRows(j)+'</details></td>'+
         '<td><select data-id="'+esc(id)+'" aria-label="Status of '+esc(j.company)+'">'+STATUSES.map(s=>'<option'+(s===j.status?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select></td>'+
-        '<td><button type="button" class="btn quiet" data-del="'+esc(id)+'" aria-label="Delete '+esc(j.company)+'">✕</button></td></tr>'
+        '<td><button type="button" class="btn quiet" data-edit="'+esc(id)+'" aria-label="Edit '+esc(j.company)+'">Edit</button> <button type="button" class="btn quiet" data-del="'+esc(id)+'" aria-label="Delete '+esc(j.company)+'">✕</button></td></tr>'
     }).join(''):'<tr><td colspan="10" class="note">No matching applications. Save a role from the feed or add one above.</td></tr>'
   }
   function add(fields){
@@ -62,12 +64,27 @@
     e.preventDefault()
     const v=id=>document.getElementById(id).value.trim()
     const status=v('f-status'),applied=v('f-applied')||(status==='📨 Applied'?LocalDate.key():'');
-    add({company:v('f-company'),role:v('f-role'),url:v('f-url'),where:v('f-where'),found:v('f-found'),
+    const fields={company:v('f-company'),role:v('f-role'),url:v('f-url'),where:v('f-where'),found:v('f-found'),
       posted:v('f-posted'),applied,status,followUp:v('f-follow-up'),
-      nextAction:v('f-next-action'),recruiter:v('f-recruiter'),salary:v('f-salary'),resume:v('f-resume'),
+      nextAction:v('f-next-action'),recruiter:v('f-recruiter'),salary:v('f-salary'),resume:v('f-resume'),resumeUrl:v('f-resume-url'),
       rounds:v('f-rounds'),notes:v('f-notes'),
-      checks:[...document.querySelectorAll('#f-checks input:checked')].map(c=>Number(c.value))})
-    for(const id of ['f-company','f-role','f-url','f-found','f-posted','f-applied','f-follow-up','f-next-action','f-recruiter','f-salary','f-resume','f-rounds','f-notes'])document.getElementById(id).value=''
+      checks:[...document.querySelectorAll('#f-checks input:checked')].map(c=>Number(c.value))}
+    if(editingId){
+      const all=load(),job=all[editingId],now=new Date().toISOString()
+      if(job){
+        const previousStatus=job.status
+        Object.assign(job,fields,{updated:now})
+        if(previousStatus!==fields.status){
+          if(!Array.isArray(job.history))job.history=[]
+          if(!job.history.length&&previousStatus)job.history.push({status:previousStatus,at:job.added||now})
+          job.history.push({status:fields.status,at:now})
+        }
+        save(all)
+      }
+      editingId=null
+      document.querySelector('#add button[type="submit"]').textContent='Add job'
+    }else add(fields)
+    for(const id of ['f-company','f-role','f-url','f-found','f-posted','f-applied','f-follow-up','f-next-action','f-recruiter','f-salary','f-resume','f-resume-url','f-rounds','f-notes'])document.getElementById(id).value=''
     document.querySelectorAll('#f-checks input').forEach(c=>{c.checked=false})
     render();document.getElementById('f-company').focus()
   })
@@ -88,6 +105,19 @@
     render()
   })
   document.getElementById('rows').addEventListener('click',e=>{
+    const edit=e.target.closest('button[data-edit]')
+    if(edit){
+      const job=load()[edit.dataset.edit];if(!job)return
+      const values={'f-company':'company','f-role':'role','f-url':'url','f-where':'where','f-found':'found','f-posted':'posted','f-applied':'applied','f-follow-up':'followUp','f-next-action':'nextAction','f-recruiter':'recruiter','f-salary':'salary','f-resume':'resume','f-resume-url':'resumeUrl','f-rounds':'rounds','f-notes':'notes'}
+      for(const [field,key] of Object.entries(values))document.getElementById(field).value=job[key]||''
+      document.querySelectorAll('#f-checks input').forEach(c=>{c.checked=Array.isArray(job.checks)&&job.checks.includes(Number(c.value))})
+      document.getElementById('f-status').value=job.status||STATUSES[0]
+      editingId=edit.dataset.edit
+      document.querySelector('#add button[type="submit"]').textContent='Save changes'
+      document.getElementById('add').scrollIntoView({behavior:'smooth',block:'start'})
+      document.getElementById('f-company').focus()
+      return
+    }
     const b=e.target.closest('button[data-del]');if(!b)return
     if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Delete?';return}
     const all=load();delete all[b.dataset.del];save(all);render()
