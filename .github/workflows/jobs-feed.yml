@@ -1,10 +1,15 @@
-# 📡 Jobs feed: every 3 hours, read the watched companies' open roles straight from their hiring
-# systems (scripts/fetch-jobs.js) and commit jobs/feed.json + jobs/feed.xml when they changed.
-# Vercel redeploys on the push, so the Jobs tab's "Fresh feed" page and the RSS feed update.
-# Run it by hand from the Actions tab (Run workflow) after adding a company to jobs/watchlist.json.
+# 📡 Jobs feed: refresh from the watched companies' public ATS boards.
+# The generated JSON/RSS is published to a dedicated data branch, never directly to main.
+# The Jobs page reads that branch at runtime, so feed updates do not redeploy the site.
 name: jobs-feed
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/jobs-feed.yml'
+      - 'jobs/watchlist.json'
+      - 'scripts/fetch-jobs.js'
   schedule:
     - cron: '17 */3 * * *'   # off the hour: GitHub delays jobs queued at :00
   workflow_dispatch:
@@ -29,6 +34,18 @@ jobs:
         with:
           node-version: 22
 
+      - name: Load latest published feed snapshot
+        id: snapshot
+        run: |
+          if git ls-remote --exit-code --heads origin jobs-feed-data >/dev/null 2>&1; then
+            git fetch origin jobs-feed-data
+            git show FETCH_HEAD:jobs/feed.json > jobs/feed.json
+            git show FETCH_HEAD:jobs/feed.xml > jobs/feed.xml
+            echo "branch_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "branch_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run job feed fetcher
         run: node scripts/fetch-jobs.js
         timeout-minutes: 15
@@ -37,26 +54,31 @@ jobs:
         id: changes
         run: |
           if git diff --quiet -- jobs/feed.json jobs/feed.xml; then
-            echo "no_change=true" >> $GITHUB_OUTPUT
+            echo "no_change=true" >> "$GITHUB_OUTPUT"
           else
-            echo "no_change=false" >> $GITHUB_OUTPUT
+            echo "no_change=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Commit and push feed changes
-        if: steps.changes.outputs.no_change == 'false'
+      - name: Publish feed data branch (never main)
+        if: steps.changes.outputs.no_change == 'false' || steps.snapshot.outputs.branch_exists == 'false'
         run: |
-          git config user.name "jobs-feed bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p "$RUNNER_TEMP/jobs-feed"
+          cp jobs/feed.json jobs/feed.xml "$RUNNER_TEMP/jobs-feed/"
+          git switch --orphan jobs-feed-data-update
+          git clean -fdx
+          mkdir -p jobs
+          cp "$RUNNER_TEMP/jobs-feed/feed.json" jobs/feed.json
+          cp "$RUNNER_TEMP/jobs-feed/feed.xml" jobs/feed.xml
           git add jobs/feed.json jobs/feed.xml
           TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          git commit -m "jobs feed: refresh ${TIMESTAMP}"
-          git push
+          git -c user.name="jobs-feed bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "jobs feed: refresh ${TIMESTAMP}"
+          git push --force origin HEAD:refs/heads/jobs-feed-data
 
       - name: Notify on completion
         if: always()
         run: |
-          if [ "${{ steps.changes.outputs.no_change }}" = "true" ]; then
+          if [ "${{ steps.changes.outputs.no_change }}" = "true" ] && [ "${{ steps.snapshot.outputs.branch_exists }}" = "true" ]; then
             echo "🟢 No job feed changes detected"
           else
-            echo "🟡 Job feed updated successfully"
+            echo "🟡 Job feed data branch published or initialized"
           fi
