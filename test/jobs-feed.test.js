@@ -64,12 +64,13 @@ test('India roles stay in the main feed and ambiguous remote roles are opt-in wo
 
 test('the feed is newest first, keeps first-seen times, and survives a company that fails', () => {
   const companies = [{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Gamma', ats: 'ashby' }, { name: 'Down', ats: 'greenhouse' }]
-  const prev = { jobs: [{ url: 'https://jobs.lever.co/acme/a', firstSeen: '2026-11-27T01:00:00Z' }] }
+  const prev = { jobs: [{ company: 'Beta', url: 'https://jobs.lever.co/acme/a', firstSeen: '2026-11-27T01:00:00Z' }, { company: 'Down', title: 'Backend Engineer', location: 'Bengaluru, India', url: 'https://boards.greenhouse.io/down/jobs/9', where: 'on', firstSeen: '2026-11-28T01:00:00Z' }] }
   const feed = build(companies, [{ data: GH }, { data: LEVER }, { data: ASHBY }, { error: 'HTTP 404' }], prev, '2026-11-29T09:00:00Z')
   assert.equal(feed.jobs[0].title, 'Senior Software Engineer, Backend')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/a')).firstSeen, '2026-11-27T01:00:00Z')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/b')).firstSeen, '2026-11-29T09:00:00Z')
   assert.deepEqual(feed.sources.map(s => s.ok), [true, true, true, false])
+  assert.equal(feed.jobs.find(j => j.company === 'Down').sourceStale, true, 'one last-known-good listing is retained and marked stale during a transient outage')
   assert.equal(feed.sources[0].notTarget, 1)
   assert.equal(feed.sources[0].notIndia, 1)
   assert.equal(feed.sources[0].worldwide, 0)
@@ -77,6 +78,20 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
   assert.match(xml, /<item><title>Acme: Senior Software Engineer, Backend \(🏢 India on-site\)<\/title>/)
   assert.match(xml, /Remote worldwide/)
   assert.doesNotMatch(xml, /Remote - US/)
+})
+
+test('India-eligible roles are retained before worldwide leads when the 500-job cap is reached', () => {
+  const jobs = Array.from({ length: 500 }, (_, i) => ({
+    title: 'Backend Engineer', location: 'Remote worldwide', isRemote: true, isListed: true,
+    jobUrl: 'https://jobs.ashbyhq.com/acme/ww-' + i,
+    publishedAt: new Date(Date.UTC(2026, 10, 29, 0, i)).toISOString()
+  }))
+  jobs.push({ title: 'Backend Engineer', location: 'Remote India', isRemote: true, isListed: true,
+    jobUrl: 'https://jobs.ashbyhq.com/acme/india', publishedAt: '2026-01-01T00:00:00Z' })
+  const feed = build([{ name: 'Acme', ats: 'ashby' }], [{ data: { jobs } }], null, '2026-11-30T00:00:00Z')
+  assert.equal(feed.jobs.length, 500)
+  assert.ok(feed.jobs.some(j => j.url.endsWith('/india')), 'older India role survives the cap')
+  assert.equal(feed.jobs.filter(j => j.where === 'ww').length, 499)
 })
 
 test('feed refresh skips writes when jobs and source health are unchanged', () => {
@@ -94,6 +109,10 @@ test('Applications keeps the add form compact and exposes the Today filters', ()
   for(const id of ['f-company','f-role','f-url','f-status'])assert.match(html,new RegExp('id="'+id+'"'))
   const js=fs.readFileSync(path.join(ROOT,'jobs','applications.js'),'utf8')
   for(const key of ['today-followup','today-saved','today-applied-week'])assert.ok(js.includes(key))
+  assert.match(html,/id="f-resume-url"/)
+  assert.match(js,/data-edit=/)
+  assert.match(js,/Save changes/)
+  assert.match(js,/resumeUrl/)
 })
 test('the watchlist names real systems, and the workflow refreshes every 3 hours without a vNNN commit', () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
