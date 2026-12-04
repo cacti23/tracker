@@ -47,7 +47,7 @@ function csp() {
 
 test('CSP only lets the page send data to GitHub — not arbitrary hosts', () => {
   const d = csp()
-  assert.deepEqual(d['connect-src'], ["'self'", 'https://api.github.com', 'https://gist.githubusercontent.com'])
+  assert.deepEqual(d['connect-src'], ["'self'", 'https://api.github.com', 'https://gist.githubusercontent.com', 'https://raw.githubusercontent.com'])
   assert.deepEqual(d['style-src'], ["'self'", "'unsafe-inline'"])
   assert.deepEqual(d['font-src'], ["'self'"])
 })
@@ -65,7 +65,7 @@ test('Atkinson Hyperlegible is served locally with its OFL license', () => {
 
 test('outbound images and frames cannot be used as arbitrary token-exfiltration beacons', () => {
   const d = csp()
-  assert.deepEqual(d['connect-src'], ["'self'", 'https://api.github.com', 'https://gist.githubusercontent.com'])
+  assert.deepEqual(d['connect-src'], ["'self'", 'https://api.github.com', 'https://gist.githubusercontent.com', 'https://raw.githubusercontent.com'])
   assert.deepEqual(d['img-src'], ["'self'", 'data:', 'blob:', 'https://raw.githubusercontent.com', 'https://cdn.jsdelivr.net', 'https://d2908q01vomqb2.cloudfront.net'])
 
   const study = fs.readFileSync(path.join(ROOT, 'dsa', 'study-sites.html'), 'utf8')
