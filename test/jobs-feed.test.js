@@ -65,7 +65,7 @@ test('India roles stay in the main feed and ambiguous remote roles are opt-in wo
 test('the feed is newest first, keeps first-seen times, and survives a company that fails', () => {
   const companies = [{ name: 'Acme', ats: 'greenhouse' }, { name: 'Beta', ats: 'lever' }, { name: 'Gamma', ats: 'ashby' }, { name: 'Down', ats: 'greenhouse' }]
   const prev = { jobs: [{ company: 'Beta', url: 'https://jobs.lever.co/acme/a', firstSeen: '2026-11-27T01:00:00Z' }, { company: 'Down', title: 'Backend Engineer', location: 'Bengaluru, India', url: 'https://boards.greenhouse.io/down/jobs/9', where: 'on', firstSeen: '2026-11-28T01:00:00Z' }] }
-  const feed = build(companies, [{ data: GH }, { data: LEVER }, { data: ASHBY }, { error: 'HTTP 404' }], prev, '2026-11-29T09:00:00Z')
+  const feed = build(companies, [{ data: GH }, { data: LEVER }, { data: ASHBY }, { error: 'HTTP 503' }], prev, '2026-11-29T09:00:00Z')
   assert.equal(feed.jobs[0].title, 'Senior Software Engineer, Backend')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/a')).firstSeen, '2026-11-27T01:00:00Z')
   assert.equal(feed.jobs.find(j => j.url.endsWith('/b')).firstSeen, '2026-11-29T09:00:00Z')
