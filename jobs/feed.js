@@ -65,7 +65,7 @@
     if(!f || !f.updated){box.innerHTML='<p class="none">The first refresh has not run yet. It runs every 3 hours, or by hand from the repository Actions tab.</p>';return}
     const now=Date.now(), q=state.q.trim().toLowerCase()
     const list=f.jobs.filter(j=>{
-      const where=effectiveWhere(j), category=j.roleFit || roleCategory(j.title), age=ageDays(j,now)
+      const where=effectiveWhere(j), category=roleCategory(j.title), age=ageDays(j,now)
       return (where === 'ww' ? state.worldwide : !!where) &&
         (state.where==='all' || where===state.where) &&
         (state.role==='all'||category===state.role) &&
@@ -97,7 +97,7 @@
     document.querySelector('#worldwide-filter button').setAttribute('aria-pressed', String(state.worldwide))
     box.innerHTML=list.length?'<div class="tbl"><table><thead><tr><th>Posted</th><th>Company</th><th>Role</th><th>Match</th><th>Where</th><th>Location</th><th></th></tr></thead><tbody>'+
       list.map(j=>{
-        const age=ageDays(j,now), where=effectiveWhere(j), cat=j.roleFit||roleCategory(j.title), saved=isSaved(j)
+        const age=ageDays(j,now), where=effectiveWhere(j), cat=roleCategory(j.title), saved=isSaved(j)
         return '<tr><td>'+(fresh(j)?'🆕 ':'')+esc(ago(j.posted||j.firstSeen)||'Date unknown')+'</td><td>'+esc(j.company)+'</td>'+
           '<td><a href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+' ↗</a></td>'+
           '<td><b>Why shown</b><br><small>'+esc(j.matchReason||'Title-based match; review stack and seniority.')+'</small><br><small>'+esc(j.locationEvidence||'Location evidence unavailable; verify the job post.')+'</small>'+(j.sourceStale?'<br><small class="low">⚠ Source temporarily unavailable · verify this listing</small>':'')+'</td><td>'+(where==='ww'?'🌍 Verify: worldwide or unclear':(WHERE[where]||''))+(where==='ww'?'<div class="note">⚠ check India eligibility on the post</div>':'')+'</td><td class="loc">'+esc(j.location)+'</td>'+
