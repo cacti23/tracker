@@ -114,6 +114,32 @@ test('Applications keeps the add form compact and exposes the Today filters', ()
   assert.match(js,/Save changes/)
   assert.match(js,/resumeUrl/)
 })
+test('an application can be edited and keep its resume version link', { skip: SKIP }, async () => {
+  const { server, base } = await startServer()
+  const { browser, context } = await openBrowser()
+  try {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.goto(base + '/jobs/applications.html')
+    await page.fill('#f-company', 'Acme')
+    await page.fill('#f-role', 'Software Engineer')
+    await page.fill('#f-resume', 'Backend v3')
+    await page.fill('#f-resume-url', 'https://drive.google.com/file/d/resume-v3')
+    await page.click('#add button[type="submit"]')
+    await page.locator('button[data-edit]').waitFor()
+    await page.click('button[data-edit]')
+    await page.fill('#f-role', 'Senior Software Engineer')
+    await page.click('#add button[type="submit"]')
+    await page.waitForSelector('tbody tr')
+    assert.match(await page.textContent('tbody'), /Senior Software Engineer/)
+    await page.locator('.app-details summary').click()
+    const resume = page.locator('.app-details a')
+    assert.equal(await resume.getAttribute('href'), 'https://drive.google.com/file/d/resume-v3')
+    assert.deepEqual(errors, [])
+  } finally { await browser.close(); server.close() }
+})
+
 test('the watchlist names real systems, and the workflow refreshes every 3 hours without a vNNN commit', () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
   assert.ok(list.length >= 35, 'expanded watchlist covers saved ATS employers')
