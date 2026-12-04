@@ -81,7 +81,20 @@ function build(companies, results, previous, now) {
   const status = []
   companies.forEach((c, i) => {
     const r = results[i]
-    if (r.error) { status.push({ company: c.name, ok: false, error: r.error }); return }
+    if (r.error) {
+      status.push({ company: c.name, ok: false, error: r.error })
+      // Keep one last-known-good cycle for transient outages only. Mark it clearly so
+      // users know to verify the listing; never carry an already-stale job forward.
+      if (/^(timeout|network|HTTP (?:429|5\\d\\d))$/.test(r.error)) {
+        for (const old of ((previous && previous.jobs) || [])) {
+          if (old.company === c.name && old.url && !old.sourceStale && !jobUrls.has(old.url)) {
+            jobUrls.add(old.url)
+            jobs.push(Object.assign({}, old, { sourceStale: true, sourceError: r.error }))
+          }
+        }
+      }
+      return
+    }
     const normalized = normalize(c.ats, r.data)
     const target = normalized.filter(j => roleFit(j.title))
     const notTarget = normalized.length - target.length
@@ -95,7 +108,9 @@ function build(companies, results, previous, now) {
     for (const j of kept) { if (jobUrls.has(j.url)) continue; jobUrls.add(j.url); jobs.push(Object.assign({ company: c.name }, j, { firstSeen: seen.get(j.url) || now })) }
   })
   const when = j => j.posted || j.firstSeen
-  jobs.sort((a, b) => String(when(b)).localeCompare(String(when(a))))
+  // Preserve India-eligible roles before worldwide leads when the feed cap is reached.
+  jobs.sort((a, b) => (a.where === 'ww' ? 1 : 0) - (b.where === 'ww' ? 1 : 0) ||
+    String(when(b)).localeCompare(String(when(a))))
   return { updated: now, jobs: jobs.slice(0, MAX_JOBS), sources: status }
 }
 
