@@ -78,7 +78,7 @@
     document.getElementById('feed-meta').textContent='Checked · '+ok+'/'+sources.length+' sources OK · '+checked+' · '+list.length+' matching roles'
     const failed = sources.filter(s => !s.ok)
     document.getElementById('source-health').innerHTML = failed.length
-      ? '<details><summary>Failing sources · '+failed.length+'</summary><ul>'+failed.map(s=>'<li>'+esc(s.company)+': '+esc(s.error||'request failed')+'</li>').join('')+'</ul></details>'
+      ? '<details><summary>Failing sources · '+failed.length+'</summary><ul>'+failed.map(s=>'<li>'+esc(s.company)+': '+esc(s.error||'request failed')+(s.staleJobs?' · '+s.staleJobs+' last-known listing(s) retained':'')+'</li>').join('')+'</ul></details>'
       : '<p class="note">All watched sources responded successfully on this check.</p>'
     const worldwideCount = f.jobs.filter(j => effectiveWhere(j) === 'ww').length
     document.getElementById('worldwide-count').textContent = worldwideCount
@@ -98,7 +98,8 @@
     box.innerHTML=list.length?'<div class="tbl"><table><thead><tr><th>Posted</th><th>Company</th><th>Role</th><th>Match</th><th>Where</th><th>Location</th><th></th></tr></thead><tbody>'+
       list.map(j=>{
         const age=ageDays(j,now), where=effectiveWhere(j), cat=j.roleFit||roleCategory(j.title), saved=isSaved(j)
-        return '<tr><td>'+(fresh(j)?'🆕 ':'')+esc(ago(j.posted||j.firstSeen)||'Date unknown')+'</td><td>'+esc(j.company)+'</td>'+
+        const staleNote=j.sourceStale?'<div class="note">⚠ Last-known listing · source temporarily unavailable</div>':''
+        return '<tr><td>'+(fresh(j)?'🆕 ':'')+esc(ago(j.posted||j.firstSeen)||'Date unknown')+'</td><td>'+esc(j.company)+staleNote+'</td>'+
           '<td><a href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+' ↗</a></td>'+
           '<td><b>Why shown</b><br><small>'+esc(j.matchReason||'Title-based match; review stack and seniority.')+'</small><br><small>'+esc(j.locationEvidence||'Location evidence unavailable; verify the job post.')+'</small></td><td>'+(where==='ww'?'🌍 Verify: worldwide or unclear':(WHERE[where]||''))+(where==='ww'?'<div class="note">⚠ check India eligibility on the post</div>':'')+'</td><td class="loc">'+esc(j.location)+'</td>'+
           '<td><button type="button" class="btn quiet save-job" data-url="'+esc(j.url)+'" '+(saved?'disabled':'')+'>'+(saved?'Saved':'＋ Save')+'</button></td></tr>'

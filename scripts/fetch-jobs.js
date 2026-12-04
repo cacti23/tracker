@@ -15,11 +15,14 @@ global.window = global.window || {}
 require(path.join(ROOT, 'jobs', 'tools.js'))
 const { readLocation } = global.window.JobTools
 
-const NOT_TARGET = /\b(manager|director|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|solutions engineer|sales engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
+const NOT_TARGET = /\b(manager|director|architect|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|sales engineer|developer relations|devrel|network engineer|site reliability|sre|devops|reliability engineer|program manager|project manager|qa|quality assurance|test engineer|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|junior|entry[- ]level|new grad|graduate|intern(ship)?)\b/i
 function roleFit(title) {
   // "Member of Technical Staff" is an engineering title: hide the word "staff" before the exclusions run.
   const t = String(title || '').replace(/technical staff/ig, 'mts')
-  if (NOT_TARGET.test(t)) return null
+  // Keep adjacent engineering paths the user is open to, even when older filters
+  // treated them as non-core roles. These remain visible for manual fit review.
+  const adjacentEngineering = /\b(?:solutions?|customer|quality)(?: assurance)? engineer\b|\bqa engineer\b/i.test(t)
+  if (NOT_TARGET.test(t) && !adjacentEngineering) return null
   if (/\bforward[ -]deployed\b/i.test(t)) return { category: 'Forward-deployed', reason: 'Forward-deployed engineering: customer-facing software role; review the scope.' }
   if (/\bfull[ -]?stack\b/i.test(t)) return { category: 'Full-stack', reason: 'Title explicitly matches full-stack engineering.' }
   if (/\b(ai|a\.i\.|ml|machine learning|llm|genai|generative ai|applied scientist|research engineer|deep learning|nlp|computer vision)\b/i.test(t)) return { category: 'AI / ML', reason: 'AI/ML engineering title; check how much is research vs product code.' }
@@ -81,7 +84,18 @@ function build(companies, results, previous, now) {
   const status = []
   companies.forEach((c, i) => {
     const r = results[i]
-    if (r.error) { status.push({ company: c.name, ok: false, error: r.error }); return }
+    if (r.error) {
+      // Keep last-known listings visible during an ATS outage, but mark them stale so nobody
+      // mistakes an unavailable source for a fresh confirmation that the role is still open.
+      const stale = ((previous && previous.jobs) || []).filter(j => j.company === c.name)
+      for (const j of stale) {
+        if (jobUrls.has(j.url)) continue
+        jobUrls.add(j.url)
+        jobs.push(Object.assign({}, j, { sourceStale: true, sourceError: r.error }))
+      }
+      status.push({ company: c.name, ok: false, error: r.error, staleJobs: stale.length })
+      return
+    }
     const normalized = normalize(c.ats, r.data)
     const target = normalized.filter(j => roleFit(j.title))
     const notTarget = normalized.length - target.length
@@ -95,21 +109,34 @@ function build(companies, results, previous, now) {
     for (const j of kept) { if (jobUrls.has(j.url)) continue; jobUrls.add(j.url); jobs.push(Object.assign({ company: c.name }, j, { firstSeen: seen.get(j.url) || now })) }
   })
   const when = j => j.posted || j.firstSeen
-  jobs.sort((a, b) => String(when(b)).localeCompare(String(when(a))))
+  // Apply the capacity limit only after India-eligible roles have been ranked ahead of
+  // worldwide leads. Otherwise newer worldwide jobs can crowd out relevant India openings.
+  const priority = j => {
+    // Truly remote-first leads come before India roles; APAC-only leads stay last.
+    if (j.where === 'ww' && /\b(remote|work from home|wfh|distributed|worldwide|world-wide|anywhere)\b/i.test(j.location || '')) return 0
+    if (j.where === 'in') return 1
+    if (j.where === 'on') return 2
+    return 3
+  }
+  jobs.sort((a, b) =>
+    priority(a) - priority(b) ||
+    String(when(b)).localeCompare(String(when(a)))
+  )
   return { updated: now, jobs: jobs.slice(0, MAX_JOBS), sources: status }
 }
 
 function rss(feed, site) {
   const x = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]))
   const where = { ww: '🌍 Remote worldwide', in: '🇮🇳 Remote India', on: '🏢 India on-site' }
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel>' +
-    '<title>Interview Prep Hub: India-eligible jobs and worldwide leads to verify</title><link>' + x(site) + '</link>' +
-    '<description>Engineering roles from company hiring systems: India-eligible openings plus worldwide remote leads that need country-eligibility checks.</description>' +
-    '<lastBuildDate>' + new Date(feed.updated).toUTCString() + '</lastBuildDate>' +
-    feed.jobs.slice(0, 100).map(j => '<item><title>' + x(j.company + ': ' + j.title + ' (' + where[j.where] + ')') + '</title>' +
-      '<link>' + x(j.url) + '</link><guid isPermaLink="true">' + x(j.url) + '</guid>' +
-      '<pubDate>' + new Date(j.posted || j.firstSeen).toUTCString() + '</pubDate><description>' + x(j.location) + '</description></item>').join('') +
-    '</channel></rss>\n'
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+<title>Interview Prep Hub: India-eligible jobs and worldwide leads to verify</title><link>${x(site)}</link>
+<description>Engineering roles from company hiring systems: India-eligible openings plus worldwide remote leads that need country-eligibility checks.</description>
+<lastBuildDate>${new Date(feed.updated).toUTCString()}</lastBuildDate>
+${feed.jobs.slice(0, 100).map(j => '<item><title>' + x(j.company + ': ' + j.title + ' (' + where[j.where] + ')') + '</title>' +
+  '<link>' + x(j.url) + '</link><guid isPermaLink="true">' + x(j.url) + '</guid>' +
+  '<pubDate>' + new Date(j.posted || j.firstSeen).toUTCString() + '</pubDate><description>' + x(j.location) + '</description></item>').join('')}
+</channel></rss>`
 }
 
 async function main() {

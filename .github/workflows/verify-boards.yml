@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   verify:
@@ -28,6 +29,8 @@ jobs:
         env:
           ADD: ${{ inputs.add && '1' || '0' }}
       - name: Commit report and optional watchlist additions on a new branch
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet -- jobs/verified-candidates.md jobs/watchlist.json; then
             echo "No report or watchlist changes."
@@ -40,3 +43,8 @@ jobs:
           git add jobs/verified-candidates.md jobs/watchlist.json
           git commit -m "jobs: report candidate board verification"
           git push --set-upstream origin "$branch"
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "jobs: verify candidate company boards" \
+            --body "Automated candidate-board verification. Review the generated report for exact ATS HTTP statuses and India-target job counts. Watchlist additions are included only when the manual workflow was run with add=true. No changes are merged automatically."
