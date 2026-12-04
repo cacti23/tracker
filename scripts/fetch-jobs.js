@@ -88,15 +88,19 @@ function build(companies, results, previous, now) {
   companies.forEach((c, i) => {
     const r = results[i]
     if (r.error) {
-      // Keep last-known listings visible during an ATS outage, but mark them stale so nobody
-      // mistakes an unavailable source for a fresh confirmation that the role is still open.
-      const stale = ((previous && previous.jobs) || []).filter(j => j.company === c.name)
-      for (const j of stale) {
-        if (jobUrls.has(j.url)) continue
-        jobUrls.add(j.url)
-        jobs.push(Object.assign({}, j, { sourceStale: true, sourceError: r.error }))
+      // Keep last-known-good jobs for one cycle only when the ATS is temporarily unavailable.
+      // A 404/410 or an already-stale record must not linger as an apparently open role.
+      const transient = /^(timeout|network|HTTP (?:429|5\d\d))$/.test(r.error)
+      let staleJobs = 0
+      if (transient) {
+        for (const old of ((previous && previous.jobs) || [])) {
+          if (old.company !== c.name || !old.url || old.sourceStale || jobUrls.has(old.url)) continue
+          jobUrls.add(old.url)
+          jobs.push(Object.assign({}, old, { sourceStale: true, sourceError: r.error }))
+          staleJobs++
+        }
       }
-      status.push({ company: c.name, ok: false, error: r.error, staleJobs: stale.length })
+      status.push({ company: c.name, ok: false, error: r.error, staleJobs })
       return
     }
     const normalized = normalize(c.ats, r.data)

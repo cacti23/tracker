@@ -78,7 +78,7 @@
     const fresh=j=>state.lastVisit && new Date(j.firstSeen)>new Date(state.lastVisit)
     const sources=f.sources||[], ok=sources.filter(s=>s.ok).length
     const checked = new Date(f.updated).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
-    document.getElementById('feed-meta').textContent='Checked · '+ok+'/'+sources.length+' sources OK · '+checked+' · '+list.length+' matching roles'
+    document.getElementById('feed-meta').textContent='Feed data updated · '+ok+'/'+sources.length+' sources last recorded OK · '+checked+' · '+list.length+' matching roles'
     const failed = sources.filter(s => !s.ok)
     document.getElementById('source-health').innerHTML = failed.length
       ? '<details><summary>Failing sources · '+failed.length+'</summary><ul>'+failed.map(s=>'<li>'+esc(s.company)+': '+esc(s.error||'request failed')+(s.staleJobs?' · '+s.staleJobs+' last-known listing(s) retained':'')+'</li>').join('')+'</ul></details>'

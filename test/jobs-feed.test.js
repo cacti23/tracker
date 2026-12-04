@@ -92,6 +92,23 @@ test('the feed is newest first, keeps first-seen times, and survives a company t
   assert.doesNotMatch(xml, /Remote - US/)
 })
 
+test('only transient ATS failures retain last-known jobs for one cycle', () => {
+  const companies = [{ name: 'Transient', ats: 'greenhouse' }, { name: 'Removed', ats: 'greenhouse' }]
+  const previous = { jobs: [
+    { company: 'Transient', title: 'Backend Engineer', location: 'Bengaluru, India', url: 'https://jobs.example.com/transient', where: 'on', firstSeen: '2026-12-01T00:00:00Z' },
+    { company: 'Removed', title: 'Backend Engineer', location: 'Bengaluru, India', url: 'https://jobs.example.com/removed', where: 'on', firstSeen: '2026-12-01T00:00:00Z' }
+  ] }
+  const first = build(companies, [{ error: 'HTTP 503' }, { error: 'HTTP 404' }], previous, '2026-12-04T12:00:00Z')
+  assert.equal(first.jobs.length, 1)
+  assert.equal(first.jobs[0].company, 'Transient')
+  assert.equal(first.jobs[0].sourceStale, true)
+  assert.equal(first.jobs[0].sourceError, 'HTTP 503')
+  assert.equal(first.sources[0].staleJobs, 1)
+  assert.equal(first.sources[1].staleJobs, 0)
+  const second = build(companies, [{ error: 'HTTP 503' }, { error: 'HTTP 404' }], first, '2026-12-04T15:00:00Z')
+  assert.equal(second.jobs.length, 0, 'an already-stale listing is not carried into another cycle')
+})
+
 test('feed refresh skips writes when jobs and source health are unchanged', () => {
   const source=fs.readFileSync(path.join(ROOT,'scripts','fetch-jobs.js'),'utf8')
   assert.match(source,/No job or source-health changes; skipping feed\.json\/feed\.xml writes/)
@@ -107,6 +124,10 @@ test('Applications keeps the add form compact and exposes the Today filters', ()
   for(const id of ['f-company','f-role','f-url','f-status'])assert.match(html,new RegExp('id="'+id+'"'))
   const js=fs.readFileSync(path.join(ROOT,'jobs','applications.js'),'utf8')
   for(const key of ['today-followup','today-saved','today-applied-week'])assert.ok(js.includes(key))
+  assert.match(html,/id="f-resume-link"/)
+  assert.match(js,/data-edit=/)
+  assert.match(js,/resumeLink/)
+  assert.match(js,/Save changes/)
 })
 test('the watchlist names real systems, and the workflow refreshes every 3 hours without a vNNN commit', () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
@@ -180,7 +201,7 @@ test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async ()
     await page.waitForSelector('#feed tbody tr')
     assert.equal(await page.$$eval('#feed tbody tr', r => r.length), 6)
     assert.match(await page.textContent('#feed tbody tr'), /🆕/)
-    assert.match(await page.textContent('#feed-meta'), /Checked · 3\/4 sources OK/)
+    assert.match(await page.textContent('#feed-meta'), /Feed data updated · 3\/4 sources last recorded OK/)
     assert.match(await page.textContent('#source-health'), /Failing sources · 1/)
     assert.match(await page.textContent('#source-health'), /Down: HTTP 404/)
     assert.match(await page.textContent('#hidden-meta'), /Hidden:/)
