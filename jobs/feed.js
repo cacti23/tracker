@@ -121,6 +121,8 @@
     saveJob(job);render()
   })
   try{state.lastVisit=localStorage.getItem(SEEN_KEY)}catch{}
-  window.fetch('feed.json',{cache:'no-store'}).then(r=>r.json()).then(f=>{state.feed=f;render();try{localStorage.setItem(SEEN_KEY,new Date().toISOString())}catch{}}).catch(()=>{document.getElementById('feed').innerHTML='<p class="none">Could not load the feed. Check your connection and reload.</p>'})
+  const FEED_URL='https://raw.githubusercontent.com/cacti23/tracker/jobs-feed-data/jobs/feed.json'
+  const loadFeed=url=>window.fetch(url,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('Feed request failed');return r.json()})
+  loadFeed(FEED_URL).catch(()=>loadFeed('feed.json')).then(f=>{state.feed=f;render();try{localStorage.setItem(SEEN_KEY,new Date().toISOString())}catch{}}).catch(()=>{document.getElementById('feed').innerHTML='<p class="none">Could not load the feed. Check your connection and reload.</p>'})
   window.__feed={ago,ageDays,roleCategory,effectiveWhere,savedJobs,state,render}
 })()
