@@ -47,6 +47,7 @@ test('role matching focuses on full-stack, backend and frontend SWE titles', () 
   assert.equal(roleFit('Technical Support Engineer'), null)
   assert.equal(roleFit('SDE III').category, 'Software engineering')
   assert.equal(roleFit('Junior Software Engineer'), null)
+  for (const title of ['Senior Solution Engineer','Senior Solutions Engineer','Customer Engineer','Senior Customer Experience Engineer','Quality Engineer III','Software Engineer in Test','Senior SDET','AI Deployment Strategist']) assert.equal(roleFit(title), null, title+' is not a product software engineering role')
 })
 
 test('India roles stay in the main feed and ambiguous remote roles are opt-in worldwide leads', () => {
@@ -116,6 +117,8 @@ test('Applications keeps the add form compact and exposes the Today filters', ()
   const feedJs=fs.readFileSync(path.join(ROOT,'jobs','feed.js'),'utf8')
   assert.match(feedJs,/Feed data updated/)
   assert.match(feedJs,/last recorded feed update/)
+  assert.match(feedJs,/solutions\? engineer/)
+  assert.match(feedJs,/customer experience engineer/)
 })
 test('an application can be edited and keep its resume version link', { skip: SKIP }, async () => {
   const { server, base } = await startServer()
