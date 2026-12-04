@@ -22,20 +22,34 @@ function sources() {
 
 test('Jobs is a fourth tab, and its sidebar shows only its own pages', () => {
   assert.match(HTML, /data-mode="jobs" data-click="switchHub" data-args='\["jobs"\]'/)
-  assert.match(HTML, /id="nav-jobs" data-hub="jobs" data-click="loadEmbed" data-args='\["jobs"\]'/)
+  assert.match(HTML, /id="nav-companies" data-hub="jobs" data-click="loadEmbed" data-args='\["companies"\]'/)
+  assert.match(HTML, /id="nav-jobtoolkit" data-hub="jobs" data-click="loadEmbed" data-args='\["jobtoolkit"\]'/)
+  assert.doesNotMatch(HTML, /id="nav-inventory"|id="nav-jobs"|id="nav-jobtools"|id="nav-apply"/)
   assert.match(HTML, /id="nav-applications" data-hub="jobs" data-click="loadEmbed" data-args='\["applications"\]'/)
   assert.match(CSS, /body\[data-hub-mode="jobs"\] #sidebar \.sidebar-nav > :not\(\[data-hub="jobs"\]\)/)
   assert.match(CSS, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, 'four tabs in the phone bottom bar')
 })
 
-test('the Jobs tab opens Job sites, and a reload stays there', () => {
+test('the Jobs tab opens Today, and a reload restores the last Jobs page', () => {
   const { sandbox, getElement } = loadAppWithDom()
   evalIn(sandbox, "switchHub('jobs')")
   assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
-  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/jobs.html')
+  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/today.html')
   const again = loadAppWithDom({ 'dsa-hub-mode': 'jobs', 'dsa-current-view-v1': 'applications' })
   assert.equal(again.getElement('page-frame').getAttribute('src'), 'jobs/applications.html')
   assert.equal(evalIn(again.sandbox, 'document.body.dataset.hubMode'), 'jobs')
+})
+
+test('legacy Jobs views redirect to the consolidated destinations', () => {
+  const { sandbox, getElement } = loadAppWithDom()
+  for (const key of ['jobs','inventory','companies']) {
+    evalIn(sandbox, "loadEmbed('" + key + "')")
+    assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/companies.html', key)
+  }
+  for (const key of ['jobtools','apply','jobtoolkit']) {
+    evalIn(sandbox, "loadEmbed('" + key + "')")
+    assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/toolkit.html', key)
+  }
 })
 
 test('applications sync across devices, merged job by job', () => {
