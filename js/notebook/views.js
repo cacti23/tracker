@@ -102,10 +102,14 @@ function setHubMode(m) {
   document.querySelectorAll('.hub-tabs button').forEach(b => {
     if (b.dataset.mode === m) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current')
   })
-  // One search box: in System Design it searches the notes and glossary, elsewhere the problems.
+  // Keep global search visible only where it has a real, section-specific search index.
+  // Jobs and Interviews currently have their own page-level navigation/search, not a hub-wide index.
   const search = document.getElementById('global-search-input')
-  // Interviews and Jobs have no search of their own, so say plainly that the box searches DSA problems.
-  if (search) search.placeholder = m === 'sd' ? '🔍 Search notes and terms…' : m === 'dsa' ? '🔍 Search problems…' : '🔍 Search DSA problems…'
+  if (search) {
+    search.hidden = m === 'jobs' || m === 'exp'
+    search.placeholder = m === 'sd' ? '🔍 Search notes and terms…' : '🔍 Search problems…'
+    if (search.hidden) search.value = ''
+  }
   // The System Design sidebar is drawn from the notes page, so load it as soon as the notebook
   // opens (from Paper Club too), not only when the notes themselves are shown.
   if (m === 'sd') {
