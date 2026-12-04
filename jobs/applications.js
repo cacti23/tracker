@@ -86,6 +86,8 @@
     }else add(fields)
     for(const id of ['f-company','f-role','f-url','f-found','f-posted','f-applied','f-follow-up','f-next-action','f-recruiter','f-salary','f-resume','f-resume-url','f-rounds','f-notes'])document.getElementById(id).value=''
     document.querySelectorAll('#f-checks input').forEach(c=>{c.checked=false})
+    document.getElementById('f-status').value=STATUSES[0]
+    document.getElementById('f-where').value='in'
     render();document.getElementById('f-company').focus()
   })
   document.getElementById('rows').addEventListener('change',e=>{
