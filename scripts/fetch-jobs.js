@@ -85,7 +85,7 @@ function build(companies, results, previous, now) {
       status.push({ company: c.name, ok: false, error: r.error })
       // Keep one last-known-good cycle for transient outages only. Mark it clearly so
       // users know to verify the listing; never carry an already-stale job forward.
-      if (/^(timeout|network|HTTP (?:429|5\\d\\d))$/.test(r.error)) {
+      if (/^(timeout|network|HTTP (?:429|5\d\d))$/.test(r.error)) {
         for (const old of ((previous && previous.jobs) || [])) {
           if (old.company === c.name && old.url && !old.sourceStale && !jobUrls.has(old.url)) {
             jobUrls.add(old.url)
