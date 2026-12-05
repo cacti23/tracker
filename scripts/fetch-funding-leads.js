@@ -57,8 +57,8 @@ async function main(){
    const r=await fetch(feed.url,{headers:{'User-Agent':'InterviewPrepHub-funding-discovery/1.0'},signal:AbortSignal.timeout(20000)})
    if(!r.ok)throw new Error('HTTP '+r.status)
    const leads=parseFeed(await r.text(),feed,now)
-   return {feed,leads,status:{source:feed.name,ok:true,matched:leads.length}}
-  }catch(e){return {feed,leads:[],status:{source:feed.name,ok:false,error:e.name==='TimeoutError'?'timeout':String(e.message||'request failed')}}}
+   return {feed,leads,status:{source:feed.name,url:feed.url,ok:true,matched:leads.length}}
+  }catch(e){return {feed,leads:[],status:{source:feed.name,url:feed.url,ok:false,error:e.name==='TimeoutError'?'timeout':String(e.message||'request failed')}}}
  }))
  const successful=results.filter(x=>x.status.ok)
  if(!successful.length)throw new Error('All funding sources failed; keeping the existing funding leads unchanged.')
