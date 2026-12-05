@@ -97,7 +97,7 @@ test('Job sites filters, and My applications adds, re-statuses and deletes a job
     assert.equal(await page.evaluate(() => location.hash), '#ww')
     await page.click('#kind button[data-v="alert"]')
     const expectedAlerts = sources().S.filter(s => s.k === 'alert').length
-    assert.equal(await page.$eval('#tiers .src', a => a.length), expectedAlerts, 'all alert sources are listed')
+    assert.equal(await page.locator('#tiers .src').count(), expectedAlerts, 'all alert sources are listed')
 
     await page.goto(base + '/jobs/applications.html')
     await page.fill('#f-company', 'Acme')
