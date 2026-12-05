@@ -89,6 +89,7 @@ The notes counterpart to `factcheck/`. It answers "did the card faithfully carry
 | Lesson extraction | `cacti23/sd-quiz-private/extractions/<lesson>.md` | Stored extractor output; the note check's baseline |
 | Note-check report | `cacti23/sd-quiz-private/notecheck/reports/<lesson>.md` | Verdicts, fixes and open questions |
 | Question cards | `cacti23/sd-quiz-private/drills/questions/*.md` | One card per question; the dashboard reads these |
+| Personal data | `cacti23/sd-quiz-private` | Questions, answers, grades, banks, ledger, learned; never public (see ADR 0003) |
 | Drill schedule | `sd-drill-bank.md` + `drills/learned.md` | Concept/fact/keep-warm rows with Due dates |
 | Quiz notes | `sd-question-bank.md` | Concept-level mastery notes; the questions themselves are cards |
 | Generated index | `TRACKER.md` | `python3 scripts/tracker.py`; do not edit |
