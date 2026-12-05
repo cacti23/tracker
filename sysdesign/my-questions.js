@@ -82,7 +82,8 @@
       }
       var meta = {}
       body = body.split('\n').filter(function (l) {
-        var m1 = /First asked: (\S+) · Drill (\S+) · (.+) · concept (\S+)/.exec(l)
+        // Drill and Quiz cards share one shape; the second word says which mode asked it.
+        var m1 = /First asked: (\S+) · (?:Drill|Quiz) (\S+) · (.+) · concept (\S+)/.exec(l)
         var m2 = /Grade: (\S+) · Times asked: (\d+) · Last practised: (\S+)/.exec(l)
         if (m1) { meta.date = m1[1]; meta.drill = m1[2]; meta.round = m1[3]; meta.concept = m1[4]; return false }
         if (m2) { meta.grade = m2[1]; meta.times = +m2[2]; meta.last = m2[3]; return false }
