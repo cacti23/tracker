@@ -5321,119 +5321,130 @@ function owner(key) {
 <section class="card" id="sd-num-hw" data-topic="Numbers to Know" data-course="hi-sd" data-lesson="numbers-to-know">
   <h2 class="cap"><b>🔢 Numbers to Know ①: Modern Hardware · Caching · Databases · App Servers · Queues</b></h2>
   <p class="hook">Hardware moves fast. A book from a few years ago still teaches good patterns, but its numbers can be off by orders of magnitude. Running your scale maths with numbers from 2015 (or even 2020!) is one of the biggest signs of book knowledge without hands-on experience, and it leads to over-engineered designs.</p>
-  <p class="tldr">💡 One modern machine is huge: 🧠 up to 24 TB of RAM, 💽 60 TB of local SSD, 🌐 25–100 Gbps. So ⚡ one cache holds about 1 TB and does 100k+ ops/s. 🗄️ One database holds about 64 TiB and does 50k reads/s and 10–20k writes/s. 🖥️ On an app server, CPU runs out before memory. 📬 One Kafka broker moves about 1M messages/s. Scale only when you pass these numbers, and show the maths. It's like an old cookbook: the recipes still work, but the kitchen has grown ten times. Explained below 👇</p>
+  <p class="tldr">💡 Modern hardware can be large: specific AWS instances offer up to 24 TiB of RAM, 60 TB of local NVMe and high-end network bandwidth. Those are hardware examples—not Redis, database or Kafka throughput guarantees. Service capacity depends on workload, payload size, batching, replication, persistence, network and latency SLO. Estimate first, benchmark the real path, then scale when measured bottlenecks threaten the SLO. The patterns stay useful; capacity numbers must be tied to a specific machine, service quota or benchmark. Explained below 👇</p>
 
   <h4>🖥️ Modern Hardware Limits</h4>
-  <p class="bridge">Modern servers pack serious computing power. One tile per resource:</p>
+  <p class="bridge">These are examples from specific AWS instance families, not universal hardware maxima. Availability and bandwidth vary by family, size and Region:</p>
   <div class="grid3">
-    <div class="k-blue"><b>🧠 Memory</b><div class="chk">General purpose: M6i.32xlarge = 128 vCPUs + 512 GiB</div><div class="chk">Memory-optimized: X1e.32xlarge ≈ 4 TB, U-24tb1.metal = 24 TB</div></div>
-    <div class="k-green"><b>💽 Storage</b><div class="chk">i3en.24xlarge: 60 TB of local SSD</div><div class="chk">D3en.12xlarge: 336 TB of HDD</div><div class="chk">S3: effectively unlimited; petabytes are standard</div></div>
-    <div class="k-amber"><b>🌐 Network</b><div class="chk">25 Gbps is common inside a datacenter; 50–100 Gbps+ on high-performance instances</div><div class="chk">Between AZs, only the instance's own network limits you</div></div>
+    <div class="k-blue"><b>🧠 Memory</b><div class="chk">M6i.32xlarge: 128 vCPUs + 512 GiB</div><div class="chk">M7i.48xlarge / M8g.48xlarge: up to 192 vCPUs + 768 GiB</div><div class="chk">U-24tb1.metal: 24 TiB RAM (specialized instance)</div><div class="chk">X1e.32xlarge: 3,904 GiB, about 4 TiB</div></div>
+    <div class="k-green"><b>💽 Storage</b><div class="chk">i3en.24xlarge: 60 TB local NVMe SSD</div><div class="chk">D3en.12xlarge: 336 TB local HDD</div><div class="chk">S3: object storage designed to scale to virtually unlimited capacity</div></div>
+    <div class="k-amber"><b>🌐 Network</b><div class="chk">Bandwidth is instance-specific; high-end sizes can reach 100 Gbps or more</div><div class="chk">Cross-AZ traffic adds latency and data-transfer cost; end-to-end throughput depends on the network path too</div></div>
   </div>
-  <p class="figcap">🖼️  All five sizes match AWS's pages (X1e is 3,904 GiB, rounded to 4 TB). Newer general-purpose machines (M7i, M8g) reach 192 vCPUs and 768 GiB.</p>
-  <p class="bridge">Latency stays predictable too. Every latency in this lesson on one ruler (each step is 10×):</p>
-  <div class="nlad" style="--m:90.9%" role="img" aria-label="Latency ruler, log scale from 0.1 to 200 ms: cache read and a hop within one AZ under 1 ms; indexed SSD row lookup under 1 to 3 ms; hop across AZs 1 to 2 ms; queue end to end 1 to 5 ms; cached database read 1 to 5 ms; database commit 5 to 15 ms; database read from disk 5 to 30 ms; hop to another region 50 to 150 ms.">
+  <p class="figcap">🖼️ AWS references: <a href="https://aws.amazon.com/ec2/instance-types/" target="_blank" rel="noopener">EC2 instance types and specifications</a> · <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html" target="_blank" rel="noopener">Amazon S3</a>. Hardware ceilings are not application-throughput promises.</p>
+  <p class="bridge">Use this as an order-of-magnitude illustration, not an SLA. Actual p95/p99 depends on Region, instance, payload, cache hit, durability and service. Measure the complete request path:</p>
+  <div class="nlad" style="--m:90.9%" role="img" aria-label="Illustrative latency ruler, not an SLA: cache read and a hop within one AZ can be under 1 ms; indexed SSD lookup may be 1 to 3 ms; cross-AZ hop around 1 to 2 ms; queue latency is service-specific and must be measured; cached database read 1 to 5 ms; database commit 5 to 15 ms; database read from disk 5 to 30 ms; cross-region hop varies by region pair and may be tens to hundreds of milliseconds.">
     <div class="nl-r nl-ax"><span class="nl-l"></span><span class="nl-t"><em style="left:0.0%">0.1 ms</em><em style="left:30.3%">1 ms</em><em style="left:60.6%">10 ms</em><em style="left:90.9%">100 ms</em></span><span class="nl-v"></span></div>
     <div class="nl-r nl-g"><span class="nl-l">⚡ Cache read</span><span class="nl-t"><i style="left:0.0%;width:30.3%"></i></span><span class="nl-v">&lt; 1 ms</span></div>
     <div class="nl-r nl-g"><span class="nl-l">🌐 Hop in one AZ</span><span class="nl-t"><i style="left:0.0%;width:30.3%"></i></span><span class="nl-v">&lt; 1 ms</span></div>
     <div class="nl-r nl-a"><span class="nl-l">🔎 Indexed row on SSD</span><span class="nl-t"><i style="left:14.5%;width:30.3%"></i></span><span class="nl-v">&lt; 1–3 ms</span></div>
     <div class="nl-r nl-g"><span class="nl-l">🌐 Hop across AZs</span><span class="nl-t"><i style="left:30.3%;width:9.1%"></i></span><span class="nl-v">1–2 ms</span></div>
-    <div class="nl-r nl-a"><span class="nl-l">📬 Queue, end to end</span><span class="nl-t"><i style="left:30.3%;width:21.2%"></i></span><span class="nl-v">1–5 ms</span></div>
+    <div class="nl-r nl-a"><span class="nl-l">📬 Queue, end to end</span><span class="nl-t"></span><span class="nl-v">service-specific; measure</span></div>
     <div class="nl-r nl-a"><span class="nl-l">🗄️ DB read, cached</span><span class="nl-t"><i style="left:30.3%;width:21.2%"></i></span><span class="nl-v">1–5 ms</span></div>
     <div class="nl-r nl-a"><span class="nl-l">✍️ DB commit</span><span class="nl-t"><i style="left:51.5%;width:14.5%"></i></span><span class="nl-v">5–15 ms</span></div>
     <div class="nl-r nl-a"><span class="nl-l">💽 DB read from disk</span><span class="nl-t"><i style="left:51.5%;width:23.6%"></i></span><span class="nl-v">5–30 ms</span></div>
     <div class="nl-r nl-rr"><span class="nl-l">🌍 Hop to another region</span><span class="nl-t"><i style="left:81.8%;width:14.5%"></i></span><span class="nl-v">50–150 ms</span></div>
     <div class="nl-r nl-ft"><span class="nl-l"></span><span class="nl-t"><em style="left:90.9%">👤 ~100 ms: people start to notice </em></span><span class="nl-v"></span></div>
   </div>
-  <p class="figcap">🖼️ Green = memory and network inside a region · amber = database and queue · red = another region. </p>
+  <p class="figcap">🖼️ These are rough examples, not service guarantees. Managed-queue latency is product- and Region-specific; measure end-to-end p95/p99 rather than assuming 1–5 ms.</p>
   <ul class="lines roomy heads">
-    <li><b class="hd">⭐ Many applications that once needed distributed systems now run on one machine</b>This is a step change, not a small improvement. When textbooks split databases at 100 GB or avoid large objects in memory, they are working from outdated limits.</li>
-    <li><b class="hd">💽 The days of storage being the main constraint are largely behind us</b></li>
-    <li><b class="hd">📏 Inside one region, a hop is about a millisecond; another region costs 50–150 ms</b>Sub-1 ms within one AZ, 1–2 ms across AZs. This consistent performance is what makes reliable distributed design possible.  A cross-region hop costs as much as 100 local hops, so keep one request's chain of calls inside one region.</li>
+    <li><b class="hd">⭐ A powerful single node can cover more workloads than older estimates suggest</b>That does not remove the need for distributed design when availability, geography, throughput, data size or failure isolation require it.</li>
+    <li><b class="hd">💽 Storage is larger, but it is not an obsolete constraint</b>I/O, backup and restore time, network, data growth and cost can still limit a system.</li>
+    <li><b class="hd">📏 Same-region hops are usually much cheaper than cross-region hops</b>Measure the actual Region pair and full request path. Cross-region latency can be tens to hundreds of milliseconds, so keep latency-sensitive call chains close when the requirements allow it.</li>
   </ul>
   <p class="ana">🍳 The old cookbook says "your fridge holds two days of food, so shop every day". Today's kitchen has a walk-in fridge bigger than the old restaurant. The recipes (patterns) still work; the shopping plan (the numbers) is out of date. </p>
 
   <h4>⚡ Caching</h4>
-  <p class="bridge">Now, how these numbers change your decisions in an interview, one part at a time. First, caches. A few years ago a Redis box had 32–64 GB, so you had to choose carefully what to keep in it. Today one cache holds about 1 TB at under 1 ms, and does hundreds of thousands of operations per second.</p>
+  <p class="bridge">Cache capacity has no universal per-node number. Node memory, primary-shard count, replicas, value size, command mix, hit rate, network, persistence and p95/p99 all matter. A 1 TB cache tier is a cluster budget, not a generic single-node limit.</p>
   <div class="grid2">
-    <div class="k-blue"><b>📏 Numbers to know</b><div class="chk">🧠 Memory: up to 1 TB on memory-optimized instances (some setups go beyond)</div><div class="chk">⏱️ Reads &lt; 1 ms in the same region · writes &lt; 1 ms in the same AZ, 1–2 ms across AZs</div><div class="chk">🚀 100k–200k+ ops/s per instance (ElastiCache Redis on Graviton); simple reads and writes cost about the same</div></div>
-    <div class="k-amber"><b>📈 When to scale</b><div class="chk">💾 Data approaching 1 TB</div><div class="chk">🚀 Sustained 100k+ ops/s</div><div class="chk">⏱️ Reads must stay below 0.5 ms</div></div>
+    <div class="k-blue"><b>📏 What to measure</b><div class="chk">🧠 Working-set size plus allocator/metadata headroom</div><div class="chk">🚀 Command mix, payload size, clients, pipelining, TLS and persistence</div><div class="chk">📊 Hit rate, evictions, hot-key skew, CPU, network and p95/p99</div></div>
+    <div class="k-amber"><b>📈 When to scale</b><div class="chk">💾 The working set no longer fits with safe headroom</div><div class="chk">🚀 CPU, network or hot-key skew prevents the target throughput</div><div class="chk">⏱️ The measured latency SLO is missed after tuning</div></div>
   </div>
   <ul class="lines roomy heads">
-    <li><b class="hd">⭐ "Cache everything" often beats choosing what to cache</b>If the whole database fits in memory, even at hundreds of GB, you can often skip complex partial caching. It looks like brute force, but it usually costs less than the engineering time spent on selective caching logic.</li>
+    <li><b class="hd">⭐ Cache the whole working set only when it fits with headroom</b>If the full working set fits and freshness, invalidation and cost are manageable, caching it can simplify selective-cache logic. Otherwise cache the hot set and define TTL, eviction and invalidation deliberately.</li>
   </ul>
   <div class="grid2">
-    <div class="k-red"><b>🗓️ Before: a 64 GB cache</b><div class="star">🛒 200 GB product catalog</div><div class="chk">Only a third fits, so you build rules: which products are hot, what to evict, when to reload</div><div class="chk">Every miss goes to the database</div></div>
-    <div class="k-green"><b>🆕 Now: a ~1 TB cache</b><div class="star">🛒 the same 200 GB catalog</div><div class="chk">Load all of it. Every read is a hit</div><div class="chk">The rules, and their bugs, disappear</div></div>
+    <div class="k-red"><b>🗓️ Example: a 64 GB cache</b><div class="star">🛒 200 GB product catalog</div><div class="chk">Only part of the working set fits, so the design needs a hot-set policy, eviction and reload behavior</div><div class="chk">Misses still reach the database</div></div>
+    <div class="k-green"><b>🆕 Example: a 1 TB cache tier</b><div class="star">🛒 the same 200 GB catalog</div><div class="chk">The whole catalog can fit if the tier has enough primary-shard memory and headroom</div><div class="chk">Warm reads can hit; cold starts, expiry, eviction and invalidation still create misses</div></div>
   </div>
-  <p class="figcap">🖼️ Teams once built eviction and hot/cold reload features for data over 200 GB. Today they're unnecessary.</p>
+  <p class="figcap">🖼️ Full-working-set caching can simplify a design when memory, freshness and cost allow it; it is not automatically the right choice.</p>
   <p class="ana">🧊 The kitchen fridge used to hold a few shelves, so cooks argued about what to keep in it. Now it's a walk-in: put the whole pantry in. </p>
 
-  <h5>🧵 Why the CPU runs out before the memory</h5>
-  <p class="bridge">When you do need to scale a cache, the limit is usually operations per second (or network bandwidth), not memory. That's the reverse of a few years ago. The reason: Redis runs every command on <b>one thread</b>. Step through 10,000 requests ▶️</p>
+  <h5>🧵 CPU, network or memory can become the bottleneck</h5>
+  <p class="bridge">Redis command execution is primarily serialized on its main thread, while I/O and background work can use other threads. But the first bottleneck depends on command mix, payload, memory budget, network, persistence and key distribution. Step through an illustrative serial-command model ▶️</p>
   <div class="seq" data-seq="cache-cpu"></div>
-  <p class="figcap">🖼️  10 µs per command is a round number: it's what "about 100k ops/s per instance" works out to (1 s ÷ 100k).</p>
+  <p class="figcap">🖼️ Illustrative arithmetic only: if a serialized command occupies 10 µs of execution time, the theoretical rate is about 100k commands/s on that execution thread. Real command time varies; this is not a Redis capacity benchmark.</p>
   <div class="grid2">
-    <div class="k-red"><b>🧠 Buy more RAM</b><div class="star">still ~100k ops/s</div><div class="chk">Same one thread, same speed</div><div class="chk">More room for data that already fits</div></div>
-    <div class="k-green"><b>🧵🧵🧵 Split into 3 shards</b><div class="star">~300k ops/s</div><div class="chk">Each shard is its own Redis, with its own thread on its own core</div><div class="chk">150k requests/s → 50k each: every thread half busy</div></div>
+    <div class="k-red"><b>🧠 Buy more RAM</b><div class="star">Does not raise command throughput by itself</div><div class="chk">Adds room for the working set</div><div class="chk">Does not remove a CPU, network or hot-key bottleneck</div></div>
+    <div class="k-green"><b>🧵🧵🧵 Add primary shards</b><div class="star">Can raise aggregate capacity</div><div class="chk">Each primary owns a subset of slots and its own execution path</div><div class="chk">Scaling is not perfectly linear: skew, cross-shard work, replication and network add overhead</div></div>
   </div>
   <ul class="lines roomy heads">
-    <li><b class="hd">🔀 So caches shard for speed, not for space</b>Adding shards adds threads (cores), and threads are what ran out. Memory was never the problem.</li>
-    <li><b class="hd">🌐 With big values, the network fills up first</b>100k ops/s × 10 KB values = 1 GB/s ≈ 8 Gbps, a third of a 25 Gbps link. With 30 KB values it's ~24 Gbps: the link is full before the thread is. </li>
-    <li><b class="hd">🧪 "Doesn't Redis 6 have threads?" Only for the network</b>Redis 6 (2020) added I/O threads: they read requests and write replies in parallel. The commands themselves still run one at a time on the main thread. Multi-threaded caches like Dragonfly (Stefan Mai's example) lift that limit. </li>
+    <li><b class="hd">🔀 Sharding can add both memory and throughput capacity</b>Use it for the bottleneck you measured. If the working set fits on one node, extra shards may add operational complexity without helping.</li>
+    <li><b class="hd">🌐 Large values can make the network the bottleneck</b>For an illustrative 100k ops/s workload, 10 KB per response is about 1 GB/s (8 Gbps) before protocol overhead; 30 KB is about 3 GB/s (24 Gbps). Actual throughput depends on the measured payload and network path.</li>
+    <li><b class="hd">🧪 Redis I/O threads are not parallel command execution</b>Redis 6 added I/O threads for socket reads and writes; command execution remains primarily on the main thread. ElastiCache Redis OSS 7.1 can offload more protocol parsing to I/O threads. Other Redis-compatible engines use different execution architectures; compare them with the same workload.</li>
   </ul>
   <p class="ana">🧑‍🍳 One cook at a walk-in fridge, and 10,000 orders arrive. The fridge has room for everything, yet the queue grows, because there's one pair of hands. A bigger fridge changes nothing. Three cooks at three fridges (shards) clear the queue three times faster. </p>
-  <h5>🔍 Two fact-checks on the cache numbers </h5>
-  <ul class="lines roomy heads">
-    <li><b class="hd">📦 "1 TB in one cache" isn't one AWS-managed machine</b>ElastiCache is AWS's ready-made Redis. Its biggest single machine (cache.r7g.16xlarge) has about <b>420 GB</b> of RAM. So 1 TB means either Redis you run yourself on a big EC2 machine (an X1e has 4 TB), or a small ElastiCache cluster: 3 nodes × 420 GB ≈ 1.2 TB. 🎤 In an interview, "about 1 TB fits in cache" still holds; it may just be a few nodes.</li>
-    <li><b class="hd">🚀 "AWS says 1M requests/s per node, not 100k?" Both are true</b>AWS measured over 1M/s on one node (r7g.4xlarge, ElastiCache 7.1). That needs tiny values, and extra I/O threads that take the network work off the main thread, so each command costs it only about 1 µs instead of 10 µs (1 s ÷ 1M). Real values are bigger and traffic is messier. 1M is true under the right conditions, but in an interview stay with <b>100k</b>: a safe round number with headroom.</li>
-  </ul>
+  <div class="learned">
+    <h4>🧠 Live Insights</h4>
+    <h5>🚀 A published Redis benchmark is a benchmark, not a default capacity</h5>
+    <p>AWS reports more than 1 million requests/s per node for ElastiCache for Redis OSS 7.1 on <code>r7g.4xlarge</code> or larger. The published setup used 500 clients, an 80% GET / 20% SET mix, 3 million 16-byte keys, 512-byte values and clients in the same Availability Zone; AWS reported p99 latency below 1 ms. Treat this as a vendor benchmark under those conditions—not a universal per-node promise.</p>
+    <h5>💾 A terabyte cache is a cluster budget</h5>
+    <p>Node memory depends on the selected family. AWS's node table includes <code>cache.r7g.16xlarge</code> at about 419 GiB and <code>cache.r5.24xlarge</code> at about 636 GiB. A 1 TB primary-data budget therefore needs multiple primary shards on these examples. Replicas duplicate the data for availability; they do not double usable primary capacity. ElastiCache Serverless has its own service-specific capacity limits.</p>
+    <p class="figcap">Sources: <a href="https://aws.amazon.com/blogs/database/achieve-over-500-million-requests-per-second-per-cluster-with-amazon-elasticache-for-redis-7-1/" target="_blank" rel="noopener">AWS Redis OSS 7.1 performance benchmark</a> · <a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheNodes.SupportedTypes.html" target="_blank" rel="noopener">ElastiCache node types</a> · <a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Serverless.Quotas.html" target="_blank" rel="noopener">ElastiCache Serverless quotas</a>.</p>
+  </div>
 
   <h4>🗄️ Databases</h4>
-  <p class="bridge">The raw power of modern databases surprises even experienced engineers. One PostgreSQL or MySQL instance routinely holds dozens of terabytes with millisecond responses, and does tens of thousands of transactions per second on one primary. The limit is often operations (backups, upgrades), not speed.</p>
+  <p class="bridge">Database capacity is workload-specific. Query shape, indexes, transaction size, durability, CPU, storage I/O, cache hit rate, connection pooling and replication all change throughput and latency. Storage ceilings are service- and version-specific; they are not throughput targets.</p>
   <div class="grid2">
-    <div class="k-blue"><b>📏 Numbers to know</b><div class="chk">💾 Up to 64 TiB per instance for most engines; Aurora up to 256 TiB</div><div class="chk">⏱️ Reads: 1–5 ms cached, 5–30 ms from disk (tuned RDS / Aurora)</div><div class="chk">✍️ Writes: 5–15 ms per commit</div><div class="chk">🚀 One node: reads up to 50k TPS, writes 10–20k TPS</div><div class="chk">🔌 5–20k concurrent connections</div></div>
-    <div class="k-amber"><b>📈 When to consider sharding</b><div class="chk">💾 Data approaching or above 50 TiB</div><div class="chk">✍️ Writes consistently above 10k TPS</div><div class="chk">⏱️ Uncached reads must be below 5 ms</div><div class="chk">🌍 Cross-region replication or distribution</div><div class="chk">🗄️ Backups take hours or become impractical</div></div>
+    <div class="k-blue"><b>📏 What to measure</b><div class="chk">💾 AWS RDS storage limits are engine-specific: many engines support up to 64 TiB; Oracle and SQL Server can reach 256 TiB with additional storage volumes. Aurora supports up to 128 TiB on earlier versions and 256 TiB on specified newer versions.</div><div class="chk">🚀 No universal reads/s, writes/s or connections-per-node number. Use <code>pgbench</code> as a baseline and replay a production-like query mix.</div><div class="chk">📊 Track CPU, IOPS, lock waits, pool saturation, WAL/fsync, replication lag and p95/p99.</div></div>
+    <div class="k-amber"><b>📈 When to consider sharding</b><div class="chk">🧮 A tuned and vertically scaled primary still misses throughput or latency SLOs</div><div class="chk">💾 Storage, backup, restore or maintenance exceeds the chosen service's limits or recovery objectives</div><div class="chk">🌍 Data locality requires distribution across regions</div><div class="chk">🧩 Cross-shard queries, transactions and operations are worth the added complexity</div></div>
   </div>
   <ul class="lines roomy heads">
-    <li><b class="hd">⭐ Many candidates jump to distributed solutions too early</b>The largest systems (social networks, e-commerce giants) absolutely need sharding. But for millions or even tens of millions of users, one well-tuned database can often handle the load.</li>
-    <li><b class="hd">🤔 When you do scale, name what drives it</b>Pure data volume? Operations, like backup windows? Or geography? Each has a different fix.</li>
-    <li><b class="hd">🧾 These are relational numbers </b>DynamoDB hides them behind RCU/WCU (capacity units you buy), and Cassandra takes more writes on the same hardware.</li>
-    <li><b class="hd">🔗 A check against Sharding ③ </b>Its storage example says 500M users × 5 KB = 2.5 TB, and 10× growth needs sharding. 10× is 25 TB, still half the 50 TiB trigger. So shard that system for its writes or its operations, not its size. (I left that card as it is.) <a href="#sd-shard-interview--when-to-mention-sharding">→ Sharding ③</a></li>
+    <li><b class="hd">⭐ User count alone does not justify sharding</b>Estimate data size, read/write rates, access patterns, latency SLOs, growth and recovery requirements. A smaller system can need partitioning because of a hot key; a larger dataset may remain on one database if the chosen service and workload support it.</li>
+    <li><b class="hd">🤔 When you do scale, name what drives it</b>Storage ceiling, sustained write load, read latency, backup/restore windows, geography or failure isolation each points to a different solution.</li>
+    <li><b class="hd">🧾 Capacity models differ by database</b>DynamoDB uses RCU/WCU and partition-key design; Cassandra performance depends on its data model, partitioning, replication, compaction and hardware. Do not compare products with one generic TPS figure.</li>
+    <li><b class="hd">🔗 A check against Sharding ③</b>The 50 TiB value in the calculator is an example budget, not a sharding trigger. A 25 TB dataset may fit within some managed-service storage limits; query load, operational constraints and recovery objectives still decide the design. <a href="#sd-shard-interview--when-to-mention-sharding">→ Sharding ③</a></li>
   </ul>
   <div class="info"><b>ℹ️ Info</b> A "single instance" doesn't mean a single point of failure. You'd still run a primary with read replicas for availability (for example, Aurora's multi-AZ failover). Replication for high availability is a separate concern from splitting the data for scale.</div>
   <div class="grid2">
-    <div class="k-green"><b>🪞 Replica = a full copy</b><div class="chk">Takes over if the primary dies, and serves reads</div><div class="chk">Every copy still holds all the data and takes every write</div></div>
-    <div class="k-blue"><b>🧩 Shard = a slice</b><div class="chk">Each machine holds only part of the data</div><div class="chk">Adds write and storage capacity</div></div>
+    <div class="k-green"><b>🪞 Replica = a full copy</b><div class="chk">Can take over after primary failure and may serve reads when replica lag is acceptable</div><div class="chk">Stores the full dataset and replays the primary's writes</div></div>
+    <div class="k-blue"><b>🧩 Shard = a slice</b><div class="chk">Each primary stores only part of the dataset</div><div class="chk">Can add write and storage capacity, but cross-shard work is harder</div></div>
   </div>
-  <p class="figcap">🖼️ Copies are for safety; slices are for size. A single database still gets a replica. </p>
-  <div class="warn"><b>⚠️ Watch out</b> More often than not, candidates reach for scaling too quickly. They have 500 GB or a couple of terabytes and start explaining how they'd shard. Slow down, do the maths, and make sure sharding is needed before you explain how.</div>
+  <p class="figcap">🖼️ Replicas improve availability/read scale; shards partition data and can add capacity. These solve different problems.</p>
+  <div class="warn"><b>⚠️ Watch out</b> Do not shard just because a dataset is 500 GB or a few terabytes. First compare the workload and recovery needs with the selected engine/service limits, then explain why a single primary is insufficient.</div>
   <p class="ana">📒 One storeroom ledger can now list every ingredient the restaurant will ever buy. Keep a photocopy in the back office in case of fire (replica). Open a second storeroom (shard) only when one clerk can't write fast enough.</p>
 
   <h4>🖥️ Application Servers</h4>
-  <p class="bridge">The servers that run your code. Making them stateless helps scaling, but don't forget how much memory each one has.</p>
+  <p class="bridge">Stateless application servers are easier to scale horizontally, but their connection capacity is not a fixed number. Per-connection memory, TLS, file descriptors, event-loop work, kernel settings and request rate all matter.</p>
   <div class="grid2">
-    <div class="k-blue"><b>📏 Numbers to know</b><div class="chk">🔌 100k+ concurrent connections (tuned setups)</div><div class="chk">🧮 8–64 cores</div><div class="chk">🧠 Hundreds of GB of RAM are common; multi-TB machines exist</div><div class="chk">🌐 25 Gbps standard, 50–100 Gbps high-performance</div><div class="chk">⏳ Start-up: tens of seconds to minutes (containers)</div></div>
-    <div class="k-amber"><b>📈 When to add servers</b><div class="chk">🧮 CPU consistently above 70–80%</div><div class="chk">⏱️ Latency past the SLA</div><div class="chk">🧠 Memory trending above 70–80%</div><div class="chk">🌐 Bandwidth near the instance limit</div></div>
+    <div class="k-blue"><b>📏 What to measure</b><div class="chk">🔌 Open connections and memory per connection under realistic TLS/request load</div><div class="chk">🧮 CPU, event-loop delay, file descriptors and network bandwidth</div><div class="chk">🧠 Instance families range from a few cores to hundreds; choose by measured CPU and memory needs</div><div class="chk">⏳ Container start-up and scale-out time for the chosen image and platform</div></div>
+    <div class="k-amber"><b>📈 When to add servers</b><div class="chk">🧮 Sustained CPU saturation or insufficient failover headroom</div><div class="chk">⏱️ p95/p99 latency or error rate breaches the SLO</div><div class="chk">🧠 Memory pressure, connection limits or file descriptors become the bottleneck</div><div class="chk">🌐 Network bandwidth or downstream capacity is saturated</div></div>
   </div>
   <ul class="lines roomy heads">
-    <li><b class="hd">⭐ CPU is almost always your first bottleneck, not memory</b>So don't avoid memory-heavy optimizations when they make sense: local caching, in-memory computation, session handling.</li>
+    <li><b class="hd">⭐ CPU can be the first bottleneck, but it is not always the first</b>Memory, network, file descriptors, event-loop delay and downstream dependencies can dominate. Measure before adding instances.</li>
     <li><b class="hd">⏱️ New servers start in tens of seconds to minutes</b>That makes auto-scaling a real alternative to over-provisioning. Powerful machines plus fast scaling give high performance with simple architectures. <span class="aws">☁️ AWS: EC2 Auto Scaling</span></li>
   </ul>
   <p class="ana">👨‍🍳 A chef with a huge counter has space for everything (memory). What runs out first is hands (CPU). When the hands are full, call in another chef; one arrives within minutes.</p>
 
-  <h4>📬 Message Queues</h4>
-  <p class="bridge">Queues have grown from simple task hand-off into fast data highways. Kafka moves millions of messages per second at single-digit ms, and keeps weeks or months of data.</p>
+  <h4>📬 Message Queues and Streams</h4>
+  <p class="bridge">A work queue buffers tasks for consumers; a retained event log/stream keeps records for independent consumers and replay. Throughput, latency and retention are product- and workload-specific—there is no universal Kafka broker messages/s figure.</p>
   <div class="grid2">
-    <div class="k-blue"><b>📏 Numbers to know</b><div class="chk">🚀 Up to 1M messages/s per broker</div><div class="chk">⏱️ 1–5 ms end to end within a region</div><div class="chk">📦 Messages of 1 KB–10 MB handled well</div><div class="chk">💾 Up to 50 TB per broker</div><div class="chk">🗓️ Keeps weeks to months of data</div></div>
-    <div class="k-amber"><b>📈 When to scale</b><div class="chk">🚀 Nearing 800k messages/s per broker</div><div class="chk">🧩 Approaching 200k <span class="nogl">partitions</span> per cluster</div><div class="chk">📈 Consumer lag growing steadily</div><div class="chk">🌍 Copies needed in another region</div></div>
+    <div class="k-blue"><b>📏 Vendor limits and workload inputs</b><div class="chk">📬 SQS Standard: nearly unlimited API calls per second per action, subject to service quotas. SQS FIFO default throughput is 300 transactions/s per API action per partition; batching can reach 3,000 messages/s in that mode.</div><div class="chk">🌊 Kinesis provisioned shard: up to 1 MB/s or 1,000 records/s writes; on-demand capacity is managed differently.</div><div class="chk">🧱 Kafka: benchmark the target message size, partitions, batch size, compression, acknowledgements, replication and broker hardware.</div><div class="chk">🗓️ Retention is configurable and consumes storage; it is not an unlimited event archive.</div></div>
+    <div class="k-amber"><b>📈 What to watch</b><div class="chk">📈 Consumer lag and time to drain backlog</div><div class="chk">🧩 Partition/shard skew and hot message groups</div><div class="chk">🖥️ Broker CPU, disk, network, replication and request latency</div><div class="chk">🔁 Retries, duplicate delivery, DLQ growth and retention expiry</div></div>
   </div>
   <ul class="lines roomy heads">
-    <li><b class="hd">⭐ At under 5 ms, a queue fits inside a synchronous request</b>You get reliable delivery and decoupling without making the API async, as long as there's no backlog. With almost unlimited storage, queues also become the backbone for event sourcing, real-time analytics and data integration that used to need special systems.</li>
+    <li><b class="hd">⭐ A queue does not create downstream capacity</b>It can absorb a burst and decouple producers, but if arrivals exceed consumer throughput for a sustained period, backlog grows. Scale or optimize the consumer path too.</li>
+    <li><b class="hd">📚 A retained log is different from a work queue</b>Kafka/Kinesis/Redis Streams can retain events for independent consumers and replay within retention. A work queue such as SQS is designed around delivery and deletion after successful processing; a DLQ redrive is not the same as replaying the full event history.</li>
   </ul>
   <div class="flow"><span>🙋 API gets a request</span><i>→</i><span>📬 request queue</span><i>→</i><span>⚙️ worker</span><i>→</i><span>📮 reply queue</span><i>→</i><span>🙋 API answers</span></div>
   <p class="figcap">🖼️ A synchronous call over queues: the API waits for the reply that matches its request ID (RabbitMQ's RPC pattern). </p>
-  <div class="info"><b>ℹ️ Fact-check</b>  LinkedIn's 2M writes/s ran on 3 cheap machines (2014) ✓. The 200k-partition limit comes from the ZooKeeper era. KRaft (ready for production in Kafka 3.3, 2022; the only mode in Kafka 4.0, 2025) supports far more. Managed queues have per-shard limits: one Kinesis shard takes 1 MB/s or 1,000 records/s. <span class="aws">☁️ AWS: Amazon MSK (Kafka) · Kinesis Data Streams</span></div>
+  <div class="learned">
+    <h4>🧠 Live Insights</h4>
+    <h5>📈 A historical Kafka benchmark is not a per-broker sizing rule</h5>
+    <p>LinkedIn's 2014 benchmark reported 2,024,032 records/s in aggregate across a three-broker cluster, using three producer processes, 100-byte records and 3× asynchronous replication. It is a useful historical data point, not a current per-broker guarantee; hardware, Kafka version, producer settings, replication and record size all matter.</p>
+    <h5>🧩 Partition counts are operational limits, not a universal 200k cutoff</h5>
+    <p>KIP-578 discusses 4,000 partitions per broker as a commonly cited recommendation and configurable guardrails; it is not a universal hard cluster limit. KRaft removes the ZooKeeper dependency (Kafka 4.0 uses KRaft only), but it does not make partition count unlimited. Size partitions against controller/broker resources, recovery time and operational overhead.</p>
+    <p class="figcap">Sources: <a href="https://engineering.linkedin.com/kafka/benchmarking-apache-kafka-2-million-writes-second-three-cheap-machines" target="_blank" rel="noopener">LinkedIn's 2014 Kafka benchmark</a> · <a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-578%3A+Add+configuration+to+limit+the+number+of+partitions" target="_blank" rel="noopener">Kafka KIP-578</a> · <a href="https://kafka.apache.org/40/documentation.html#upgrade_4_0_0" target="_blank" rel="noopener">Kafka 4.0 upgrade notes</a> · <a href="https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html" target="_blank" rel="noopener">Kinesis quotas</a>.</p>
+  </div>
   <p class="ana">🎫 The ticket rail in a kitchen: waiters clip orders, cooks take them. Today's rail is so fast that a waiter can clip an order and wait at the pass for the plate. Only a growing pile of tickets (consumer lag) means trouble.</p>
 </section>
 
