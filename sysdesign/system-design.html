@@ -5525,26 +5525,26 @@ function owner(key) {
   <p class="bridge">Three mistakes, all caused by wrong estimates.</p>
   <h5>🧩 Premature sharding</h5>
   <p>The single biggest mistake: assuming sharding is always needed. Candidates introduce a data model and immediately name the column they'd shard on. It comes up almost every time with Design Yelp:</p>
-  <div class="flow"><span>🏪 10M businesses × 1 KB</span><i>=</i><span>10 GB</span><i>→ × 10 for reviews (same DB) =</i><span><b>100 GB</b></span><i>→</i><span>✅ one database (trigger ~50 TiB)</span></div>
-  <p>Only 100 GB: why would you shard? Caches get the same treatment. A LeetCode leaderboard with 100k competitions and up to 100k users each:</p>
-  <div class="flow"><span>🏆 100k × 100k × (36 B ID + 4 B rating)</span><i>=</i><span><b>400 GB</b></span><i>→</i><span>✅ one large cache (~1 TB)</span></div>
-  <p>More than Yelp's data on disk, and it still fits one large cache: no need to shard!  The maths is right. But 400 GB is at the edge of ElastiCache's biggest node (~420 GB), and every replica doubles the memory bill. "One big node, or a small cluster" is a safe answer.</p>
+  <div class="flow"><span>🏪 10M businesses × 1 KB</span><i>=</i><span>10 GB</span><i>→ × 10 for reviews (same DB) =</i><span><b>100 GB</b></span><i>→</i><span>within the calculator's example storage budget</span></div>
+  <p>That dataset alone does not justify sharding; query volume, write rate, indexes, growth and recovery requirements still matter. Caches need the same workload check. A LeetCode leaderboard with 100k competitions and up to 100k users each:</p>
+  <div class="flow"><span>🏆 100k × 100k × (36 B ID + 4 B rating)</span><i>=</i><span><b>400 GB</b></span><i>→</i><span>within a 1 TB example cache tier</span></div>
+  <p>400 GB may exceed a single cache node's usable memory. Compare current node types, leave headroom, and use multiple primary shards or cache only the hot set. Replicas duplicate data; they do not add usable primary capacity.</p>
   <h5>⏱️ Overestimating latency</h5>
-  <p>This shows up most with SSDs. Candidates vastly overestimate how long a simple key or row lookup in the database takes. With an index it takes sub-millisecond to a few milliseconds. It's fast! So adding a cache "to cut latency" in front of a simple row lookup is extra infrastructure for nothing.</p>
-  <div class="vs"><div class="bad">❌ "Get a user by ID? I'll put Redis in front to make it fast."</div><div class="good">✅ "An indexed lookup is about 1 ms, so no cache. I'd cache the expensive feed query instead." </div></div>
-  <div class="warn"><b>⚠️ Watch out</b> This is only for simple row lookups with an index. It's still wise to cache expensive queries.</div>
+  <p>This shows up most with SSDs. A simple indexed lookup can be fast on a warm database cache, but latency depends on the query plan, row size, network, storage and concurrency. Measure p95/p99 before adding another service hop.</p>
+  <div class="vs"><div class="bad">❌ "Get a user by ID? I'll put Redis in front to make it fast."</div><div class="good">✅ "I'd first measure the indexed lookup. I'd add Redis when repeated reads, expensive query work or database load justify the extra cache and invalidation path."</div></div>
+  <div class="warn"><b>⚠️ Watch out</b> This applies to simple indexed lookups. Expensive feed queries, repeated aggregation or hot data may still benefit from caching.</div>
   <h5>✍️ Over-engineering for a high write throughput</h5>
-  <p>Wrong estimates lead to over-engineering. Picture 5k writes per second: candidates often add a message queue to buffer this "high" load. They don't need to. A well-tuned Postgres doing simple writes handles 20k+ writes per second.</p>
+  <p>Wrong estimates lead to over-engineering. Picture 5k writes per second: that may be feasible for a well-provisioned PostgreSQL primary with simple inserts, but there is no universal 20k+ writes/s guarantee. Schema, indexes, transaction size, WAL/fsync, replication and hardware all matter. Benchmark the real write path before adding infrastructure.</p>
   <div class="grid3">
     <div class="k-red"><b>🐢 What really limits writes</b><div class="chk">Complex transactions across several tables</div><div class="chk">Too many indexes (each write updates them all)</div><div class="chk">Writes that set off costly cascading updates</div><div class="chk">Heavy reads competing with the writes</div></div>
-    <div class="k-blue"><b>🛠️ Try first</b><div class="chk">Batch the writes</div><div class="chk">Fix the schema and indexes</div><div class="chk">Use connection pooling well</div><div class="chk">Async commits for writes that aren't critical</div></div>
-    <div class="k-green"><b>📬 When a queue earns its place</b><div class="chk">Guaranteed delivery when downstream fails</div><div class="chk">Event sourcing</div><div class="chk">Spikes above what the DB can take (20k+ WPS on one Postgres)</div><div class="chk">Decoupling producers from consumers</div></div>
+    <div class="k-blue"><b>🛠️ Try first</b><div class="chk">Batch writes where semantics allow</div><div class="chk">Review schema, indexes and transaction size</div><div class="chk">Use connection pooling</div><div class="chk">Consider asynchronous commit only when its durability trade-off is acceptable; recent acknowledged transactions may be lost after a crash</div></div>
+    <div class="k-green"><b>📬 When a queue earns its place</b><div class="chk">Durable buffering with retries and a DLQ within message-retention limits</div><div class="chk">Burst smoothing and producer/consumer decoupling</div><div class="chk">Idempotent consumers for at-least-once delivery</div><div class="chk">Use a retained event log—not a transient work queue—for replay/event sourcing</div></div>
   </div>
   <ul class="lines roomy heads">
-    <li><b class="hd">⭐ Understand your actual write pattern before you add infrastructure</b>Queues add complexity, so a real requirement must justify one. Modern databases are incredibly capable, and simple designs often perform better than you'd expect.</li>
-    <li><b class="hd">🤨 Is 20k writes/s realistic? </b>Only for simple inserts with few indexes. With many indexes expect fewer, but 5k is still well within reach.</li>
+    <li><b class="hd">⭐ Understand the sustained write path before adding infrastructure</b>A queue can decouple producers and smooth bursts, but it does not increase the database's sustained processing capacity. If average arrivals exceed consumer throughput, backlog grows.</li>
+    <li><b class="hd">🤨 Is 5k writes/s realistic?</b>It may be, for a particular schema and hardware. Validate with <code>pgbench</code> and a production-like workload; do not quote a universal PostgreSQL TPS figure.</li>
   </ul>
-  <p class="ana">🧾 5k orders an hour sounds like a rush, so a new manager installs a second ticket rail. But the cook could already handle 20k. First check what slows the cook down (too many side dishes = too many indexes), then decide whether a rail helps.</p>
+  <p class="ana">🧾 A busy kitchen adds a second ticket rail only when the current one is the bottleneck. First measure the cook's sustained capacity; a rail can smooth a rush, but it cannot make one cook prepare more meals per hour.</p>
 
   <h4>💸 What about costs?</h4>
   <p class="bridge">In a real design, cost is often a major factor: you estimate usage, multiply by price tables, and compare the options' TCO (total cost of ownership).</p>
@@ -5557,17 +5557,17 @@ function owner(key) {
   <p class="ana">🍽️ Nobody quizzes a chef on today's price of flour. But buying a hundred ovens for one café gets noticed.</p>
 
   <h4>🔚 Conclusion</h4>
-  <p class="bridge">Modern hardware has changed the maths of system design. The world's largest apps still need distributed systems and horizontal scaling, but many systems can be much simpler than old wisdom says:</p>
-  <div class="flow"><span>🗄️ one DB holds terabytes</span><span>⚡ one cache holds the whole dataset</span><span>📬 queues are fast enough for sync calls (no backlog!)</span><span>🖥️ app servers have memory for local tricks</span></div>
+  <p class="bridge">Modern hardware has expanded what a single node can do, but the right design still follows measured requirements:</p>
+  <div class="flow"><span>🗄️ use engine-specific storage limits</span><span>⚡ cache the working set when it fits</span><span>📬 use queues for async decoupling and burst buffering</span><span>🖥️ scale app servers from measured resource limits</span></div>
   <ul class="lines roomy heads">
     <li><b class="hd">⭐ The key insight isn't that vertical scaling is always the answer: it's knowing where the real limits are</b>That helps you avoid premature optimization and build simple systems that can grow. Showing it in an interview proves you balance theory with practice, a crucial skill at senior levels.</li>
   </ul>
   <p class="bridge">🎤 How to say it:</p>
   <ul class="lines">
-    <li><span class="say">🗣️ "10M businesses at 1 KB is 10 GB; with reviews, 100 GB. One Postgres holds that with plenty of room, so no sharding. I'd add a replica for failover."</span></li>
-    <li><span class="say">🗣️ "5k writes/s is well within one Postgres for simple inserts, so writes go straight to the database. I'd add a queue only to absorb spikes or decouple a slow consumer."</span></li>
+    <li><span class="say">🗣️ "10M businesses at 1 KB is 10 GB; with reviews, about 100 GB. That data size alone does not justify sharding. I'd check the query mix, growth and recovery needs, and add a replica for availability."</span></li>
+    <li><span class="say">🗣️ "For 5k writes/s, I'd benchmark the real transaction and durability settings first. A queue helps with bursts or decoupling; sustained overload needs more processing capacity."</span></li>
   </ul>
-  <div class="rem"><b>✅ Remember</b> Do the maths → compare with the cheat sheet → scale only what crosses a line. A single machine still gets a replica.</div>
+  <div class="rem"><b>✅ Remember</b> State assumptions → check service limits → benchmark the workload → scale the measured bottleneck. Production still needs an availability and failover plan.</div>
 
   <div class="learned">
     <h4>🧠 Live Insights</h4>
@@ -7930,11 +7930,12 @@ document.querySelectorAll('.seq[data-seq]').forEach(buildSeq)
 // 🧮 "Does it fit on one box?" (Numbers to Know). The limits are the cheat sheet's scale triggers. Bars are linear on
 // purpose: a sliver of a bar is the lesson's point, most interview datasets use a sliver of one machine.
 ;(() => {
-  const LIM = [
-    ['💾 Data in one database', 'size', 50 * 2 ** 40, '~50 TiB'],
-    ['⚡ Data in one cache', 'size', 1e12, '~1 TB'],
-    ['✍️ Writes on one database', 'w', 1e4, '~10k/s'],
-    ['📖 Reads on one database', 'r', 5e4, '~50k/s'],
+  // Example interview-model budgets only; these are not vendor limits or universal capacities.
+  const EXAMPLE_LIM = [
+    ['💾 Data in one database', 'size', 50 * 2 ** 40, '~50 TiB example'],
+    ['⚡ Data in one cache tier', 'size', 1e12, '~1 TB example'],
+    ['✍️ Writes on one database', 'w', 1e4, '~10k/s example'],
+    ['📖 Reads on one database', 'r', 5e4, '~50k/s example'],
   ]
   const PRE = {
     yelp: { n: '10M', b: '1 KB', x: '10', w: '100', r: '5k' },
@@ -7956,18 +7957,18 @@ document.querySelectorAll('.seq[data-seq]').forEach(buildSeq)
       for (const k in ins) ins[k].classList.toggle('bad', !(v[k] >= 0))
       if (Object.values(v).some(x => !(x >= 0))) { verdict.textContent = '✏️ Use numbers like 10M, 1 KB, 5k.'; return }
       v.size = v.n * v.b * v.x
-      const pct = LIM.map(([, k, lim]) => v[k] / lim * 100)
-      out.innerHTML = LIM.map(([label, k, , limTxt], i) => {
+      const pct = EXAMPLE_LIM.map(([, k, lim]) => v[k] / lim * 100)
+      out.innerHTML = EXAMPLE_LIM.map(([label, k, , limTxt], i) => {
         const p = pct[i], cls = p >= 100 ? 'nc-over' : p >= 70 ? 'nc-warn' : 'nc-ok'
         const val = k === 'size' ? fmtB(v.size) : fmtN(v[k])
         return '<div class="nc-row ' + cls + '"><span>' + label + '</span><span class="bar"><i style="width:' + Math.min(p, 100).toFixed(2) + '%"></i></span><span class="v"><b>' + val + '</b> of ' + limTxt + ' · ' + fmtP(p) + '</span></div>'
       }).join('')
       const [db, cache, w, r] = pct, say = []
-      if (db >= 100) say.push('🧩 The data passes ~50 TiB: shard it (or archive old rows).')
-      else if (cache >= 100) say.push('⚡ Too big for one cache: cache only the hot part, or use a cache cluster.')
-      if (w >= 100) say.push('✍️ Writes pass ~10k/s: check what kind (simple inserts reach 20k+), then shard the writes or queue the spikes.')
-      if (r >= 100) say.push('📖 Reads pass ~50k/s: add a cache and read replicas first.')
-      verdict.textContent = say.length ? say.join(' ') : '✅ One database is enough (plus a replica for failover). No sharding.' + (cache < 70 ? ' The whole dataset even fits in one cache.' : '')
+      if (db >= 100) say.push('🧩 Exceeds this model’s 50 TiB storage budget. Check the selected engine/service cap and recovery needs before partitioning, sharding or archiving.')
+      else if (cache >= 100) say.push('⚡ Exceeds this model’s 1 TB cache budget. Consider a multi-shard tier or caching the hot set; account for replicas and headroom.')
+      if (w >= 100) say.push('✍️ Exceeds this model’s 10k writes/s assumption. Benchmark the real transaction; batching/queueing can smooth bursts, not sustained overload.')
+      if (r >= 100) say.push('📖 Exceeds this model’s 50k reads/s assumption. Profile query shape and latency, then test caching, read replicas or partitioning.')
+      verdict.textContent = say.length ? say.join(' ') : '✅ Within the example budgets. This does not guarantee one database meets the workload SLO; validate p95/p99, CPU, IOPS, locks, replication and failure headroom.'
     }
     box.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { btns.forEach(b => b.setAttribute('aria-pressed', 'false')); run() }))
     btns.forEach(b => b.addEventListener('click', () => {
