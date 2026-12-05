@@ -4941,7 +4941,7 @@ User 204  → Shard 2</pre>
     <ul><li>Pick by the busiest query. "My order history" → <code>user_id</code>: one shard. "Get or update this order" (payments, warehouse) → <code>order_id</code>, but "my orders" now asks every shard. Senior trick: put the user's shard number inside the order ID (Instagram's IDs carry a shard ID), so both lookups hit one shard. </li></ul>
     <h5>📐 "Vertical partitioning vs separate tables?"</h5>
     <ul><li>Nearly the same thing: split a wide table into two 1:1 tables, hot columns (name, status) in one, big rarely-read ones (bio, PDF) in the other, so hot reads touch fewer pages. Postgres already moves big values out of the row by itself (TOAST). Rarely matters in an interview. </li></ul>
-    <h5>✏️ Errata</h5>
+    <h5>✏️ Implementation notes</h5>
     <ul><li>Diagram 1: the third shard should be 20M–30M. There are 3 strategies here; geographic sharding is left out.</li></ul>
   </div>
 </section>
@@ -4969,8 +4969,8 @@ User 204  → Shard 2</pre>
   </ul>
 <pre>database_id = hash(event_id) % number_of_databases
 
-Event #1234 → hash(1234) % 3 = 1 → Database 1
-Event #5678 → hash(5678) % 3 = 0 → Database 0
+Event #1234 → hash(1234) % 3 = 1 → Database 2
+Event #5678 → hash(5678) % 3 = 0 → Database 1
 Event #9012 → hash(9012) % 3 = 2 → Database 2</pre>
   <p>🔢 <code>% 3</code> can only give 0, 1 or 2, so the databases are really numbered 0–2 (pictures often say 1–3). This works well until the number of databases changes. Events 0–11, taking <code>hash(k) = k</code> to keep it simple: </p>
   <div class="grid2">
@@ -4987,7 +4987,7 @@ Event #9012 → hash(9012) % 3 = 2 → Database 2</pre>
   </div>
   <p class="figcap">🖼️ Green stays, red moves (old database → new). It's often drawn as red arrows between every database: "All data from all databases is potentially redistributed".</p>
   <ul class="lines roomy heads">
-    <li><b class="hd">⚠️ Push <code>% 4</code> to production and database activity goes through the roof, on every database</b>The new modulus doesn't only move the events that belong on the new database: it changes the home of almost every event. #1234 lived on database 1; now <code>hash(1234) % 4 = 0</code>, so it must move to database 0. That's massive, unnecessary data movement, so load spikes and users can't reach their data or get slow responses.</li>
+    <li><b class="hd">⚠️ Push <code>% 4</code> to production and database activity goes through the roof, on every database</b>The new modulus doesn't only move the events that belong on the new database: it changes the home of almost every event. #1234 lived on database 1; now <code>hash(1234) % 4 = 0</code>, so it must move to database 1. That's massive, unnecessary data movement, so load spikes and users can't reach their data or get slow responses.</li>
     <li><b class="hd">💥 Losing a database is the same problem</b>A hardware failure or a bug takes one down. You remove it and redistribute its data until a new one is online, so <code>% 3</code> becomes <code>% 2</code>, and again data on <b>all</b> databases moves, not just the dead one's.</li>
   </ul>
   <p>👉 Verdict: simple modulo hashing isn't enough. Enter consistent hashing. (The same maths with <code>% 4 → % 5</code> moves 80%: <a href="#sd-shard-what--hash-based-sharding-default">Sharding ①</a>.)</p>
@@ -5102,16 +5102,16 @@ function owner(key) {
   <p class="ana">🛣️ Ring: each depot claims the road by where it stands. Fixed slots: the road is pre-cut into 16,384 numbered plots that never change, and a ledger says which depot owns each plot; a new depot is handed some plots. </p>
 
   <h4>🎤 When to use Consistent Hashing in an Interview</h4>
-  <p class="bridge">Most modern distributed systems handle sharding and data distribution for you. Designing with DynamoDB or Cassandra? Just mention that they use consistent hashing (or a form of it) under the hood to scale. It becomes crucial only in infrastructure interviews, where you build the distributed system yourself:</p>
+  <p class="bridge">Cassandra uses a token ring based on consistent hashing. The original Amazon Dynamo design also used consistent hashing; DynamoDB exposes hash-key partitioning, but AWS does not document a textbook consistent-hash ring as its public contract. For managed databases, focus on partition keys and data distribution. Go deep on the ring when designing the infrastructure yourself:</p>
   <div class="grid2">
-    <div class="k-green"><b>🛍️ Product design (most interviews)</b><div class="chk">Name the database and its key</div><div class="chk">One line: "it uses consistent hashing, or a form of it, to scale"</div></div>
+    <div class="k-green"><b>🛍️ Product design (most interviews)</b><div class="chk">Name the database and its partition key</div><div class="chk">For Cassandra, mention the token ring; for DynamoDB, describe managed hash-key partitioning without claiming a textbook ring</div></div>
     <div class="k-amber"><b>🏗️ Infrastructure design: go deep</b><div class="chk">1️⃣ Design a distributed database</div><div class="chk">2️⃣ Design a distributed cache</div><div class="chk">3️⃣ Design a distributed message broker</div></div>
   </div>
   <p>In those deep interviews, be ready to explain these five (one-line answers ➕):</p>
   <ul class="lines roomy heads">
     <li><b class="hd">1️⃣ Why consistent hashing beats simple modulo sharding</b>Going from 10 to 11 nodes, modulo moves about 10/11 of the data; the ring moves about 1/11.</li>
     <li><b class="hd">2️⃣ How virtual nodes improve load balancing across the cluster</b>Each node sits at many points, so a lost node's load spreads over all the others, and a new node takes a little from each.</li>
-    <li><b class="hd">3️⃣ Strategies for handling node failures and additions</b>Failure: a replica takes over and nothing moves. Addition: the new node takes about 1/(N + 1) of the data, from many nodes.</li>
+    <li><b class="hd">3️⃣ Strategies for handling node failures and additions</b>Consistent hashing limits remapping when membership changes; replication and failover are separate mechanisms. When a node is added, it takes a portion of the keyspace from existing nodes.</li>
     <li><b class="hd">4️⃣ How hot spots arise, and how to fix them (replication, key salting)</b>Popular keys, not uneven keys. Copy them, or split them with a suffix.</li>
     <li><b class="hd">5️⃣ How consistent hashing and replication work together for fault tolerance</b>The ring says where a key lives, and its replicas are the next N nodes along. Replication keeps it readable when one of them dies.</li>
   </ul>
@@ -5122,43 +5122,43 @@ function owner(key) {
   <h4>🔚 Conclusion</h4>
   <ul class="lines roomy heads">
     <li><b class="hd">💡 Consistent hashing changed distributed systems by solving a simple-looking problem</b>Spread data across servers while moving as little as possible when the number of servers changes.</li>
-    <li><b class="hd">⭕ The details can get complex; the core idea is simple: arrange everything in a circle and walk clockwise</b>It's built into systems we use daily, from DynamoDB to Cassandra (see the DynamoDB fact-check above).</li>
-    <li><b class="hd">⚠️ The name is used loosely</b>As Martin Kleppmann points out in <i>Designing Data-Intensive Applications</i>, some systems that claim consistent hashing really use hash partitioning with fixed slot ranges. What matters is the principle, moving as little data as possible when rebalancing, even if the implementation isn't the textbook ring.</li>
+    <li><b class="hd">⭕ The details can get complex; the core idea is simple: arrange the hash space in a circle and walk clockwise</b>Cassandra uses a token ring. DynamoDB manages hash-key partitioning internally; its public contract does not expose a textbook ring.</li>
+    <li><b class="hd">⚠️ The name is used loosely</b>Some systems use hash partitioning with fixed slots or shard ranges rather than a textbook ring. The important design question is how much data moves when the partition map changes.</li>
   </ul>
   <div class="take">⭐ In your next interview you usually don't need to implement consistent hashing. Know when it's working under the hood, and save the deep dive for infrastructure-heavy questions where it really matters.</div>
 
   <div class="learned">
     <h4>🧠 Live Insights</h4>
-    <h5>🎭 "How are virtual node positions decided? Many hash functions?"</h5>
-    <ul><li>One hash function, as in Cassandra, Dynamo and memcached. A virtual node's position = hash(physical node id + virtual node id).</li>
-    <li>The picture is unclear: if the virtual nodes repeat in the same order (DB1, DB2, DB3…), DB2's load still all goes to DB3. Their order has to be mixed, which hashing does.</li>
+    <h5>🎭 Virtual-node placement</h5>
+    <ul><li>A virtual-node position is commonly computed as <code>hash(physicalNodeId + virtualNodeId)</code>. Cassandra uses token ranges; the original Amazon Dynamo design used consistent hashing; Memcached clients often implement consistent hashing outside the server. DynamoDB's internal mapping is not a public implementation contract.</li>
+    <li>Virtual-node positions from different physical nodes are interleaved across the hash space. This spreads the ownership of a failed node across multiple neighbors.</li>
     <li>Only virtual nodes sit on the ring, each tagged with its real database; the ring is just a routing table. See "What the ring really is" in ①.</li></ul>
-    <h5>🚚 "When a node dies, is its data moved?"</h5>
+    <h5>🚚 Node failure and data movement</h5>
     <ul><li>No. Consistent hashing only says where new requests go (the next node clockwise). You need a separate replication or backup strategy, and you promote a replica. Consistent hashing isn't used for replication, but it <b>is</b> used in load balancing, to spread requests across servers.</li>
     <li>On a managed service like DynamoDB, all of this is hidden from you.</li></ul>
-    <h5>🔁 "A node is down for 5 minutes, then comes back. How does data move back?"</h5>
+    <h5>🔁 Temporary node recovery and hinted handoff</h5>
     <ul><li>Data never lives on one node. Key K's replicas are the first 3 distinct nodes clockwise, {DB2, DB3, DB4}; with DB2 down, the write still succeeds on DB3 and DB4.</li>
     <li>The rest of the answer : a briefly-down node is <b>not</b> removed from the ring, only marked down. In Cassandra, the coordinator keeps a "hint" of each write it missed and replays it when the node returns (hinted handoff), and repair fixes anything older. Nothing moves back; the ring changes only when you remove a node for good.</li></ul>
-    <h5>🧂 Salting: the most-asked thread</h5>
+    <h5>🧂 Hot-key salting</h5>
     <ul><li>Write-hot vs read-hot: the grid in Hot Spots above. Example of write-hot: like counts on a celebrity's comments.</li>
     <li>"Where does the logic live?" The app keeps a small list of hot keys; only they get a suffix, and the range is fixed (0–9), so reads know all the names. Two suffixes can land on the same node; with 10 of them on a big cluster most spread out, which is the goal.</li>
     <li>"Won't salting a seat booking allow double booking?" Yes, so don't: the seat stays the key. Booking contention is per seat, and seats spread out on their own. </li></ul>
-    <h5>📑 "Which products replicate just the hot keys?"</h5>
+    <h5>📑 Hot-key replication strategies</h5>
     <ul><li>Databases replicate whole shards. Per-key copies are usually made by the app in a cache (<code>key#1…#3</code>), or by a cache in front, like DAX for DynamoDB. It's not directory sharding: each copy's name is hashed like any other key. </li></ul>
-    <h5>🎰 "Why not 1024 fixed buckets instead?"</h5>
+    <h5>🎰 Fixed buckets versus a hash ring</h5>
     <ul><li>Hash to 1024 buckets and keep a bucket → server map. Adding a 5th server reassigns about 205 buckets (20%), and a key never changes bucket. that's exactly how Redis Cluster works, an alternative with its own pros and cons.</li>
     <li>MongoDB and Postgres-based sharding (Citus) use partitions, not a ring, and they're used more. Plain Postgres doesn't shard at all. See "Ring vs fixed slots" above.</li></ul>
-    <h5>🧮 The quiz: add an 11th node, how much moves?</h5>
+    <h5>🧮 Rebalancing example: adding an 11th node</h5>
     <ul><li>Expected answer: 1/11. With enough virtual nodes, the new node ends up with its fair share, 1/11 of the data, all taken from the others, and nothing else moves. 1/20 is the case <b>without</b> virtual nodes: one point takes half of one neighbour's 1/10.</li></ul>
-    <h5>🗣️ Framings worth keeping</h5>
+    <h5>🗣️ Interview summary</h5>
     <ul><li>The real point is that you hash on something that doesn't change, the ring size.</li>
     <li>Forget the circle; the hash space is cut into intervals, and each server owns several intervals.</li>
     <li>Consistent hashing limits how much data moves when nodes change; replication keeps data available when a node fails (promote a replica, nothing moves).</li></ul>
-    <h5>✏️ Errata</h5>
-    <ul><li>Oleg E: "between 75 and 90" means (75, 90]; 75 itself belongs to DB4.</li>
-    <li>"2× the load of database 1 and database 4" is right (not DB1 and DB3): DB3 owns 50%, DB1 and DB4 25% each.</li>
-    <li>The video says Redis uses consistent hashing; it doesn't (16,384 slots), and the text's note is right.</li>
-    <li>Papa J.: the DynamoDB claim is overstated (fact-check in Real World). The modulo example says "Database 0", the pictures 1–3.</li>
+    <h5>✏️ Implementation notes</h5>
+    <ul><li>The interval <code>(75, 90]</code> excludes 75 and includes 90, so the 75-point key remains with DB4.</li>
+    <li>When DB2 fails in this example, DB3 owns 50% of the ring while DB1 and DB4 own 25% each.</li>
+    <li>Redis Cluster uses 16,384 fixed hash slots, not a textbook consistent-hash ring.</li>
+    <li>DynamoDB uses managed hash-key partitioning; do not present it as a canonical consistent-hash-ring implementation. The modulo examples use one-based database labels: remainder 0 maps to Database 1, remainder 1 to Database 2, and so on.</li>
     <li>"What about two threads writing one key?" Not consistent hashing's job: one key always lives on one node (plus its replicas), and that database's own locking or version checks decide. </li></ul>
   </div>
 </section>
