@@ -89,10 +89,10 @@ const SEQS = {
     frames: [
       { cap: '<b>Layer 4</b> LB, e.g. AWS <b>Network Load Balancer (NLB)</b>. It routes on IP addresses and ports, <b>without looking at the content</b>.' },
       { r: [{ f: 0, t: 1, m: '🤝 handshake', k: 'tcp', bi: 1 }, { f: 1, t: 2, m: '🤝 handshake', k: 'tcp', bi: 1 }], cap: 'TCP handshake (SYN · SYN-ACK · ACK). The LB picks a server for this connection and the handshake runs through to it. The effect: as if the client had a <b>direct</b> TCP connection to that server.' },
-      { f: 0, t: 2, m: '🔒 TLS handshake', k: 'dns', bi: 1, cap: 'TLS handshake, also end to end: the <b>server</b> holds the certificate and the keys. The LB only sees encrypted bytes. ' },
+      { f: 0, t: 2, m: '🔒 TLS handshake', k: 'dns', bi: 1, cap: 'With an NLB <b>TCP listener</b>, TLS passes through and the target holds the certificate. With an NLB <b>TLS listener</b>, the load balancer terminates TLS. The listener configuration decides where the TLS handshake ends. ' },
       { f: 0, t: 2, m: '🔒 HTTP GET', k: 'http', cap: 'The HTTP request passes <b>straight through</b>, still encrypted. The LB never reads it.' },
       { f: 2, t: 0, m: '🔒 HTTP Response', k: 'http', cap: 'Same path back. Every later request in this TCP session goes to the <b>same server</b>.' },
-      { r: [{ f: 0, t: 1, m: '👋 teardown', k: 'tcp', bi: 1 }, { f: 1, t: 2, m: '👋 teardown', k: 'tcp', bi: 1 }], cap: 'Teardown (FIN · ACK · FIN · ACK) runs through too. ⭐ One persistent connection, minimal inspection, fast → the pick for <b>WebSockets</b>.' },
+      { r: [{ f: 0, t: 1, m: '👋 teardown', k: 'tcp', bi: 1 }, { f: 1, t: 2, m: '👋 teardown', k: 'tcp', bi: 1 }], cap: 'Teardown (FIN · ACK · FIN · ACK) runs through too. ⭐ Choose NLB for L4 TCP/UDP, static IPs or transport pass-through. ALB also supports WebSockets when HTTP routing features are useful.' },
     ],
   },
   'l7': {
@@ -101,10 +101,10 @@ const SEQS = {
     frames: [
       { cap: '<b>Layer 7</b> LB, e.g. AWS <b>Application Load Balancer (ALB)</b>. It understands HTTP and <b>reads each request</b>.' },
       { f: 0, t: 1, m: '🤝 handshake', k: 'tcp', bi: 1, cap: 'Handshake (SYN · SYN-ACK · ACK): the client\'s TCP connection <b>ends at the LB</b>: it terminates the incoming connection.' },
-      { f: 0, t: 1, m: '🔒 TLS handshake', k: 'dns', bi: 1, cap: 'Then the TLS handshake, also with the LB. The <b>LB</b> holds the certificate, so it can decrypt (TLS termination). ' },
+      { f: 0, t: 1, m: '🔒 TLS handshake', k: 'dns', bi: 1, cap: 'With an HTTPS listener, the TLS handshake terminates at the <b>ALB</b>. The ALB holds the certificate and can decrypt the request (TLS termination). ' },
       { f: 0, t: 1, m: '🔒 HTTP GET', k: 'http', cap: 'The client sends the encrypted HTTP request to the LB…' },
       { at: 1, m: '🔓 decrypt → URL · headers · cookies', k: 'lb', cap: '…the LB decrypts it and routes on its content. e.g. API requests → one set of servers, web pages → another (like an API Gateway), or one user → always the same server, by cookie. This costs more CPU.' },
-      { f: 1, t: 2, m: '🤝 handshake', k: 'tcp', bi: 1, cap: 'It uses a <b>second</b> connection to the chosen server. That connection is "not all that relevant": it\'s just how the LB forwards L7 requests. ➕ In practice the LB keeps a pool of warm connections, so this handshake happens once, not per request.' },
+      { f: 1, t: 2, m: '🤝 handshake', k: 'tcp', bi: 1, cap: 'It uses a <b>separate upstream</b> connection to the chosen target. ALB can reuse keep-alive connections; new or expired upstream connections still need a TCP/TLS handshake. Do not assume the handshake happens exactly once for all requests.' },
       { f: 1, t: 2, m: 'HTTP GET', k: 'http', cap: '…and forwards <b>that request</b>. Inside the private network it\'s often plain HTTP. If rules demand encryption everywhere, the LB re-encrypts it with TLS to the server. ' },
       { f: 2, t: 1, m: 'HTTP Response', k: 'http', cap: 'The server answers the LB (decrypted first, if that leg used TLS).' },
       { f: 1, t: 0, m: '🔒 HTTP Response', k: 'http', cap: 'The LB encrypts it with the client\'s TLS keys and sends it on. Two hops, two connections. The next request on the same client connection may go to a <b>different</b> server.' },
