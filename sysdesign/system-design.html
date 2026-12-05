@@ -7318,12 +7318,23 @@ end
 return count
 
 -- Application invocation:
-EVAL "&lt;script&gt;" 1 rl:{user:42}:10:15 60</pre>
+EVAL 'local count=redis.call("INCR",KEYS[1]); if count==1 then redis.call("EXPIRE",KEYS[1],ARGV[1]); end; return count' 1 rl:{user:42}:10:15 60</pre>
   <p class="bridge"><code>EVAL script numkeys key [key ...] arg [arg ...]</code> executes Lua on the Redis server. <code>KEYS[1]</code> is the first key and <code>ARGV[1]</code> is the first extra argument. The script prevents another request from slipping between the increment and expiry.</p>
   <p class="bridge">Sliding window: store each request timestamp as the score in a sorted set. Remove expired entries, count the remaining ones, then add the new request only if the limit has not been reached.</p>
 <pre>ZREMRANGEBYSCORE rl:{user:42}:recent -inf 1700000000
 ZCARD rl:{user:42}:recent
 ZADD rl:{user:42}:recent 1700000060 req-8f31</pre>
+  <pre>-- Atomic sliding-window script (run with EVAL)
+local now = tonumber(ARGV[1])
+local window = tonumber(ARGV[2])
+local limit = tonumber(ARGV[3])
+redis.call("ZREMRANGEBYSCORE", KEYS[1], "-inf", now - window)
+local count = redis.call("ZCARD", KEYS[1])
+if count >= limit then return 0 end
+redis.call("ZADD", KEYS[1], now, ARGV[4])
+redis.call("EXPIRE", KEYS[1], window)
+return 1</pre>
+  <p class="bridge">Invoke it with <code>EVAL script 1 rl:{user:42}:recent 1700000060 60 10 req-8f31</code>. Here <code>EXPIRE</code> is refreshed to clean up the whole sorted-set key after inactivity; the score cutoff, not the key TTL, defines the rolling window.</p>
   <ul class="lines roomy heads">
     <li><b class="hd"><code>ZREMRANGEBYSCORE key min max</code> — remove members in a score range</b><code>-inf</code> means no lower bound; the upper bound is inclusive. The example removes requests up to the cutoff timestamp.</li>
     <li><b class="hd"><code>ZCARD key</code> — count members in the sorted set</b>After cleanup, this is the number of requests still inside the rolling window.</li>
@@ -7337,8 +7348,7 @@ ZADD rl:{user:42}:recent 1700000060 req-8f31</pre>
 <pre>GEOADD places -73.9857 40.7484 empire-state
 GEOADD places -73.9851 40.7580 times-square
 
-GEOSEARCH places FROMLONLAT -73.9857 40.7484 \\
-  BYRADIUS 3 KM ASC COUNT 10 WITHDIST WITHCOORD</pre>
+GEOSEARCH places FROMLONLAT -73.9857 40.7484 BYRADIUS 3 KM ASC COUNT 10 WITHDIST WITHCOORD</pre>
   <div class="learned">
     <h5>① Add locations with <code>GEOADD</code></h5>
     <p><code>GEOADD key [NX | XX] [CH] longitude latitude member</code> adds or updates a named place. <b>Longitude comes first, latitude second.</b> <code>NX</code> adds only new members; <code>XX</code> updates only existing members; <code>CH</code> makes the reply count changed members, including score updates.</p>
@@ -7358,7 +7368,7 @@ GEOSEARCH places FROMLONLAT -73.9857 40.7484 \\
     <li><b class="hd"><code>GEODIST key member1 member2 [M | KM | FT | MI]</code> — distance between two stored places</b>Example: <code>GEODIST places empire-state times-square KM</code>.</li>
     <li><b class="hd"><code>GEOPOS key member [member ...]</code> — retrieve stored coordinates</b>Example: <code>GEOPOS places times-square</code>.</li>
     <li><b class="hd"><code>GEOHASH key member [member ...]</code> — retrieve a member's geohash string</b>Useful for inspecting the encoding; it is not the distance result.</li>
-    <li><b class="hd"><code>GEORADIUS</code> is deprecated</b>For new code use <code>GEOSEARCH</code>. <code>GEOSEARCHSTORE destination source ...</code> runs the same search and stores matching members in a destination sorted set; <code>STOREDIST</code> stores distance as the score.</li>
+    <li><b class="hd"><code>GEORADIUS</code> is deprecated</b>For new code use <code>GEOSEARCH</code>. <code>GEOSEARCHSTORE destination source ...</code> runs the same search and stores matching members in a destination sorted set; <code>STOREDIST</code> stores distance as the score. Example: <code>GEOSEARCHSTORE nearby:3km places FROMLONLAT -73.9857 40.7484 BYRADIUS 3 KM STOREDIST</code>.</li>
   </ul>
   <div class="info"><b>📐 Complexity — use the command's published definition</b> Redis documents <code>GEOSEARCH</code> as <code>O(N + log(M))</code>: N is the number of elements in the grid-aligned bounding-box area around the requested shape, and M is the number of elements inside that shape. Do not substitute the older <code>GEORADIUS</code> wording. The interview idea is that Redis narrows candidates spatially, then checks the requested shape; it is not a full scan of every location.</div>
   <div class="warn"><b>⚠️ Know the boundary</b> GEO is useful for circles and axis-aligned boxes. It is not a general GIS engine for arbitrary polygons, complex spatial predicates, or geospatial joins; use a spatial database such as PostGIS when those are requirements.</div>
@@ -7375,10 +7385,14 @@ GEOSEARCH places FROMLONLAT -73.9857 40.7484 \\
   <p class="bridge">A Stream is an append-only log. Unlike Pub/Sub, entries stay until trimmed or deleted, so consumers can read history and catch up. A consumer group lets several workers share work: each new entry goes to one consumer in that group, while a different group can independently read the same stream.</p>
 <pre>XGROUP CREATE orders workers 0 MKSTREAM
 XADD orders * orderId 42 status created
+XREAD COUNT 10 STREAMS orders 0
 XREADGROUP GROUP workers worker-1 COUNT 10 BLOCK 5000 STREAMS orders >
 XACK orders workers 1700000000000-0
 XPENDING orders workers
-XAUTOCLAIM orders workers worker-2 60000 0-0 COUNT 10</pre>
+XCLAIM orders workers worker-2 60000 1700000000000-0
+XAUTOCLAIM orders workers worker-2 60000 0-0 COUNT 10
+XRANGE orders - +
+XTRIM orders MAXLEN ~ 10000</pre>
   <ul class="lines roomy heads">
     <li><b class="hd"><code>XGROUP CREATE key group start-id [MKSTREAM]</code> — create a consumer group</b><code>0</code> starts from the beginning; <code>$</code> starts with entries added after group creation. <code>MKSTREAM</code> creates an empty stream if missing.</li>
     <li><b class="hd"><code>XADD key * field value ...</code> — append one entry</b><code>*</code> asks Redis to generate the entry ID. Fields and values are stored as pairs. <code>XADD orders MAXLEN ~ 10000 * ...</code> also trims approximately to a target length to bound memory.</li>
@@ -7409,7 +7423,17 @@ SUBSCRIBE orders.created
 PUBLISH orders.created "{\\"orderId\\":42,\\"status\\":\\"created\\"}"
 
 # Stop listening
-UNSUBSCRIBE orders.created</pre>
+UNSUBSCRIBE orders.created
+
+# Sharded Pub/Sub on Redis 7+
+SSUBSCRIBE orders.created
+SPUBLISH orders.created "order-42"
+SUNSUBSCRIBE orders.created
+
+# Inspect live subscriptions
+PUBSUB CHANNELS orders.*
+PUBSUB NUMSUB orders.created
+PUBSUB NUMPAT</pre>
   <div class="learned">
     <h5>Commands: publish, subscribe and inspect</h5>
     <ul class="lines roomy heads">
