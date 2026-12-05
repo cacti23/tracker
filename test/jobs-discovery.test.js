@@ -1,16 +1,48 @@
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict')
-const {parseFeed,build}=require('../scripts/fetch-funding-leads')
-test('funding discovery keeps recent funding headlines from the approved source only',()=>{
+const {FEEDS,parseFeed,build,mergeResults}=require('../scripts/fetch-funding-leads')
+
+function item(host,slug,title='Startup Example raises $40M Series B',date='Thu, 03 Dec 2026 10:00:00 +0000'){
+ return '<item><title>'+title+'</title><link>https://'+host+'/'+slug+'?utm_source=test</link><pubDate>'+date+'</pubDate><description><![CDATA[Example raised funding to expand its engineering team.]]></description></item>'
+}
+test('funding discovery reads the five selected editorial sources',()=>{
+ assert.deepEqual(FEEDS.map(x=>x.name),['TechCrunch','Crunchbase News','Inc42','YourStory','Entrackr'])
+ assert.deepEqual(FEEDS.map(x=>new URL(x.url).hostname),['techcrunch.com','news.crunchbase.com','inc42.com','yourstory.com','entrackr.com'])
+})
+test('funding parser accepts recent headlines only from the configured publisher domain',()=>{
  const now=new Date('2026-12-04T12:00:00Z')
- const xml=`<rss><channel>
- <item><title>AI startup Example raises $40M Series B</title><link>https://techcrunch.com/2026/12/03/example-raises/</link><pubDate>Thu, 03 Dec 2026 10:00:00 +0000</pubDate><description><![CDATA[Example raised funding to expand its engineering team.]]></description></item>
- <item><title>Startup hiring roundup</title><link>https://techcrunch.com/2026/12/03/jobs/</link><pubDate>Thu, 03 Dec 2026 10:00:00 +0000</pubDate><description>No financing signal.</description></item>
- <item><title>Another startup raises seed round</title><link>https://example.org/funding</link><pubDate>Thu, 03 Dec 2026 10:00:00 +0000</pubDate><description>Outside source domain.</description></item>
- <item><title>Old company raised funding</title><link>https://techcrunch.com/2026/01/01/old/</link><pubDate>Thu, 01 Jan 2026 10:00:00 +0000</pubDate><description>Old funding.</description></item>
- </channel></rss>`
+ const xml='<rss><channel>'+
+ item('techcrunch.com','2026/12/03/example-raises/')+
+ item('techcrunch.com','2026/12/03/jobs/','Startup hiring roundup')+
+ item('example.org','funding')+
+ item('techcrunch.com','2026/01/01/old/','Old company raised funding','Thu, 01 Jan 2026 10:00:00 +0000')+
+ item('techcrunch.com.evil.example','spoof')+
+ '</channel></rss>'
  const rows=parseFeed(xml,'TechCrunch',now)
- assert.equal(rows.length,1);assert.match(rows[0].title,/raises \$40M/);assert.equal(rows[0].reviewStatus,'needs-company-and-careers-verification')
+ assert.equal(rows.length,1)
+ assert.match(rows[0].title,/raises \$40M/)
+ assert.equal(rows[0].source,'TechCrunch')
+ assert.equal(rows[0].reviewStatus,'needs-company-and-careers-verification')
+ assert.equal(new URL(rows[0].url).search,'')
+})
+test('all five publisher feeds accept their own article domains',()=>{
+ const now=new Date('2026-12-04T12:00:00Z')
+ for(const feed of FEEDS){
+  const xml='<rss><channel>'+item(feed.hosts[0],'2026/12/03/funding/')+'</channel></rss>'
+  assert.equal(parseFeed(xml,feed,now).length,1,feed.name)
+ }
+})
+test('failed publishers retain recent signals for one refresh only',()=>{
+ const now=new Date('2026-12-04T12:00:00Z'),feed=FEEDS[0]
+ const previous={leads:[
+  {source:feed.name,url:'https://techcrunch.com/old/',publishedAt:'2026-12-03T10:00:00.000Z'},
+  {source:feed.name,url:'https://techcrunch.com/already-stale/',publishedAt:'2026-12-03T10:00:00.000Z',sourceStale:true}
+ ]}
+ const results=[{feed,leads:[],status:{source:feed.name,ok:false,error:'timeout'}}]
+ const merged=mergeResults(results,previous,now)
+ assert.equal(merged.length,1)
+ assert.equal(merged[0].sourceStale,true)
+ assert.equal(merged[0].sourceError,'timeout')
 })
 test('directory adds verified official career pages without implying India eligibility',()=>{
  const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','jobs','companies.js'),'utf8')
@@ -20,16 +52,22 @@ test('directory adds verified official career pages without implying India eligi
  assert.match(source,/n: 'Tesla',[^\n]*where: 'unknown'/)
  assert.match(source,/n: 'CrowdStrike',[^\n]*where: 'unknown'/)
 })
-test('funding workflow runs the full suite before opening a data-review PR',()=>{
- const companyPage=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','jobs','companies.html'),'utf8')
+test('funding workflow runs daily, tests before opening a data-review PR, and never pushes to main',()=>{
+ const path=require('node:path'),fs=require('node:fs')
+ const companyPage=fs.readFileSync(path.join(__dirname,'..','jobs','companies.html'),'utf8')
  assert.match(companyPage,/Workday · Candidate/)
- const workflow=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','.github','workflows','funding-discovery.yml'),'utf8')
+ const workflow=fs.readFileSync(path.join(__dirname,'..','.github','workflows','funding-discovery.yml'),'utf8')
+ assert.match(workflow,/cron: '23 5 \* \* \*'/)
  assert.match(workflow,/node --test --test-concurrency=6 test\/\*\.test\.js/)
  assert.match(workflow,/git push --force origin "\$branch"/)
  assert.match(workflow,/gh pr create/)
  assert.doesNotMatch(workflow,/git push origin main/)
 })
 test('funding leads are deduplicated and newest-first',()=>{
- const a={url:'https://techcrunch.com/a',publishedAt:'2026-12-01T00:00:00.000Z'},b={url:'https://techcrunch.com/b',publishedAt:'2026-12-03T00:00:00.000Z'}
- const result=build([a,b,a]);assert.equal(result.leads.length,2);assert.equal(result.leads[0].url,b.url)
+ const a={url:'https://techcrunch.com/a?utm_source=feed',publishedAt:'2026-12-01T00:00:00.000Z'},b={url:'https://techcrunch.com/b',publishedAt:'2026-12-03T00:00:00.000Z'}
+ const result=build([a,b,a])
+ assert.equal(result.leads.length,2)
+ assert.equal(result.leads[0].url,b.url)
+ assert.equal(result.leads[1].url,'https://techcrunch.com/a')
+ assert.equal(result.sourceCount,5)
 })
