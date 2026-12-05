@@ -58,3 +58,7 @@ Default roles: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human
 ### Domain docs
 
 Single-context: `GLOSSARY.md` at the repo root and ADRs in `docs/adr/`. See `docs/agents/domain.md`.
+
+### System design pipeline
+
+The lesson → notes → drill/quiz → cards → review flow is mapped in `docs/agents/sd-pipeline.md`. Read it before changing `sysdesign/` prompts, the private question repo's card shape, or the dashboard. Pipeline vocabulary is in `GLOSSARY.md`.
