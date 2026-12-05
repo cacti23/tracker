@@ -7225,7 +7225,7 @@ SMEMBERS post:42:likes</pre>
   <div class="seq" data-seq="redis-moved"></div>
   <ul class="lines roomy heads">
     <li><b class="hd"><code>CLUSTER SHARDS</code> — ask a node for the cluster map</b>It returns shard topology and the hash-slot ranges owned by each primary. A cluster-aware client uses this to route keys.</li>
-    <li><b class="hd"><code>MOVED</code> — a redirection reply, not a command</b>If a key reaches the wrong node, Redis replies with the slot's current owner. The client updates its map and retries. During slot migration, a temporary <code>ASK</code> redirection can appear.</li>
+    <li><b class="hd"><code>MOVED</code> — a redirection reply, not a command</b>If a key reaches the wrong node, Redis replies with the slot's current owner. The client updates its map and retries. During slot migration, a temporary <code>ASK</code> redirection can appear; the client sends <code>ASKING</code> to the target node before retrying that one request.</li>
     <li><b class="hd"><code>CROSSSLOT</code> — an error, not a command</b>A multi-key operation cannot span different slots. Put related keys in one hash tag, such as <code>{user:123}:profile</code> and <code>{user:123}:posts</code>.</li>
     <li><b class="hd"><code>READONLY</code> — enable reads on a cluster replica connection</b>It allows that connection to read from the replica; it does not make replica data current. Reads can be stale because replication is asynchronous.</li>
   </ul>
@@ -7266,7 +7266,7 @@ SMEMBERS post:42:likes</pre>
 <pre>if redis.call("GET", KEYS[1]) == ARGV[1] then
   return redis.call("DEL", KEYS[1])
 end</pre>
-  <div class="info"><b>🧠 Live Insight: a built-in alternative</b> Redis 8.4 added <code>DELEX key IFEQ value</code>: delete the key only if its current string value matches. This can replace the compare-and-delete Lua script on Redis 8.4+.</div>
+  <div class="info"><b>🧠 Live Insight: safe lock release</b> <code>GET key</code> reads the stored token. <code>DEL key</code> deletes unconditionally, so a stale lock owner must not call it after its lease expires. Redis 8.4 added <code>DELEX key IFEQ value</code>: delete only when the current string value still matches your token, replacing the compare-and-delete Lua script on Redis 8.4+.</div>
   <div class="info"><b>ℹ️ Is this optimistic locking?</b> The opposite: taking a lock first is <b>pessimistic</b>. Redis does support optimistic concurrency too: <code>WATCH</code> a key, run <code>MULTI</code> … <code>EXEC</code>, and the transaction aborts if the watched key changed meanwhile.</div>
 
   <h5>💥 When the lock lies</h5>
@@ -7291,8 +7291,11 @@ end</pre>
 ZADD tiger_posts 1 "SomeId2"      # a post about zoo tigers
 ZREMRANGEBYRANK tiger_posts 0 -6  # keep only the top 5</pre>
   <ul class="lines roomy heads">
-    <li><b class="hd">🔁 <code>ZADD</code> again with a new score just moves the member</b>A post gets more likes: re-add it, and its rank updates.</li>
-    <li><b class="hd">✂️ <code>ZREMRANGEBYRANK 0 -6</code> keeps exactly the top 5</b>Ranks go from lowest score (0) to highest (-1). Removing 0 up to -6 deletes everything below the 5th from the top.</li>
+    <li><b class="hd"><code>ZADD key score member</code> — insert or update a member's score</b>Re-adding a member with a new score updates its position. Example: <code>ZADD tiger_posts 500 SomeId1</code>.</li>
+    <li><b class="hd"><code>ZINCRBY key increment member</code> — add points to the existing score</b>Example: <code>ZINCRBY game:scores 50 priya</code> adds 50 points to Priya's score and returns the new score.</li>
+    <li><b class="hd"><code>ZRANGE key start stop REV WITHSCORES</code> — read the highest scores first</b>Example: <code>ZRANGE tiger_posts 0 4 REV WITHSCORES</code> returns the top five members and their scores. Since Redis 6.2, this replaces the older <code>ZREVRANGE</code> form.</li>
+    <li><b class="hd"><code>ZRANK</code> / <code>ZREVRANK</code> — find a member's zero-based position</b><code>ZRANK</code> ranks lowest to highest; <code>ZREVRANK</code> ranks highest to lowest.</li>
+    <li><b class="hd"><code>ZREMRANGEBYRANK key start stop</code> — remove a rank interval</b>Ranks start at zero from the lowest score; negative indexes count from the end. In a set of ten, <code>ZREMRANGEBYRANK tiger_posts 0 -6</code> removes the five lowest and leaves the top five.</li>
   </ul>
 
   <h4>🚦 Redis for Rate Limiting</h4>
@@ -7355,7 +7358,7 @@ GEOSEARCH places FROMLONLAT -73.9857 40.7484 \\
     <li><b class="hd"><code>GEODIST key member1 member2 [M | KM | FT | MI]</code> — distance between two stored places</b>Example: <code>GEODIST places empire-state times-square KM</code>.</li>
     <li><b class="hd"><code>GEOPOS key member [member ...]</code> — retrieve stored coordinates</b>Example: <code>GEOPOS places times-square</code>.</li>
     <li><b class="hd"><code>GEOHASH key member [member ...]</code> — retrieve a member's geohash string</b>Useful for inspecting the encoding; it is not the distance result.</li>
-    <li><b class="hd"><code>GEORADIUS</code> is deprecated</b>For new code use <code>GEOSEARCH</code>; use <code>GEOSEARCHSTORE</code> when matching members should be written to another sorted set.</li>
+    <li><b class="hd"><code>GEORADIUS</code> is deprecated</b>For new code use <code>GEOSEARCH</code>. <code>GEOSEARCHSTORE destination source ...</code> runs the same search and stores matching members in a destination sorted set; <code>STOREDIST</code> stores distance as the score.</li>
   </ul>
   <div class="info"><b>📐 Complexity — use the command's published definition</b> Redis documents <code>GEOSEARCH</code> as <code>O(N + log(M))</code>: N is the number of elements in the grid-aligned bounding-box area around the requested shape, and M is the number of elements inside that shape. Do not substitute the older <code>GEORADIUS</code> wording. The interview idea is that Redis narrows candidates spatially, then checks the requested shape; it is not a full scan of every location.</div>
   <div class="warn"><b>⚠️ Know the boundary</b> GEO is useful for circles and axis-aligned boxes. It is not a general GIS engine for arbitrary polygons, complex spatial predicates, or geospatial joins; use a spatial database such as PostGIS when those are requirements.</div>
