@@ -96,7 +96,8 @@ test('Job sites filters, and My applications adds, re-statuses and deletes a job
     assert.ok(ww > 0 && ww < all, 'the worldwide filter narrows the list')
     assert.equal(await page.evaluate(() => location.hash), '#ww')
     await page.click('#kind button[data-v="alert"]')
-    assert.equal(await page.$eval('#tiers .src', a => a.length), 4, 'four alert sources are listed')
+    const expectedAlerts = sources().S.filter(s => s.k === 'alert').length
+    assert.equal(await page.$eval('#tiers .src', a => a.length), expectedAlerts, 'all alert sources are listed')
 
     await page.goto(base + '/jobs/applications.html')
     await page.fill('#f-company', 'Acme')
