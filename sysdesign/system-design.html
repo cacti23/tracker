@@ -5450,49 +5450,52 @@ function owner(key) {
 
 <section class="card" id="sd-num-use" data-topic="Numbers to Know" data-course="hi-sd" data-lesson="numbers-to-know">
   <h2 class="cap"><b>🔢 Numbers to Know ②: Cheat Sheet · Common Mistakes · Costs</b></h2>
-  <p class="hook">Numbers only help when you use them: do the maths, hold it against the cheat sheet, and let the result choose the design.</p>
-  <p class="tldr">💡 📋 The cheat sheet: four building blocks, each with its limits and the signs it needs scaling. 🧮 Do the maths before you shard: Yelp is 100 GB and a LeetCode leaderboard is 400 GB, and both fit one machine. 🚫 Three common mistakes: sharding too early, thinking an indexed SSD lookup is slow, adding a queue for 5k writes/s. 💸 Costs: ask "one machine or a hundred?", and don't memorize price lists. Like checking the storeroom before you build a second one. Explained below 👇</p>
+  <p class="hook">Capacity numbers help only when their assumptions are explicit. Separate vendor quotas from workload benchmarks, and let measured bottlenecks—not memorized thresholds—drive the design.</p>
+  <p class="tldr">💡 There is no universal cache, database or Kafka capacity per node. Use vendor quotas for managed services, benchmark the actual workload for databases and brokers, and watch p95/p99, CPU, memory, I/O, network and consumer lag. The calculator below is an interview exercise with explicit example budgets—not a production sizing tool. Explained below 👇</p>
 
   <h4>📋 Cheat Sheet</h4>
-  <p class="bridge">A one-stop shop for 2026: typical values for well-tuned systems. Your numbers will vary with workload, hardware and setup, so use these as a starting point for capacity planning, not as hard limits. Cloud providers update their offerings often.</p>
+  <p class="bridge">There is no universal per-node QPS table. These cards separate measured signals from service-specific limits; use vendor documentation for quotas and benchmark your own workload for capacity.</p>
   <div class="grid2 ncheat">
-    <div class="k-green"><b>⚡ Caching</b><div class="star">📏 ~1 ms · 100k+ ops/s · memory-bound (up to 1 TB)</div><div class="chk">📈 Hit rate &lt; 80%</div><div class="chk">📈 Latency &gt; 1 ms</div><div class="chk">📈 Memory use &gt; 80%</div><div class="chk">📈 Cache churn (thrashing)</div></div>
-    <div class="k-blue"><b>🗄️ Databases</b><div class="star">📏 Up to 50k TPS · cached reads &lt; 5 ms · 64 TiB+</div><div class="chk">📈 Writes &gt; 10k TPS</div><div class="chk">📈 Uncached reads &gt; 5 ms  too strict. For most systems 5–30 ms is fine, so scale when it stays above ~30 ms.</div><div class="chk">📈 Needs to be in several regions</div></div>
-    <div class="k-amber"><b>🖥️ App servers</b><div class="star">📏 100k+ connections · 8–64 cores @ 2–4 GHz · 64–512 GB RAM, up to 2 TB</div><div class="chk">📈 CPU &gt; 70%</div><div class="chk">📈 Latency &gt; SLA</div><div class="chk">📈 Connections near 100k per instance</div><div class="chk">📈 Memory &gt; 80%</div></div>
-    <div class="k-purple"><b>📬 Message queues</b><div class="star">📏 Up to 1M msgs/s per broker · &lt; 5 ms end to end · up to 50 TB</div><div class="chk">📈 Throughput near 800k msgs/s</div><div class="chk">📈 ~200k <span class="nogl">partitions</span> per cluster</div><div class="chk">📈 Growing consumer lag</div></div>
+    <div class="k-green"><b>⚡ Caching</b><div class="star">No universal memory or ops/s per node</div><div class="chk">📈 Track hit rate, p95/p99, evictions, memory headroom and hot-key skew</div><div class="chk">📘 AWS has a published Redis OSS 7.1 benchmark above 1M requests/s per node under a specific setup (Live Insights)</div></div>
+    <div class="k-blue"><b>🗄️ Databases</b><div class="star">No universal reads/s or writes/s</div><div class="chk">📈 Benchmark the real schema, query mix, transaction and durability settings</div><div class="chk">📘 Storage limits are engine- and version-specific; RDS/Aurora limits are examples, not generic database limits</div></div>
+    <div class="k-amber"><b>🖥️ App servers</b><div class="star">No universal connections per instance</div><div class="chk">📈 Measure per-connection memory, TLS, file descriptors, event-loop delay, CPU and network</div><div class="chk">📈 Scale when p95/p99 or resource headroom threatens the SLO</div></div>
+    <div class="k-purple"><b>📬 Queues and streams</b><div class="star">Use product quotas or workload benchmarks</div><div class="chk">📘 SQS and Kinesis publish service-specific quotas; Kafka and Flink depend on configuration and workload</div><div class="chk">📈 Track consumer lag, partition/shard skew, broker disk/network, retries and DLQ growth</div></div>
   </div>
   <h5>🧠 Make it stick: four rulers </h5>
-  <p class="bridge">In an interview you hear one number ("500 GB", "20k writes a second"). Find its zone on the ruler, and the zone gives the design:</p>
+  <p class="bridge">In an interview, translate the number into a measured constraint: does the chosen service have storage headroom, can the primary meet the write SLO, can the read path meet p95/p99, and can consumers keep up?</p>
   <div class="nzone">
-    <div class="nz-row"><div class="nz-h">📦 How big is the data?</div><div class="nz-bar">
-      <div class="nz-s nz-g"><b>up to ~1 TB</b><small>🧠 fits in RAM: one big cache box holds all of it</small></div>
-      <div class="nz-s nz-a"><b>1–50 TB</b><small>🗄️ one database on disk; cache only the hot part</small></div>
-      <div class="nz-s nz-r"><b>over ~50 TB</b><small>🧩 shard the database (or archive old data)</small></div></div></div>
-    <div class="nz-row"><div class="nz-h">✍️ Writes per second</div><div class="nz-bar">
-      <div class="nz-s nz-g"><b>up to ~10k</b><small>🗄️ one database (simple inserts reach 20k+)</small></div>
-      <div class="nz-s nz-r"><b>over ~10k, steady</b><small>🧩 shard the writes; a queue only smooths spikes</small></div></div></div>
-    <div class="nz-row"><div class="nz-h">📖 Reads per second</div><div class="nz-bar">
-      <div class="nz-s nz-g"><b>up to ~50k</b><small>🗄️ one database</small></div>
-      <div class="nz-s nz-a"><b>over ~50k</b><small>⚡ add a cache (~100k ops/s per node) and read replicas</small></div></div></div>
-    <div class="nz-row"><div class="nz-h">📬 Queue messages per second</div><div class="nz-bar">
-      <div class="nz-s nz-g"><b>up to ~1M</b><small>📬 one Kafka broker (plan at 800k)</small></div>
-      <div class="nz-s nz-a"><b>over ~1M</b><small>➕ more brokers and <span class="nogl">partitions</span></small></div></div></div>
+    <div class="nz-row"><div class="nz-h">📦 Data size</div><div class="nz-bar">
+      <div class="nz-s nz-g"><b>within service budget</b><small>🗄️ size alone does not require sharding</small></div>
+      <div class="nz-s nz-a"><b>near storage / recovery limits</b><small>📈 review growth, backup and restore time</small></div>
+      <div class="nz-s nz-r"><b>over service or operational limit</b><small>🧩 partition, shard or archive if needed</small></div></div></div>
+    <div class="nz-row"><div class="nz-h">✍️ Write rate</div><div class="nz-bar">
+      <div class="nz-s nz-g"><b>within measured primary capacity</b><small>🗄️ keep the write path simple</small></div>
+      <div class="nz-s nz-a"><b>near CPU / IOPS / latency SLO</b><small>🧪 tune schema, indexes, batching and pooling</small></div>
+      <div class="nz-s nz-r"><b>sustained above capacity</b><small>🧩 scale the write path; a queue only smooths bursts</small></div></div></div>
+    <div class="nz-row"><div class="nz-h">📖 Read rate</div><div class="nz-bar">
+      <div class="nz-s nz-g"><b>within measured query capacity</b><small>🗄️ serve directly when it meets the SLO</small></div>
+      <div class="nz-s nz-a"><b>hot or repeated reads</b><small>⚡ consider cache and read replicas</small></div>
+      <div class="nz-s nz-r"><b>still misses the SLO</b><small>🧩 partition by access pattern or redesign the query</small></div></div></div>
+    <div class="nz-row"><div class="nz-h">📬 Queue / stream rate</div><div class="nz-bar">
+      <div class="nz-s nz-g"><b>within vendor quota / benchmark</b><small>📬 keep the topology simple</small></div>
+      <div class="nz-s nz-a"><b>consumer lag rising</b><small>📈 profile consumers and hot partitions</small></div>
+      <div class="nz-s nz-r"><b>capacity or recovery limit reached</b><small>➕ add partitions, shards or brokers after measuring</small></div></div></div>
   </div>
-  <div class="rem"><b>🔑 One line to remember</b> <b>1 TB</b> in RAM · <b>50 TB</b> on disk · <b>10k</b> writes · <b>50k</b> reads · <b>100k</b> cache ops · <b>1M</b> queue messages. Sizes: 1 → 50. Speeds climb from the slowest job (a durable write) to the fastest (appending to a log): 10k → 50k → 100k → 1M.</div>
+  <div class="rem"><b>🔑 One line to remember</b> Storage limits are service-specific; throughput is workload-specific. Scale on SLOs and measured saturation, not memorized QPS thresholds.</div>
 
-  <h5>🎯 Interview scenarios: hear a number, give the answer </h5>
+  <h5>🎯 Interview scenarios: state the assumption, then reason</h5>
   <div class="grid2 nscen">
-    <div class="k-green"><b>📦 "We have 50 GB of data"</b><div class="star">Tiny: fits in RAM easily</div><div class="chk">🗣️ "50 GB fits in memory on one cache node, so I'd cache all of it. One database holds it many times over."</div></div>
-    <div class="k-green"><b>📦 "We have 500 GB of data"</b><div class="star">Still fits in RAM</div><div class="chk">🗣️ "Under 1 TB, so one big cache box can hold all of it. On ElastiCache that's 2 nodes (~420 GB each). No sharding for the database."</div></div>
-    <div class="k-amber"><b>📦 "We have 5 TB of data"</b><div class="star">Too big for one cache, fine for one DB</div><div class="chk">🗣️ "5 TB sits well under one database's ~50 TB. I'd cache only the hot part: if 20% is hot, that's 1 TB in cache."</div></div>
-    <div class="k-red"><b>📦 "We have 100 TB of data"</b><div class="star">Past one machine: shard</div><div class="chk">🗣️ "100 TB is about twice what one database holds, so I'd shard it, or archive old data if only recent data is read."</div></div>
-    <div class="k-green"><b>✍️ "5k writes per second"</b><div class="star">One database, no queue</div><div class="chk">🗣️ "5k is under the ~10k a single Postgres handles for simple writes, so writes go straight to the database."</div></div>
-    <div class="k-red"><b>✍️ "50k writes per second, all day"</b><div class="star">5× one database: shard the writes</div><div class="chk">🗣️ "That's well past ~10k, and steady, so a queue won't help. I'd shard by user_id, or use a write-heavy store like Cassandra."</div></div>
-    <div class="k-amber"><b>📖 "200k reads per second"</b><div class="star">Cache in front: 2–3 nodes</div><div class="chk">🗣️ "200k ÷ 100k per node = 2 cache nodes; I'd run 3 for headroom. The database only sees the misses."</div></div>
-    <div class="k-amber"><b>📬 "2M events per second"</b><div class="star">Kafka with ~3 brokers</div><div class="chk">🗣️ "At ~800k per broker to stay safe, 2M ÷ 800k ≈ 3 brokers, with the topic split into many <span class="nogl">partitions</span>."</div></div>
+    <div class="k-green"><b>📦 "We have 50 GB of data"</b><div class="star">Small compared with many storage budgets</div><div class="chk">🗣️ "That fits within the calculator's 50 TiB example budget. I'd still check QPS, query shape, recovery and whether the working set benefits from caching."</div></div>
+    <div class="k-green"><b>📦 "We have 500 GB of data"</b><div class="star">Not one generic cache node</div><div class="chk">🗣️ "I'd compare the working set with the selected cache node types. It may need multiple primary shards; replicas duplicate data and do not add usable capacity. I would cache the hot set if the full set is too costly."</div></div>
+    <div class="k-amber"><b>📦 "We have 5 TB of data"</b><div class="star">Check engine and service limits</div><div class="chk">🗣️ "That is within the calculator's 50 TiB example budget, but storage limits are engine-specific. I'd size the database from query load, growth and recovery needs."</div></div>
+    <div class="k-red"><b>📦 "We have 100 TB of data"</b><div class="star">Beyond the example budget</div><div class="chk">🗣️ "I'd check the chosen service's version-specific storage cap first. Some Aurora versions support up to 256 TiB; that does not mean every engine or workload should stay on one database. Partition or archive when service or operational constraints require it."</div></div>
+    <div class="k-green"><b>✍️ "5k writes per second"</b><div class="star">Benchmark before adding a queue</div><div class="chk">🗣️ "That may be feasible for simple inserts on a well-provisioned primary, but I would benchmark the real schema, indexes, transaction and durability settings before deciding."</div></div>
+    <div class="k-red"><b>✍️ "50k writes per second, all day"</b><div class="star">Sustained load needs write capacity</div><div class="chk">🗣️ "A queue can absorb bursts, but if arrivals exceed database processing for a sustained period, backlog grows. I'd tune/batch first, then scale or partition the write path based on measured limits."</div></div>
+    <div class="k-amber"><b>📖 "200k reads per second"</b><div class="star">Measure the read path</div><div class="chk">🗣️ "I'd profile the query mix and cacheability, then benchmark the database and cache tier. Read replicas or a cache may help; there is no universal 100k-per-node rule."</div></div>
+    <div class="k-amber"><b>📬 "2M events per second"</b><div class="star">Benchmark the target Kafka cluster</div><div class="chk">🗣️ "LinkedIn reported 2.024M records/s in a 2014 three-broker benchmark under specific conditions. I would not divide that into a generic per-broker capacity; I'd benchmark our record size, batching, replication and latency target."</div></div>
   </div>
-  <p class="figcap">🖼️ Green = one machine is enough · amber = add a cache or a few nodes · red = split the data. The "20% is hot" is a guess you state out loud.</p>
-  <p class="bridge">🧮 Try your own numbers: type a dataset and its traffic, and see how much of one machine it uses. </p>
+  <p class="figcap">🖼️ These are reasoning examples, not universal capacity bands. State assumptions, check service limits and validate the workload.</p>
+  <p class="bridge">🧮 Try your own numbers. This interview calculator uses example budgets—50 TiB database storage, 1 TB cache, 10k database writes/s and 50k database reads/s. They are not vendor limits or universal capacities; replace them with measured values for the target service before using the result.</p>
   <div class="ncalc">
     <div class="nc-pre"><span>Try:</span><button type="button" data-p="yelp">🍽️ Yelp</button><button type="button" data-p="lc">🏆 LeetCode leaderboard</button><button type="button" data-p="w5k">✍️ 5k writes/s</button></div>
     <div class="nc-in">
@@ -5505,9 +5508,9 @@ function owner(key) {
     <div class="nc-out" aria-live="polite"></div>
     <p class="nc-v"></p>
   </div>
-  <p class="figcap">🖼️ Limits are the cheat sheet's scale triggers. The presets use standard sizes; their traffic numbers are our guesses.</p>
+  <p class="figcap">🖼️ The calculator compares inputs with its example budgets; preset traffic values are illustrative. This is a reasoning aid, not production sizing.</p>
   <ul class="lines roomy heads">
-    <li><b class="hd">🎯 Know the order of magnitude, not the exact value </b>interviewers won't ask which instance has how much RAM. Knowing "about 1 TB" or "about 10k writes/s" is enough to estimate; the rest is lookup material.</li>
+    <li><b class="hd">🎯 Know what to measure, not a magic number</b>State your workload assumptions, use vendor quotas where they exist, and benchmark the real query or message mix. A memorized per-node QPS figure is not a sizing method.</li>
   </ul>
   <p class="ana">📋 The capacity chart on the kitchen wall: the fridge holds this much, the storeroom that much, one cook plates this many per minute. Check it before you order a second storeroom.</p>
 
@@ -5515,7 +5518,7 @@ function owner(key) {
   <ul class="lines roomy heads">
     <li><b class="hd">📈 Rate = count ÷ interval</b>10 million users each send a heartbeat every 30 s → 10,000,000 ÷ 30 ≈ <b>333k per second</b>.</li>
     <li><b class="hd">🔍 0.1% = ÷ 1,000 (not ÷ 10)</b>0.1% of 333k/s ≈ 333/s. For comparison: 1% = ÷ 100, 10% = ÷ 10.</li>
-    <li><b class="hd">🖥️ Servers = load ÷ (capacity × target %), then check losing an AZ</b>1️⃣ Peak 600k requests/s, one server does 50k/s, run it at 60% → 600k ÷ (50k × 0.6) = 600k ÷ 30k = <b>20 servers</b><br>2️⃣ Spread over 3 AZs → 7 each (21 in total)<br>3️⃣ Lose one AZ → 14 left → 600k ÷ (14 × 50k) = 86% busy: hot, but still up ✅. Over 100%? Add servers.</li>
+    <li><b class="hd">🖥️ Servers = load ÷ (measured capacity × target utilization), then test AZ loss</b>Assume a load test shows one server sustains 50k requests/s at the required p95. Peak 600k/s at a 60% target → 600k ÷ (50k × 0.6) = <b>20 servers</b>. Spread over 3 AZs → 7 each (21 total). Lose one AZ → 14 remain → about 86% busy. This is an example calculation; replace 50k/s with measured capacity.</li>
   </ul>
   <p class="ana">🚌 A bus depot runs its buses 60% full on a normal day, so when one depot closes, the other depots' buses can take its riders. </p>
   <h4>🚫 Common Mistakes In Interviews</h4>
