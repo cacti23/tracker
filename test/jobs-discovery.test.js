@@ -44,6 +44,14 @@ test('failed publishers retain recent signals for one refresh only',()=>{
  assert.equal(merged[0].sourceStale,true)
  assert.equal(merged[0].sourceError,'timeout')
 })
+test('recent funding history survives a publisher RSS window rolling forward',()=>{
+ const now=new Date('2026-12-04T12:00:00Z'),feed=FEEDS[0]
+ const previous={leads:[{source:feed.name,url:'https://techcrunch.com/older-round/',publishedAt:'2026-11-20T10:00:00.000Z'}]}
+ const results=[{feed,leads:[],status:{source:feed.name,ok:true,matched:0}}]
+ const merged=mergeResults(results,previous,now)
+ assert.equal(merged.length,1)
+ assert.equal(merged[0].sourceStale,false)
+})
 test('directory adds verified official career pages without implying India eligibility',()=>{
  const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','jobs','companies.js'),'utf8')
  for(const company of ["NVIDIA","Apple","Tesla","CrowdStrike"]) assert.ok(source.includes("n: '"+company+"'"),company+' is in the directory')
