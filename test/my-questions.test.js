@@ -80,6 +80,27 @@ test('parseFile reads cards and Rapid rows with their answers, and skips the hea
   assert.equal(q2.answer, '')
 })
 
+test('a Quiz card parses like a Drill card, so the dashboard shows both modes', () => {
+  const text = [
+    '# 🗃️ Question bank · XX',
+    '### XX-Q010',
+    '📅 First asked: 2026-12-05 · Quiz 2 · Deep 1 · concept XX-C04',
+    '📊 Grade: ⚠️ · Times asked: 1 · Last practised: 2026-12-05',
+    '❓ **Why?**',
+    '',
+    '<details><summary>✅ Answer</summary>',
+    'Because.',
+    '</details>',
+  ].join('\n')
+  const [q] = MQ.parseFile('example.md', text).items
+  assert.equal(q.id, 'XX-Q010')
+  assert.equal(q.round, 'Deep 1')
+  assert.equal(q.concept, 'XX-C04')
+  assert.equal(q.grade, '⚠️')
+  assert.equal(q.times, 1)
+  assert.equal(q.answer, 'Because.')
+})
+
 test('md escapes HTML from the repo text', () => {
   const html = MQ.md('Name a <b>shape</b> <img src=x onerror=alert(1)>\n\n| a | <script>x</script> |\n|---|---|\n| 1 | 2 |')
   assert.doesNotMatch(html, /<b>|<img|<script>/)

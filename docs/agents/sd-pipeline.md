@@ -1,0 +1,139 @@
+# System design pipeline
+
+The path a HelloInterview lesson takes from a page to notes, drill/quiz questions, saved cards, and review.
+
+This file maps **what exists today**. Proposed changes live under [Candidates](#candidates-not-built); nothing there is built. Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md).
+
+## The flow
+
+```text
+Extract → Build notes → ┬─ Drill (⚡) ─┐
+                        └─ Quiz (🧠)  ─┴→ Save → Review
+```
+
+- **Drill** and **Quiz** are two modes; you pick one. Both end in **Save**.
+- Both modes save **Cards**, so both reach **Review**. **Quiz** also keeps its own concept-level bank.
+
+## Stages
+
+| # | Stage | What happens | Input → output | Where it lives |
+|---|---|---|---|---|
+| 1 | **Extract** | Claude in Chrome reads the lesson and restates it completely in markdown. | Lesson page → extraction markdown | Claude thread; not stored |
+| 2 | **Build notes** | The "Build system design notes" thread turns the extraction into a card on the explanation page, in one PR per reading session. | Extraction → `system-design.html` card | `sysdesign/system-design.html` (public repo) |
+| 3 | **Drill** | ⚡ mode: 40 Rapid facts + Recall / Connect / Chains; many small questions, learning mode. | Card/section → questions in the thread | Claude thread; prompt is `drillPrompt` |
+| 4 | **Quiz** | 🧠 mode: 20 quick checks + 5 deep questions; interview-style reasoning. | Card/section → questions in the thread | Claude thread; prompt is `quizPrompt` |
+| 5 | **Save** | The thread writes each question into a card: a new question adds one, a repeat updates the same one. Both **Drill** and **Quiz** do this. | Questions → `drills/questions/<section>.md` | `cacti23/sd-quiz-private` |
+| 6 | **Review** | Open 🔒 My questions, filter, press ▶ Practise, self-grade. Grades write back to the cards. | Cards → grades | `sysdesign/my-questions.html` + `my-questions.js` |
+
+### Extract
+
+- Prompt: `~/sd-pipeline-inputs/extractor.md` (local, private) and the 🔒 My prompts box (gist `sd-prompts.md`).
+- Runs in Claude in Chrome. The output is pasted into the Build notes thread.
+- Not stored. Re-run the extraction if you need it again.
+
+### Build notes
+
+- Prompt: `~/sd-pipeline-inputs/build-notes.md` (v6.1).
+- One PR per reading session; share the preview link + a phone screenshot; merge only when you say so.
+- Checks: the prompt's pre-PR checklist, `node --test --test-concurrency=6 test/*.test.js`, `node scripts/csp-hashes.js` if an inline script changed, and the footer `vNNN` bump.
+- Output: a card in `sysdesign/system-design.html`.
+
+### Drill
+
+- Click ⚡ on a card or section; the page copies `drillPrompt` (`system-design.html` line 8476) with the section name, anchor and link.
+- The thread reads `sd-drill-bank.md` first: due rows, scoreboard, ledger.
+- Saves: cards, `sd-drill-bank.md`, `drills/ledger.md`, `drills/learned.md`, the drill log, the scoreboard.
+- Then runs `python3 scripts/tracker.py`, commits and pushes.
+
+### Quiz
+
+- Click 🧠; the page copies `quizPrompt` (`system-design.html` line 8346).
+- The thread reads `sd-question-bank.md` and the section's cards.
+- Part A: 20 quick checks in 4 batches. Part B: 5 deep questions, one at a time.
+- Saves every question as a card in `drills/questions/<section>.md` (`Quiz N · Quick N` or `Quiz N · Deep N`), then updates `sd-question-bank.md` with the concept-level notes.
+- Then runs `python3 scripts/tracker.py`, commits and pushes.
+
+### Save
+
+- One card per question. A new question adds a card; a repeat updates the same card; a reworded question is a new scenario and gets its own card.
+- Card ID: `<SECTION>-Q###` (or `-R###` for Rapid rows).
+- Card shape: metadata (date, `Drill N` or `Quiz N`, round, concept ID, grade, times asked, last practised, redo/core), the question word for word, its options, and a hidden answer in `<details>`.
+- Source of truth for questions: `drills/questions/*.md`.
+
+### Review
+
+- `sysdesign/my-questions.html` reads every card in `drills/questions/*.md` through the GitHub API.
+- Shows all cards (668 at the time of writing), including unseen ready-made ones. "Already asked" is a filter, not the whole set.
+- ▶ Practise picks due cards: misses first, then new.
+- Grades: ✅ / ⚠️ / ❌. Writes grades back to the cards (one commit per file) and keeps `sd-quiz-practice-v1` locally.
+
+## Sources of truth
+
+| Thing | Source | Notes |
+|---|---|---|
+| Explanation page | `sysdesign/system-design.html` | Canonical notes; may contain errors (validation is a candidate) |
+| Question cards | `cacti23/sd-quiz-private/drills/questions/*.md` | One card per question; the dashboard reads these |
+| Drill schedule | `sd-drill-bank.md` + `drills/learned.md` | Concept/fact/keep-warm rows with Due dates |
+| Quiz notes | `sd-question-bank.md` | Concept-level mastery notes; the questions themselves are cards |
+| Generated index | `TRACKER.md` | `python3 scripts/tracker.py`; do not edit |
+| Ledger | `drills/ledger.md` | One line per question asked |
+| Practice grades | `sd-quiz-practice-v1` (localStorage) | IDs and grades only; synced by the hub |
+| Prompts | `~/sd-pipeline-inputs/` (local) + gist `sd-prompts.md` | Private; not in the public repo |
+
+## The two schedules
+
+Two objects, two schedules. They can disagree; that is why the map names both.
+
+| Object | Where | Miss | Right | Later |
+|---|---|---|---|---|
+| **Bank row** (concept/fact) | `sd-drill-bank.md` | Due today, streak 0/3 | 1st +3 days, 2nd +7 days, 3rd → learned | Learned checks at 16, 30, 90 days |
+| **Keep-warm row** | `sd-drill-bank.md` | Back to a concept row | Right the first time → +14 days | — |
+| **Card** (question) | `drills/questions/*.md` | +1 day (❌ / 🔧 / ⏭️) | ⚠️ +3 days; ✅ +7 days; ✅ 3+ times +14 days | — |
+
+- The **Drill** thread schedules **Bank rows** (concepts and facts).
+- The **dashboard** schedules **Cards** (questions).
+- A card belongs to a concept (its `concept` field), but the two schedules are not linked today.
+
+## Quiz and cards
+
+Both modes now feed the dashboard:
+
+- **Drill** saves cards and `sd-drill-bank.md`.
+- **Quiz** saves cards and `sd-question-bank.md`. The bank keeps concept-level notes; the cards keep the questions.
+
+Quiz cards use `Quiz N · Quick N` or `Quiz N · Deep N` in their metadata, so the dashboard and `TRACKER.md` can tell them apart from `Drill N` cards. The old `sd-question-bank.md` rows were written before quiz cards existed and are kept as history, not migrated.
+
+## Future direction
+
+- Quiz will be restructured to ask **real incident questions on topics the Drill has already covered**, instead of today's broad 20 quick checks + 5 deep questions.
+- The stages above describe today's Quiz; the future shape is not built.
+
+## Candidates (not built)
+
+Ordered by likely value, not committed work:
+
+1. **Note validation** — check the explanation page against the extraction/source and flag wrong or missing points.
+2. **Extract automation** — automate the HelloInterview extraction so the markdown lands in a file instead of being pasted.
+3. **Schedule unification** — one scheduler, or an explicit link between a card's concept and its bank row.
+4. **Swipe review** — a literal swipe mode on the dashboard (today it is a test mode).
+5. **Prompt single source** — keep the gist and `~/sd-pipeline-inputs/` in sync from one versioned source.
+6. **Backfill old quiz rows** — turn the pre-card `sd-question-bank.md` rows into cards if their full question text can be recovered.
+
+## Jump to a stage
+
+| I want to… | Go to |
+|---|---|
+| Read the notes | `/sysdesign/system-design.html` |
+| Review saved questions | `/sysdesign/my-questions.html` |
+| See every question's grade | `cacti23/sd-quiz-private/TRACKER.md` |
+| Edit a card | `cacti23/sd-quiz-private/drills/questions/<section>.md` |
+| See the drill schedule | `cacti23/sd-quiz-private/sd-drill-bank.md` |
+| See the quiz history | `cacti23/sd-quiz-private/sd-question-bank.md` |
+| Copy a drill/quiz prompt | the ⚡ / 🧠 button on a card, or `drillPrompt` / `quizPrompt` in `system-design.html` |
+| Read the prompt text | `~/sd-pipeline-inputs/` (local) or 🔒 My prompts (gist) |
+
+## What this map is not
+
+- It is not a spec for new behavior. Changes are in **Candidates**.
+- It does not cover DSA/notebook practice (`js/notebook/*`).
+- It does not copy private prompt text or question text into the public repo.
