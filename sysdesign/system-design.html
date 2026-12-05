@@ -1121,12 +1121,11 @@ h3.lesson .quiz-btn { text-transform: none; letter-spacing: normal; }
           <tr><td><b class="big">D</b> 💾 Durability</td><td>Can we ever lose data? A social feed can lose some. A bank can't.</td></tr>
           <tr><td><b class="big">S</b> 🔐 Security</td><td>Who may see or change what? How is the data protected?</td></tr>
         </table>
-        <p>🧠 Live Insights</p>
-        <ul class="lines">
+        <div class="learned"><h4>🧠 Live Insights</h4>
           <li>🗺️ "Highly available" alone isn't enough. Say <b>where, why and how</b>. 🟢 Availability = <b>fail open</b> (most systems; quantify the eventual consistency, e.g. "&lt; 1 min"). 🔒 Consistency = <b>fail closed</b> (money, double booking, 1 ride ↔ 1 driver). Still say "CAP": interviewers expect the term.</li>
           <li>⏱️ Guess latency targets from the <b>client's</b> point of view. For LLM chat, it's time-to-first-token.</li>
           <li>➕ Two more checks: 🔔 how <b>real-time</b> must updates be (ticket reserved, new bid)? ✨ What's <b>unique</b> here (LeetCode judge → isolate user code)?</li>
-        </ul>
+        </ul></div>
         <p class="bridge">Many guides tell you to do the math now. Don't, unless the answer changes a decision.</p>
         <div class="vs"><div class="bad">❌ DAU, QPS, storage → "ok, it's a lot". It only shows you can do arithmetic.</div><div class="good">✅ TopK trending: number of topics → one min-heap or sharded?</div></div>
         <p>🎤 Say: "I'll skip estimates and do the math when it changes the design." (🔢 The limits to compare against: <a href="#sd-num-use">Numbers to Know</a>.)</p>
@@ -5733,7 +5732,7 @@ function owner(key) {
   <p class="figcap">🖼️ The range of solutions, simplest first.</p>
   <ul class="lines roomy heads">
     <li><b class="hd">⭐ The key insight: stop scattering state and error handling across services; declare the workflow, and let the system run each step once and keep a full audit trail</b>Modern workflow engines handle state, failure recovery and retries for you.</li>
-    <li><b class="hd">🔍 Fact-check: "exactly once" is for the workflow, not for outside calls </b>Temporal records each step's result, so a crash resumes where it stopped. But a call to an outside service (an "activity") can run again on retry: at least once. So make those calls idempotent, for example with an idempotency key on the payment.</li>
+    <li><b class="hd">🧠 Live Insight: workflow replay does not make external calls exactly-once</b>Temporal records completed workflow steps so a workflow can resume after failure. An activity that calls an external service may run again on retry; make the external operation idempotent, for example by passing an idempotency key to a payment API.</li>
   </ul>
   <p class="ana">🏃 A relay race with a logbook. Each runner writes "baton passed" in the book. If a runner trips, the next one reads the book and starts from the last entry, not from the start line. </p>
 
@@ -7157,11 +7156,11 @@ COMMIT;</pre>
 
   <h4>🧱 Redis Basics</h4>
   <p class="bridge">Redis calls itself a "data structure store", written in C. Two facts explain almost everything about it:<br>1️⃣ It holds <b>everything in memory</b>: fast<br>2️⃣ It runs commands <b>one at a time on a single thread</b>: no locks needed, and every command is atomic</p>
-  <div class="info"><b>🧠 Live Insights</b> Only <b>command execution</b> is single-threaded. Newer versions move network I/O and background work (like freeing memory) to other threads. The mental model stays: one command at a time, in order.</div>
+  <div class="learned"><h4>🧠 Live Insights</h4><p>Redis command execution is primarily serialized on the main thread. Network I/O, persistence and background tasks can use other threads. Redis 6 added I/O threads; later versions expanded I/O work, but this does not mean every command executes in parallel.</p></div>
   <div class="warn"><b>⚠️ One reason to avoid Redis: you need durability</b> A write is acknowledged from memory. Saving to disk happens in one of two ways, and both can lose data that was already acknowledged.</div>
   <div class="grid2">
     <div class="k-blue"><b>📸 RDB: snapshots</b><div class="star">A full copy of memory every few minutes</div><div class="chk">✅ Small files, fast restarts</div><div class="chk">❌ A crash loses everything since the last snapshot</div></div>
-    <div class="k-amber"><b>📝 AOF: append-only file</b><div class="star">Logs every write, fsyncs once a second by default</div><div class="chk">✅ Loses at most about a second</div><div class="chk">❌ <code>fsync always</code> is safest, but costs the speed you chose Redis for</div></div>
+    <div class="k-amber"><b>📝 AOF: append-only file</b><div class="star">When enabled, appends write commands; <code>appendfsync everysec</code> fsyncs about once a second</div><div class="chk">ℹ️ AOF is disabled by default; enable it with <code>appendonly yes</code></div><div class="chk">⚠️ The <code>everysec</code> policy can lose roughly the most recent second of writes after a crash</div><div class="chk">❌ <code>appendfsync always</code> is more durable, but adds write latency</div></div>
   </div>
   <ul class="lines roomy heads">
     <li><b class="hd">🔧 AOF has three fsync settings</b>1️⃣ <code>always</code>: fsync on every write, most durable, slowest<br>2️⃣ <code>everysec</code> (default): once a second, in a background thread<br>3️⃣ <code>no</code>: leave it to the operating system<br>An fsync is the moment the operating system really writes its page cache to disk. </li>
@@ -7184,7 +7183,7 @@ COMMIT;</pre>
     <li><b class="hd">📣 It also does messaging: Pub/Sub and Streams</b>They can partly replace heavier tools like Kafka or SNS/SQS (card ③).</li>
     <li><b class="hd">🔑 Key names matter: they decide which node holds the data</b>How you organise keys is how you organise your data and scale your cluster.</li>
   </ul>
-  <div class="info"><b>🧠 Live Insights</b> Sorted sets are sometimes described as "priority queues". They do more: a heap only peeks or pops the top, while a sorted set also answers rank lookups and score ranges.</div>
+  <div class="learned"><h4>🧠 Live Insights</h4><p>Sorted sets support score-based ranking and range queries, not just top-of-heap access. <code>ZADD</code> inserts or updates scores; <code>ZRANK</code>/<code>ZREVRANK</code> returns a member's rank; <code>ZRANGE</code>/<code>ZREVRANGE</code> retrieves ranked slices.</p></div>
   <p class="ana">🛎️ A hotel front desk with one very fast receptionist. Behind the desk is a wall of pigeonholes (keys). Each pigeonhole holds a different kind of thing: one note, a bundle of cards, a ranked list. The receptionist serves one guest at a time, so two guests never grab the same note at once. But the pigeonholes are not a safe: if the building floods, only the last photocopy (RDB) or the logbook (AOF) survives. </p>
 
   <h4>⌨️ Commands</h4>
