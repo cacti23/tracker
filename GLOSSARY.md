@@ -49,9 +49,15 @@ Stage 6: the handoff that writes the questions asked in a **Drill** or **Quiz** 
 _Avoid_: sync, store
 
 **Card**:
-One saved question with its hidden answer, metadata and grade, stored in
-`drills/questions/<section>.md`. The dashboard reads **Cards**.
+One saved question with its hidden answer, metadata and grade, stored in the private repo
+at `cacti23/sd-quiz-private/drills/questions/<section>.md`. The dashboard reads **Cards**.
 _Avoid_: question card, flashcard
+
+**Private data**:
+The personal question/answer/grade data: the **Cards**, the banks, the ledger, the learned
+rows, the practice records (`sd-quiz-practice-v1`: IDs + grades only) and the note-check
+reports. It lives in the private repo or in the signed-in user's gist; never in this repo.
+_Avoid_: public data, synced data
 
 **Bank row**:
 One concept, fact or keep-warm item in `sd-drill-bank.md`, with a stable ID and a Due date.
