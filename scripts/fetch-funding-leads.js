@@ -39,11 +39,19 @@ function build(leads,sources=[]){
 function isRecent(lead,now){const time=Date.parse(lead.publishedAt||'');return Number.isFinite(time)&&time>=now.getTime()-MAX_AGE_DAYS*86400000&&time<=now.getTime()+86400000}
 function mergeResults(results,previous,now){
  const leads=results.flatMap(x=>x.leads)
- // Retain last-known signals from a temporarily failing publisher for one run only.
- for(const result of results.filter(x=>!x.status.ok)){
-  for(const old of ((previous&&previous.leads)||[])){
-   if(old.source!==result.feed.name||old.sourceStale||!isRecent(old,now))continue
-   leads.push(Object.assign({},old,{sourceStale:true,sourceError:result.status.error}))
+ const present=new Set(leads.map(x=>canonicalUrl(x.url)))
+ // Keep recent history even after a publisher's short RSS window rolls older articles out.
+ // If a publisher fails, retain its last-known signals for one refresh only and mark them stale.
+ for(const old of ((previous&&previous.leads)||[])){
+  const result=results.find(x=>x.feed.name===old.source)
+  const key=canonicalUrl(old.url)
+  if(!result||!isRecent(old,now)||present.has(key))continue
+  if(result.status.ok){
+   leads.push(Object.assign({},old,{url:key,sourceStale:false,sourceError:undefined}))
+   present.add(key)
+  }else if(!old.sourceStale){
+   leads.push(Object.assign({},old,{url:key,sourceStale:true,sourceError:result.status.error}))
+   present.add(key)
   }
  }
  return leads
