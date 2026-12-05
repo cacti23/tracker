@@ -5240,14 +5240,16 @@ function owner(key) {
       <div class="chk">🛠️ Cassandra · DynamoDB (multi-AZ) · Redis clusters</div></div>
   </div>
   <div class="rem"><b>✅ Remember</b> Most modern distributed databases can be configured for consistency or for availability. The key is knowing which one your use case needs.</div>
-  <h5>🔍 Fact-checks on that list </h5>
-  <ul class="lines roomy heads">
-    <li><b class="hd">🐘 PostgreSQL and MySQL are consistent only on the primary</b>ACID transactions don't keep replicas in step: an async read replica can still return old data. Read from the primary when it must be fresh.</li>
-    <li><b class="hd">🟧 DynamoDB: strong or eventual is a switch on each read</b>Reads are eventually consistent by default (and cost half). <code>ConsistentRead=true</code> gives a strong read. Every table is already spread over 3 AZs, so "multi-AZ" isn't a setting you pick; the availability-first options are eventual reads and global tables (copies in several Regions). <span class="aws">☁️ AWS: DynamoDB</span></li>
-    <li><b class="hd">🔗 Two-phase commit picks consistency, and pays for it</b>It's all-or-nothing across stores. If a store or the coordinator can't be reached, it waits with rows locked instead of answering. That's why <a href="#sd-shard-challenges--maintaining-consistency">Sharding ②</a> calls it slow and fragile, and prefers designs that avoid it.</li>
-    <li><b class="hd">1️⃣ A single node isn't distributed, so CAP doesn't apply to it</b>One copy can't disagree with itself; if it's down, everyone gets errors. One node plus a hot standby you fail over to meets most products' availability goals.</li>
-    <li><b class="hd">🌐 Spanner is CP, but almost never unavailable</b>Google's private network makes network partitions so rare that Google calls Spanner "effectively CA" (Eric Brewer, 2017).</li>
-  </ul>
+  <div class="learned">
+   <h4>🧠 Live Insights</h4>
+   <ul class="lines roomy heads">
+     <li><b class="hd">🐘 Asynchronous SQL replicas can return stale reads</b>ACID transactions on the primary do not automatically make an asynchronous read replica current. Route read-after-write or strict reads to the primary, or use a mechanism that waits for replica catch-up.</li>
+     <li><b class="hd">🟧 DynamoDB consistency is selected per read</b>Reads are eventually consistent by default; <code>ConsistentRead=true</code> requests a strongly consistent read where supported. Tables are replicated across Availability Zones by the managed service; global tables have separate multi-Region consistency and conflict behavior. <span class="aws">☁️ AWS: DynamoDB</span></li>
+     <li><b class="hd">🔗 Two-phase commit provides atomicity but can block</b>Participants can remain prepared while the coordinator or another participant is unavailable. That blocking behavior is the operational cost; see <a href="#sd-shard-challenges--maintaining-consistency">Sharding ②</a>.</li>
+     <li><b class="hd">1️⃣ CAP applies to distributed copies during a network partition</b>A single node cannot disagree with itself, but it can still be unavailable. Production systems need replication or managed failover when availability requires it.</li>
+     <li><b class="hd">🌐 Spanner is strongly consistent and highly available, but remains CP under CAP</b>Google's "effectively CA" phrasing assumes its network partitions are extremely rare; it does not remove the CAP trade-off during a partition.</li>
+   </ul>
+   </div>
   <p class="ana">🏪 Consistency: one counter only, or counters that phone each other before every sale (slower). Availability: many counters, each with its own notebook, and a runner who carries every change around (CDC). </p>
 
   <h4>🎭 Advanced CAP Theorem Considerations</h4>
@@ -5928,7 +5930,7 @@ short_code = short_code_encoded[:8] # 8 characters</pre>
     <li><b class="hd">⚖️ Unique, short, efficient: hard to get all three at once</b>Fewer collisions need longer codes, which defeats a shortener. Catching collisions needs a database check on each insert: more latency, more complexity.</li>
     <li><b class="hd">🛡️ The fix: a UNIQUE constraint on short_code, then retry a few times</b>1️⃣ The database rejects the duplicate insert<br>2️⃣ Add a random salt, hash again, and retry (at most 3–5 times)<br>3️⃣ Still clashing? Fall back to another strategy, or return an error</li>
   </ul>
-  <div class="info"><b>➕ Fact-check</b> A common claim is that a random generator "doesn't give enough entropy". In fact a good random code collides exactly as often as a hash of the same length (the same n ÷ |S|). The real difference: a hash is deterministic, so the same URL gives the same code.</div>
+  <div class="info"><b>🧠 Live Insight</b> A common claim is that a random generator "doesn't give enough entropy". In fact a good random code collides exactly as often as a hash of the same length (the same n ÷ |S|). The real difference: a hash is deterministic, so the same URL gives the same code.</div>
   <p class="ana">🧥 The ticket number comes from the coat's fingerprint. Two different coats rarely get the same number, but with a billion coats in the ledger it happens, so the attendant checks the ledger and re-rolls. </p>
 
   <h4>✅ Great Solution: Unique Counter with Base62 Encoding</h4>
@@ -5986,7 +5988,7 @@ short_code = short_code_encoded[:8] # 8 characters</pre>
     <div class="k-red"><b>🐌 HDD</b><div class="chk">~10 ms</div><div class="chk">~100–200 IOPS</div></div>
   </div>
   <p class="figcap">🖼️ Memory is about 1,000× faster than an SSD and 100,000× faster than an HDD.</p>
-  <div class="info"><b>➕ Fact-check: "millions of reads per second"?</b> Numbers to Know says 100k–200k ops/s per Redis instance. Both are true: RAM itself can do millions, but one Redis node is limited by its single command thread and the network (<a href="#sd-num-use">Numbers to Know ②</a>). So the ~600k/s peak needs a few cache nodes or read replicas, or a CDN in front taking the popular links.</div>
+  <div class="info"><b>🧠 Live Insight: "millions of reads per second"?</b> Numbers to Know says 100k–200k ops/s per Redis instance. Both are true: RAM itself can do millions, but one Redis node is limited by its single command thread and the network (<a href="#sd-num-use">Numbers to Know ②</a>). So the ~600k/s peak needs a few cache nodes or read replicas, or a CDN in front taking the popular links.</div>
   <p class="bridge">⚖️ <b>Trade-off.</b> If you propose the cache, name its issues too. </p>
   <ul class="lines roomy heads">
     <li><b class="hd">✅ Benefit: clicks are answered from memory, not disk</b>About 1,000× faster than an SSD, and popular links never touch the database.</li>
@@ -6053,7 +6055,7 @@ short_code = short_code_encoded[:8] # 8 characters</pre>
   <h4>🔢 What About the Counter?</h4>
   <p class="bridge">Many Write Service instances cause one big problem: globally unique codes need <b>one source of truth</b> for the counter that every instance can reach. One answer: a central Redis holding the counter. Single-threaded, very fast, atomic increments. Is the extra network call per write a worry? "Probably not": network calls are fast. Still, <b>counter batching</b> cuts them. ▶️</p>
   <div class="seq" data-seq="bitly-batch"></div>
-  <div class="info"><b>➕ Fact-check</b> A common description says Redis "returns the start of the batch". <code>INCRBY counter 1000</code> returns the new value, which is the <b>end</b> of the batch: a reply of 2000 means you own 1001–2000.</div>
+  <div class="info"><b>🧠 Live Insight</b> A common description says Redis "returns the start of the batch". <code>INCRBY counter 1000</code> returns the new value, which is the <b>end</b> of the batch: a reply of 2000 means you own 1001–2000.</div>
   <ul class="lines roomy heads">
     <li><b class="hd">✅ Batching keeps codes unique across instances and cuts Redis load and network calls</b>Each Write Service takes a block of 1,000 numbers at once, so it calls Redis once per 1,000 links instead of once per link, and no two instances ever get the same number.</li>
     <li><b class="hd">🛟 Keep the counter alive with Redis Sentinel or Redis Cluster (automatic failover)</b>One Redis instance handles 100k+ operations a second, far more than link creation needs, especially with batching.</li>
@@ -6374,7 +6376,7 @@ EXPLAIN SELECT * FROM users WHERE email = 'user@example.com';
   <ul class="lines roomy heads">
     <li><b class="hd">🧠 The "waiting list" is a small map in the app server's memory</b>Key → the one fetch in progress. A request that finds its key there waits on that fetch instead of calling Redis. Ready-made helpers exist, e.g. Go's <code>singleflight</code>. </li>
   </ul>
-  <div class="info"><b>➕ Fact-check: "N requests" means N at a time</b> Only requests that arrive <b>while</b> the first fetch is on its way (about 1 ms) share it. After the answer, the key leaves the map and the next request fetches again. So each app server sends at most one request per key per round trip: 100 servers × ~1,000 round trips a second ≈ 100,000/s instead of 500,000/s. Keep the answer for even 1 second in the app server's memory and it drops to ~100/s.</div>
+  <div class="info"><b>🧠 Live Insight: "N requests" means N at a time</b> Only requests that arrive <b>while</b> the first fetch is on its way (about 1 ms) share it. After the answer, the key leaves the map and the next request fetches again. So each app server sends at most one request per key per round trip: 100 servers × ~1,000 round trips a second ≈ 100,000/s instead of 500,000/s. Keep the answer for even 1 second in the app server's memory and it drops to ~100/s.</div>
 <pre># Request coalescing: one in-flight fetch per key
 async def get(self, key):
     if key in self.inflight:              # someone is already fetching it
@@ -6677,7 +6679,7 @@ ON users(email) WHERE status = 'active';</pre>
   <div class="seq" data-seq="pg-write"></div>
   <p class="figcap">▶️ The same steps as an animation.</p>
   <div class="info"><b>ℹ️ Note</b> This is why PostgreSQL can be fast for writes: most of the work happens in memory, while the WAL keeps it durable. Writing the data pages to disk happens later, in batches.</div>
-  <div class="info"><b>➕ Fact-check: the order</b> Steps 1, 2 and 4 all happen <b>before</b> PostgreSQL answers "committed"; only step 3 happens later. The animation shows that order: table page and index pages change in memory, the WAL is flushed, then the reply; files catch up afterwards.</div>
+  <div class="info"><b>🧠 Live Insight: the order</b> Steps 1, 2 and 4 all happen <b>before</b> PostgreSQL answers "committed"; only step 3 happens later. The animation shows that order: table page and index pages change in memory, the WAL is flushed, then the reply; files catch up afterwards.</div>
   <div class="rem"><b>✅ Remember</b> Write speed is bounded by the <b>WAL flush</b>: it's the one disk step you wait for before a commit is confirmed. The number of indexes matters too, since each needs its own WAL entries. The buffer cache helps by letting data-file writes happen later, in batches.</div>
   <p class="ana">🏦 The cashier writes each transaction in a carbon-copy receipt book right away (the WAL) and hands you your copy: done. A clerk updates the big ledger in the back later, many entries at once. If the branch loses power, the receipt book has everything. </p>
 
@@ -6723,7 +6725,7 @@ FOR VALUES FROM ('2024-01-01') TO ('2024-02-01');</pre>
     <li><b class="hd">✅ Benefit for writes: smaller indexes, loads per partition</b>Index updates touch only the relevant partition's smaller index, and bulk loads go partition by partition. Different sessions can also write to different partitions at once.</li>
     <li><b class="hd">✅ Benefit for reads: "recent posts" skips old partitions</b>"Recent posts" scans only the recent partitions, not years of history. Old partitions can sit on cheaper storage, recent ones on NVMe. A great fit for data with a natural lifecycle, like posts, where new ones matter most.</li>
   </ul>
-  <div class="info"><b>➕ Fact-check</b> PostgreSQL already lets sessions write different rows of one table at the same time, so the bigger, well-known wins are elsewhere: each partition has a smaller index, queries skip whole partitions, and old data leaves with one instant <code>DROP</code> or <code>DETACH</code> of a partition instead of a huge <code>DELETE</code>.</div>
+  <div class="info"><b>🧠 Live Insight</b> PostgreSQL already lets sessions write different rows of one table at the same time, so the bigger, well-known wins are elsewhere: each partition has a smaller index, queries skip whole partitions, and old data leaves with one instant <code>DROP</code> or <code>DETACH</code> of a partition instead of a huge <code>DELETE</code>.</div>
   <ul class="lines roomy heads">
     <li><b class="hd">5️⃣ Sharding: the most common answer in an interview</b>Spread writes over several PostgreSQL machines. Say what you shard on: e.g. posts by <code>user_id</code>, so one user's data lives on one shard and a profile read never scatter-gathers across shards. Rule: shard on the column you query by most.</li>
     <li><b class="hd">⚠️ Issue: sharding adds real complexity</b>Cross-shard queries, the same schema on every shard, many databases to run. Only when the simpler options aren't enough.</li>
@@ -6739,7 +6741,7 @@ FOR VALUES FROM ('2024-01-01') TO ('2024-02-01');</pre>
   </div>
   <p class="bridge">Many teams mix them: a few synchronous replicas for safety, more asynchronous ones for reads. PostgreSQL lets you choose which replicas are synchronous.</p>
   <div class="rem"><b>🎤 Say it</b> Synchronous replication gives stronger durability and consistency, paid for with write latency. Asynchronous is faster, but can lose recent writes in a failover.</div>
-  <div class="info"><b>➕ Fact-check</b> By default a synchronous replica confirms once the change is safe <b>on its disk</b>, not once its readers can see it. Reads on that replica can still be a moment behind unless you set <code>synchronous_commit = remote_apply</code>.</div>
+  <div class="info"><b>🧠 Live Insight</b> By default a synchronous replica confirms once the change is safe <b>on its disk</b>, not once its readers can see it. Reads on that replica can still be a moment behind unless you set <code>synchronous_commit = remote_apply</code>.</div>
 
   <h5>📖 Scaling reads</h5>
   <p class="bridge">The most common use. Writes go to the primary; reads (feeds, profiles) go to any replica; only posting or editing touches the primary. With N replicas, read throughput is multiplied by about N.</p>
@@ -6777,7 +6779,7 @@ WHERE id = 123 AND maxBid &lt; 100;
 COMMIT;</pre>
   <p class="bridge">With the default isolation level, Read Committed, two bidders at the same moment can still break this. Press ▶️.</p>
   <div class="seq" data-seq="pg-bid-race"></div>
-  <div class="info"><b>➕ Fact-check: a typo in the explanation</b> The example writes User B's update as <code>AND maxBid &lt; 100</code>. B bids $95, so it's <code>AND maxBid &lt; 95</code>. The outcome is the same: 0 rows updated, but B's $95 bid row was already inserted.</div>
+  <div class="info"><b>🧠 Live Insight: a typo in the explanation</b> The example writes User B's update as <code>AND maxBid &lt; 100</code>. B bids $95, so it's <code>AND maxBid &lt; 95</code>. The outcome is the same: 0 rows updated, but B's $95 bid row was already inserted.</div>
   <div class="rem"><b>✅ Remember</b> The bug is the gap between the <b>read</b> and the <b>write</b>: another transaction slips in between. A transaction makes your steps all-or-nothing; it doesn't make them run alone.</div>
 
   <h5>1️⃣ Row-level locking: <code>FOR UPDATE</code></h5>
@@ -6791,7 +6793,7 @@ VALUES (123, 456, 100);
 UPDATE Auction SET maxBid = 100 WHERE id = 123;
 COMMIT;</pre>
   <p class="bridge">The same race, now with the lock:<br>1️⃣ A locks row 123 and reads $90<br>2️⃣ B asks for the lock on row 123 and waits<br>3️⃣ A inserts $100, sets the max to $100, commits: the lock is released<br>4️⃣ B gets the lock and reads $100<br>5️⃣ B's $95 is too low: the app rejects it</p>
-  <div class="info"><b>➕ Fact-check</b> The example's locked version has no check between the <code>SELECT</code> and the <code>INSERT</code>. The app must still compare the bid with what it read. The lock only promises that the value you read stays true until you commit.</div>
+  <div class="info"><b>🧠 Live Insight</b> The example's locked version has no check between the <code>SELECT</code> and the <code>INSERT</code>. The app must still compare the bid with what it read. The lock only promises that the value you read stays true until you commit.</div>
   <div class="rem"><b>🎤 Say it</b> "We'll use a transaction <b>and</b> a row-level lock on the auction row", not just "we'll use transactions".</div>
   <p> One conditional <code>UPDATE</code> checks and writes in a single step. Under Read Committed, an <code>UPDATE</code> that waited for a row lock re-checks its <code>WHERE</code> against the newest committed row:</p>
 <pre>BEGIN;
@@ -6844,7 +6846,7 @@ COMMIT;</pre>
     <li><b class="hd">⚖️ Stricter = safer, but more waiting and retries</b>Read Committed is fast and the default. Repeatable Read is often enough in PostgreSQL, so you may not need Serializable where other databases would. Serializable costs retry logic in your app.</li>
   </ul>
   <p class="ana">📺 Read Committed = watching live TV: every glance shows the latest. Repeatable Read = a photo taken at your first glance: it never changes while you work. Serializable = the same photo, plus a referee who cancels your work if it clashes with someone else's, so you start again. </p>
-  <div class="info"><b>➕ Fact-check: a common mix-up</b> It's tempting to think Read Committed can <b>not</b> see commits that land after the transaction started. It can: each <b>query</b> takes a fresh snapshot. "Never sees them" is Repeatable Read. That distinction is correct.</div>
+  <div class="info"><b>🧠 Live Insight: a common mix-up</b> It's tempting to think Read Committed can <b>not</b> see commits that land after the transaction started. It can: each <b>query</b> takes a fresh snapshot. "Never sees them" is Repeatable Read. That distinction is correct.</div>
 
   <h5>⚖️ Row lock or Serializable?</h5>
   <p class="bridge">The comparison covers eight points:</p>
@@ -7165,7 +7167,7 @@ COMMIT;</pre>
     <li><b class="hd">🔧 AOF has three fsync settings</b>1️⃣ <code>always</code>: fsync on every write, most durable, slowest<br>2️⃣ <code>everysec</code> (default): once a second, in a background thread<br>3️⃣ <code>no</code>: leave it to the operating system<br>An fsync is the moment the operating system really writes its page cache to disk. </li>
     <li><b class="hd">☁️ Need Redis with real durability? AWS MemoryDB</b>It trades a little speed for writes committed to a multi-AZ log before they're acknowledged. <span class="aws">☁️ MemoryDB</span></li>
   </ul>
-  <div class="info"><b>➕ Fact-check</b> AOF is <b>off by default</b> in open-source Redis (<code>appendonly no</code>); out of the box you get RDB snapshots only. "Fsyncs once a second" is true only once you turn AOF on.</div>
+  <div class="info"><b>🧠 Live Insight</b> AOF is <b>off by default</b> in open-source Redis (<code>appendonly no</code>); out of the box you get RDB snapshots only. "Fsyncs once a second" is true only once you turn AOF on.</div>
 
   <p class="bridge">Redis is a key-value store. A key is a string; a value can be a whole data structure. For example, the key <code>leaderboard:game:123</code> can hold a sorted set of players and scores.</p>
   <div class="grid2">
@@ -7233,7 +7235,7 @@ XADD mystream * name Sara surname OConnor  # adds an item to a stream</pre>
     <li><b class="hd">⏰ A TTL per key handles staleness</b>Redis never returns a value after its TTL has passed.</li>
     <li><b class="hd">🧹 An eviction policy handles a full memory</b>For a cache, set <code>allkeys-lru</code>: Redis drops least-recently-used keys to make room. It samples keys instead of tracking exact order, which is plenty for a cache. The policies: <a href="#sd-cache-patterns--cache-eviction-policies">Eviction Policies</a>.</li>
   </ul>
-  <div class="info"><b>➕ Fact-check</b> A common shorthand says Redis rejects writes "out of the box" when memory is full. Precisely: open-source Redis starts with <code>maxmemory 0</code> (no limit), so it grows until the machine runs out. Once you set a limit, the default policy <code>noeviction</code> rejects writes. Managed services such as ElastiCache set the limit for you.</div>
+  <div class="info"><b>🧠 Live Insight</b> A common shorthand says Redis rejects writes "out of the box" when memory is full. Precisely: open-source Redis starts with <code>maxmemory 0</code> (no limit), so it grows until the machine runs out. Once you set a limit, the default policy <code>noeviction</code> rejects writes. Managed services such as ElastiCache set the limit for you.</div>
   <div class="warn"><b>⚠️ A cache doesn't fix hot keys</b> One key that takes a huge share of traffic still overloads its one node. Not unique to Redis: Memcached and DynamoDB have it too. Fixes: card ③.</div>
 
   <h4>🔒 Redis as a Distributed Lock</h4>
@@ -7248,7 +7250,7 @@ XADD mystream * name Sara surname OConnor  # adds an item to a stream</pre>
 <pre>if redis.call("GET", KEYS[1]) == ARGV[1] then
   return redis.call("DEL", KEYS[1])
 end</pre>
-  <div class="info"><b>➕ Fact-check: a built-in alternative</b> It's sometimes called <code>DELX</code> in Redis 8.2. The real command is <code>DELEX key IFEQ value</code>, added in <b>Redis 8.4</b>: delete only if the value matches, no Lua needed. Valkey calls it <code>DELIFEQ</code>.</div>
+  <div class="info"><b>🧠 Live Insight: a built-in alternative</b> It's sometimes called <code>DELX</code> in Redis 8.2. The real command is <code>DELEX key IFEQ value</code>, added in <b>Redis 8.4</b>: delete only if the value matches, no Lua needed. Valkey calls it <code>DELIFEQ</code>.</div>
   <div class="info"><b>ℹ️ Is this optimistic locking?</b> The opposite: taking a lock first is <b>pessimistic</b>. Redis does support optimistic concurrency too: <code>WATCH</code> a key, run <code>MULTI</code> … <code>EXEC</code>, and the transaction aborts if the watched key changed meanwhile.</div>
 
   <h5>💥 When the lock lies</h5>
@@ -7300,7 +7302,7 @@ return count</pre>
 <pre>GEOADD key longitude latitude member
 GEOSEARCH key FROMLONLAT longitude latitude BYRADIUS radius unit</pre>
   <p class="bridge">Under the hood it's a <a href="#sd-idx-geo-text--geohash">geohash</a> stored in a sorted set. A search runs in two passes:<br>1️⃣ Seek into the sorted set to the geohash boxes around the circle: the log part<br>2️⃣ Collect the N candidates inside those square, grid-aligned boxes<br>3️⃣ Keep only the ones within the exact radius</p>
-  <div class="info"><b>➕ Fact-check: the complexity</b> The stated complexity is O(N + log M), with M = items inside the radius. This doesn't add up: the log comes from seeking into the <b>whole</b> sorted set, so M is the total number of items in the index (the older <code>GEORADIUS</code> docs say exactly that). Why not just O(N)? For a small or empty area N is tiny, and the log of a million items is still there.</div>
+  <div class="info"><b>🧠 Live Insight: the complexity</b> The stated complexity is O(N + log M), with M = items inside the radius. This doesn't add up: the log comes from seeking into the <b>whole</b> sorted set, so M is the total number of items in the index (the older <code>GEORADIUS</code> docs say exactly that). Why not just O(N)? For a small or empty area N is tiny, and the log of a million items is still there.</div>
   <p class="bridge">🔚 Cache, lock, leaderboard, rate limiter, nearby search: all simple commands on simple structures. Next card: Redis as a message system, its hot-key weakness, and when not to use it.</p>
 </section>
 <section class="card" id="sd-redis-messaging" data-topic="Technologies" data-course="hi-sd" data-lesson="redis">
