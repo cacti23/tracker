@@ -1122,7 +1122,8 @@ h3.lesson .quiz-btn { text-transform: none; letter-spacing: normal; }
           <tr><td><b class="big">S</b> 🔐 Security</td><td>Who may see or change what? How is the data protected?</td></tr>
         </table>
         <div class="learned"><h4>🧠 Live Insights</h4>
-          <li>🗺️ "Highly available" alone isn't enough. Say <b>where, why and how</b>. 🟢 Availability = <b>fail open</b> (most systems; quantify the eventual consistency, e.g. "&lt; 1 min"). 🔒 Consistency = <b>fail closed</b> (money, double booking, 1 ride ↔ 1 driver). Still say "CAP": interviewers expect the term.</li>
+        <ul class="lines">
+          <li>🗺️ "Highly available" alone isn't enough. Say <b>where, why and how</b>. Low-risk reads may serve stale data or fail open; money, inventory and booking writes should fail closed when correctness cannot be guaranteed. Still name the CAP trade-off when it applies.</li>
           <li>⏱️ Guess latency targets from the <b>client's</b> point of view. For LLM chat, it's time-to-first-token.</li>
           <li>➕ Two more checks: 🔔 how <b>real-time</b> must updates be (ticket reserved, new bid)? ✨ What's <b>unique</b> here (LeetCode judge → isolate user code)?</li>
         </ul></div>
@@ -2536,13 +2537,13 @@ es.onmessage = e => show(e.data)
       <li>A WebSocket is a thin layer over TCP. You only need the <b>connections</b> balanced, so there's no reason to touch the app layer and pay for it.</li>
       <li>L7 terminates the connection (often doing HTTPS termination too) and opens a new one. That's how ALB can route by path.</li>
       <li>A WebSocket is balanced <b>once</b>, at the HTTP upgrade. After that it's just a persistent connection. To rebalance, close it and let the client reconnect.</li>
-      <li>Many L7 LBs (Envoy, AWS ALB) do support WebSockets, but must be configured to keep them sticky. An engineer from Azure Application Gateway: long-lived connections build up memory on L7, but it's worth it if you need L7 features.</li>
-      <li>➡️ Takeaway: <b>L4 by default</b> for WebSockets; L7 when you need routing by path, host or cookie.</li>
-      <li>With L4 the LB only passes bytes, so TLS and auth happen in your app (or a sidecar proxy).</li>
+      <li>ALB and Envoy support WebSockets. The upgraded connection remains bound to its selected target for its lifetime; sticky sessions are not required for that connection, though application-level affinity may matter after reconnects. Long-lived connections consume resources on the proxy, so size and monitor them.</li>
+      <li>➡️ Choose by required features: NLB for L4 TCP/UDP, static IPs or transport pass-through; ALB for HTTP host/path routing and other L7 features. Both can carry WebSocket connections.</li>
+      <li>With an NLB TCP listener, TLS passes through and the target terminates it; with an NLB TLS listener, the load balancer terminates TLS. Authentication remains an application concern.</li>
       <li>How L4 keeps a session on one server: it maps each connection's <button type="button" class="term" data-p="source IP, source port, destination IP, destination port and protocol: the five values that identify one connection.">5-tuple</button> to one backend.</li>
     </ul>
-    <h5>🧪 Quiz errata</h5>
-    <ul><li>L7 LBs also keep persistent connections, on both sides (pooled to the backends), and pick a backend per request. "L7 makes a new connection for each request" isn't generally true.</li></ul>
+    <h5>🧪 Connection reuse and L7 routing</h5>
+    <ul><li>An L7 proxy terminates the client connection and uses a separate upstream connection. It may reuse upstream keep-alive connections; backend selection is per HTTP request or connection depending on implementation and protocol. Do not assume a fresh TCP/TLS handshake for every request.</li></ul>
     <h5>🩺 Health checks and deploys</h5>
     <ul><li>AWS NLB (L4) also supports HTTP health checks. Deeper checks give a truer picture of a host.</li>
       <li>An L7 LB can also monitor HTTP status codes. That's hard at L4.</li>
@@ -2693,7 +2694,7 @@ await fetch&#40;url, {
     <ul><li>Store key → result (Redis or a DB table), atomically with the work. A retry with the same key returns the stored result without re-running anything.</li>
       <li>Natural keys: user + order id for a payment; the unique email for sign-up (handle the unique-constraint error by returning the existing user).</li>
       <li>❓ Left open: who generates the keys, and how to stop collisions or forged keys. The user + date example is deliberately simple.</li></ul>
-    <h5>⚖️ Flagged opinion</h5>
+    <h5>⚖️ Circuit-breaker guidance</h5>
     <ul><li>Circuit breakers are useful when a slow or failing downstream dependency can cause cascading failures. They are not mandatory on every microservice call; use them with timeouts, bounded retries and idempotency where failure isolation is needed.</li></ul>
   </div>
 </section>
