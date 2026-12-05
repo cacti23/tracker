@@ -11,7 +11,7 @@ const SEQS = {
     groups: [['💻 Client', 0, 2], ['🖥️ Server', 4, 6]],
     key: [['dns', 'DNS'], ['tcp', 'TCP'], ['http', 'HTTP']], keyNote: 'every message goes down the sender\'s stack (app → TCP → IP) and up the receiver\'s (IP → TCP → app)',
     frames: [
-      { cap: 'You type <b>hellointerview.com</b> and press enter. One page, one "request". Now count the packets 👇 Both machines are stacks: the <b>app</b> (layer 7, HTTP lives here), then <b>TCP</b> (layer 4), then <b>IP</b> (layer 3) next to the wire. <span class="add">➕ layer lines not in the article</span>' },
+      { cap: 'You type <b>hellointerview.com</b> and press enter. One page, one "request". Now count the packets 👇 Both machines are stacks: the <b>app</b> (layer 7, HTTP lives here), then <b>TCP</b> (layer 4), then <b>IP</b> (layer 3) next to the wire. ' },
       { f: 0, t: 3, m: 'hellointerview.com?', k: 'dns', cap: '① <b>DNS resolution</b>: turn the human-readable name into an IP address.' },
       { f: 3, t: 0, m: '32.42.52.62', k: 'dns', cap: 'DNS answers with an IP address like <b>32.42.52.62</b>. Now the client knows where to go.' },
       { f: 1, t: 5, m: 'SYN', k: 'tcp', cap: '② <b>TCP handshake</b>, 3 steps, between the two <b>TCP layers</b> (the app waits). <b>SYN</b> (synchronize): the client asks the server for a connection.' },
@@ -73,7 +73,7 @@ const SEQS = {
     lanes: ['💻 Client', '🧱 Node A', '🧱 Node B'],
     key: [['gray', 'gossip'], ['lb', 'cluster info'], ['http', 'read / write'], ['err', 'wrong node']],
     frames: [
-      { cap: 'Client-side load balancing: the <b>client</b> picks the server. Redis Cluster is the article\'s example 👇' },
+      { cap: 'Client-side load balancing: the <b>client</b> picks the server. Redis Cluster is one example 👇' },
       { f: 1, t: 2, m: 'gossip', k: 'gray', bi: 1, cap: 'Nodes run a gossip protocol: which nodes are present, their status. Every node knows about every other node.' },
       { f: 0, t: 1, m: 'nodes? shards?', k: 'lb', cap: 'The client asks <b>any</b> node about the nodes in the cluster and the shards of data each one holds.' },
       { f: 1, t: 0, m: 'cluster map', k: 'lb', cap: 'It keeps that map locally. From now on there\'s no extra hop to pick a server.' },
@@ -89,10 +89,10 @@ const SEQS = {
     frames: [
       { cap: '<b>Layer 4</b> LB, e.g. AWS <b>Network Load Balancer (NLB)</b>. It routes on IP addresses and ports, <b>without looking at the content</b>.' },
       { r: [{ f: 0, t: 1, m: '🤝 handshake', k: 'tcp', bi: 1 }, { f: 1, t: 2, m: '🤝 handshake', k: 'tcp', bi: 1 }], cap: 'TCP handshake (SYN · SYN-ACK · ACK). The LB picks a server for this connection and the handshake runs through to it. The effect: as if the client had a <b>direct</b> TCP connection to that server.' },
-      { f: 0, t: 2, m: '🔒 TLS handshake', k: 'dns', bi: 1, cap: 'TLS handshake, also end to end: the <b>server</b> holds the certificate and the keys. The LB only sees encrypted bytes. ➕ not in the article' },
+      { f: 0, t: 2, m: '🔒 TLS handshake', k: 'dns', bi: 1, cap: 'With an NLB <b>TCP listener</b>, TLS passes through and the target holds the certificate. With an NLB <b>TLS listener</b>, the load balancer terminates TLS. The listener configuration decides where the TLS handshake ends. ' },
       { f: 0, t: 2, m: '🔒 HTTP GET', k: 'http', cap: 'The HTTP request passes <b>straight through</b>, still encrypted. The LB never reads it.' },
       { f: 2, t: 0, m: '🔒 HTTP Response', k: 'http', cap: 'Same path back. Every later request in this TCP session goes to the <b>same server</b>.' },
-      { r: [{ f: 0, t: 1, m: '👋 teardown', k: 'tcp', bi: 1 }, { f: 1, t: 2, m: '👋 teardown', k: 'tcp', bi: 1 }], cap: 'Teardown (FIN · ACK · FIN · ACK) runs through too. ⭐ One persistent connection, minimal inspection, fast → the pick for <b>WebSockets</b>.' },
+      { r: [{ f: 0, t: 1, m: '👋 teardown', k: 'tcp', bi: 1 }, { f: 1, t: 2, m: '👋 teardown', k: 'tcp', bi: 1 }], cap: 'Teardown (FIN · ACK · FIN · ACK) runs through too. ⭐ Choose NLB for L4 TCP/UDP, static IPs or transport pass-through. ALB also supports WebSockets when HTTP routing features are useful.' },
     ],
   },
   'l7': {
@@ -101,11 +101,11 @@ const SEQS = {
     frames: [
       { cap: '<b>Layer 7</b> LB, e.g. AWS <b>Application Load Balancer (ALB)</b>. It understands HTTP and <b>reads each request</b>.' },
       { f: 0, t: 1, m: '🤝 handshake', k: 'tcp', bi: 1, cap: 'Handshake (SYN · SYN-ACK · ACK): the client\'s TCP connection <b>ends at the LB</b>: it terminates the incoming connection.' },
-      { f: 0, t: 1, m: '🔒 TLS handshake', k: 'dns', bi: 1, cap: 'Then the TLS handshake, also with the LB. The <b>LB</b> holds the certificate, so it can decrypt (TLS termination). ➕ not in the article' },
+      { f: 0, t: 1, m: '🔒 TLS handshake', k: 'dns', bi: 1, cap: 'With an HTTPS listener, the TLS handshake terminates at the <b>ALB</b>. The ALB holds the certificate and can decrypt the request (TLS termination). ' },
       { f: 0, t: 1, m: '🔒 HTTP GET', k: 'http', cap: 'The client sends the encrypted HTTP request to the LB…' },
       { at: 1, m: '🔓 decrypt → URL · headers · cookies', k: 'lb', cap: '…the LB decrypts it and routes on its content. e.g. API requests → one set of servers, web pages → another (like an API Gateway), or one user → always the same server, by cookie. This costs more CPU.' },
-      { f: 1, t: 2, m: '🤝 handshake', k: 'tcp', bi: 1, cap: 'It uses a <b>second</b> connection to the chosen server. That connection is "not all that relevant": it\'s just how the LB forwards L7 requests. ➕ In practice the LB keeps a pool of warm connections, so this handshake happens once, not per request.' },
-      { f: 1, t: 2, m: 'HTTP GET', k: 'http', cap: '…and forwards <b>that request</b>. Inside the private network it\'s often plain HTTP. If rules demand encryption everywhere, the LB re-encrypts it with TLS to the server. ➕ not in the article' },
+      { f: 1, t: 2, m: '🤝 handshake', k: 'tcp', bi: 1, cap: 'It uses a <b>separate upstream</b> connection to the chosen target. ALB can reuse keep-alive connections; new or expired upstream connections still need a TCP/TLS handshake. Do not assume the handshake happens exactly once for all requests.' },
+      { f: 1, t: 2, m: 'HTTP GET', k: 'http', cap: '…and forwards <b>that request</b>. Inside the private network it\'s often plain HTTP. If rules demand encryption everywhere, the LB re-encrypts it with TLS to the server. ' },
       { f: 2, t: 1, m: 'HTTP Response', k: 'http', cap: 'The server answers the LB (decrypted first, if that leg used TLS).' },
       { f: 1, t: 0, m: '🔒 HTTP Response', k: 'http', cap: 'The LB encrypts it with the client\'s TLS keys and sends it on. Two hops, two connections. The next request on the same client connection may go to a <b>different</b> server.' },
       { r: [{ f: 0, t: 1, m: '👋 teardown', k: 'tcp', bi: 1 }, { f: 1, t: 2, m: '👋 teardown', k: 'tcp', bi: 1 }], cap: 'Two separate teardowns (FIN · ACK · FIN · ACK). ⭐ Flexible and feature-rich → the pick for everything <b>HTTP</b>.' },
@@ -116,7 +116,7 @@ const SEQS = {
     key: [['http', 'request'], ['lb', 'key check'], ['err', 'lost']],
     frames: [
       { cap: 'Retries fix transient failures… unless the call has <b>side effects</b>. Retry a $10 charge and you charge $20 (or $2,000). Ouch.' },
-      { f: 0, t: 1, m: 'charge $10 · 🔑', k: 'http', cap: 'The request carries an <b>idempotency key</b>: a unique id for this request. Article\'s example: if a user buys at most one item a day, key = user ID + today\'s date.' },
+      { f: 0, t: 1, m: 'charge $10 · 🔑', k: 'http', cap: 'The request carries an <b>idempotency key</b>: a unique id for this request. For a rule allowing at most one purchase per user per day, a deterministic key could be user ID + today\'s date; otherwise use a unique key for each logical operation.' },
       { f: 1, t: 2, m: 'seen 🔑?', k: 'lb', bi: 1, cap: 'The server checks: has a request with this key already been processed, or is one processing right now? No → process it, once.' },
       { f: 1, t: 0, m: '✅ charged', k: 'err', dash: 1, note: '📶 response lost on the way back', cap: 'The charge succeeds, but the response is lost. The client can\'t tell.' },
       { f: 0, t: 1, m: 'retry · same 🔑', k: 'http', cap: 'The client retries with the <b>same key</b>.' },
@@ -323,9 +323,9 @@ const SEQS = {
       { f: 1, t: 0, m: '❌ miss', k: 'err', dash: 1, cap: 'Not there: the first visit, or the copy expired.' },
       { f: 0, t: 2, m: '② post + author + comments', k: 'http', cap: '② If miss, check the database. One query with joins across Posts, Users and Comments.' },
       { f: 2, t: 0, m: 'rows', k: 'http', dash: 1, cap: 'Postgres returns the rows. The page can render.' },
-      { f: 0, t: 1, m: '③ SET post:42 = flat doc', k: 'lb', cap: '③ Save one <b>flattened document</b> under the key, shaped for exactly this page, usually with an expiry time. ➕ not in the article' },
+      { f: 0, t: 1, m: '③ SET post:42 = flat doc', k: 'lb', cap: '③ Save one <b>flattened document</b> under the key, shaped for exactly this page, usually with an expiry time. ' },
       { f: 0, t: 1, m: '④ GET post:42', k: 'http', cap: '④ The next visit asks the cache again, with the same key.' },
-      { f: 1, t: 0, m: '✅ hit: whole page', k: 'tcp', dash: 1, cap: 'A hit: one lookup, no joins, no database. That is the speed win. ⚠️ The cost: if the author renames, this copy stays old until it expires or you delete it. ➕ not in the article' },
+      { f: 1, t: 0, m: '✅ hit: whole page', k: 'tcp', dash: 1, cap: 'A hit: one lookup, no joins, no database. That is the speed win. ⚠️ The cost: if the author renames, this copy stays old until it expires or you delete it. ' },
     ],
   },
   'cascade': {
@@ -442,7 +442,7 @@ const SEQS = {
     lanes: ['🖥️ App server', '🟥 Cache', '🗄️ Database'],
     key: [['http', 'write'], ['tcp', 'ok'], ['gray', 'later, in batches'], ['err', 'loss']],
     frames: [
-      { cap: 'A metrics pipeline: thousands of "page viewed" counters a second. Write-behind writes <b>only to the cache</b>, and the cache flushes later 👇 <span class="add">➕ example not in the article</span>' },
+      { cap: 'A metrics pipeline: thousands of "page viewed" counters a second. Write-behind writes <b>only to the cache</b>, and the cache flushes later 👇 ' },
       { f: 0, t: 1, m: 'INCR views:42', k: 'http', cap: '① The app writes to the cache…' },
       { f: 1, t: 0, m: '✅ ok (instant)', k: 'tcp', cap: '…and gets "ok" right away. No database in the path, so writes are very fast.' },
       { f: 0, t: 1, m: 'more writes…', k: 'http', cap: 'More writes keep landing in the cache. Reads are served from the cache too.' },
@@ -880,7 +880,7 @@ const SEQS = {
       { at: 2, m: 'still "Riya K" (old)', k: 'err', cap: 'Europe still holds the old name, and has no way to know it\'s old.' },
       { f: 3, t: 2, m: '❌ error: can\'t confirm', k: 'err', bi: 1, cap: '🅰️ <b>Option A, choose consistency</b>: Europe refuses to answer, because it can\'t guarantee the data is up to date. Never wrong, but User B gets an error.' },
       { f: 3, t: 2, m: '"Riya K" (stale)', k: 'lb', bi: 1, cap: '🅱️ <b>Option B, choose availability</b>: Europe answers from its own copy. User B sees the old name, but sees <i>something</i>. The lesson picks this one: a stale name beats no name.' },
-      { f: 1, t: 2, m: 'link back: sync "Riya Kapoor"', k: 'http', cap: '🔁 When the link comes back, the copies catch up, and B now sees "Riya Kapoor". That\'s <b>eventual consistency</b>. ➕ not in the article' },
+      { f: 1, t: 2, m: 'link back: sync "Riya Kapoor"', k: 'http', cap: '🔁 When the link comes back, the copies catch up, and B now sees "Riya Kapoor". That\'s <b>eventual consistency</b>. ' },
     ],
   },
   'saga': {

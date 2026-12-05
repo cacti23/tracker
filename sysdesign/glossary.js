@@ -1,5 +1,5 @@
 // 📖 Glossary: everyday networking terms, one short note each (what · ✉️ analogy · example).
-// Written by us, not the course, so each note is marked ➕.
+// Each entry gives a concise definition, a mental model, and a practical example.
 const GLOSSARY = [
   { id: 'ip', t: 'IP address', aka: 'ipv4 ipv6 address', s: 'Which machine, anywhere on the internet.',
     an: 'The postal address on the envelope.',

@@ -64,6 +64,12 @@ function main() {
   const want = withScriptSrc(entry.value, hashes())
   if (process.argv.includes('--check')) {
     if (want !== entry.value) {
+      const expected = new Set(hashes())
+      const actual = new Set((entry.value.match(/'sha256-[^']+'/g) || []))
+      const missing = [...expected].filter((hash) => !actual.has(hash))
+      const extra = [...actual].filter((hash) => !expected.has(hash))
+      if (missing.length) console.error('Missing CSP hashes:', missing.join(' '))
+      if (extra.length) console.error('Unused CSP hashes:', extra.join(' '))
       console.error('vercel.json script hashes are out of date. Run: node scripts/csp-hashes.js')
       process.exit(1)
     }
