@@ -5573,40 +5573,40 @@ function owner(key) {
 
   <div class="learned">
     <h4>🧠 Live Insights</h4>
-    <h5>📬 "What throughput should I quote for queues and streams?"</h5>
+    <h5>📬 Queue and stream throughput</h5>
     <ul><li><b>Amazon SQS Standard:</b> AWS describes a very high, nearly unlimited number of API calls per second per action. <b>SQS FIFO:</b> the default mode is limited to 300 transactions/s per API action per partition; batching can deliver up to 3,000 messages/s per API action in that mode. High-throughput FIFO has higher, Region-dependent quotas and depends on message-group distribution. Always check the current quota for the target Region and queue mode. <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html" target="_blank" rel="noopener">AWS SQS throughput quotas</a>.</li>
     <li><b>Amazon Kinesis Data Streams:</b> a provisioned shard supports up to 1 MB/s and 1,000 records/s for writes; on-demand streams manage capacity differently. Hot partition keys can still throttle a shard. <a href="https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html" target="_blank" rel="noopener">AWS Kinesis quotas</a>.</li>
     <li><b>Redis Pub/Sub:</b> there is no universal ops/s figure. Messages are at-most-once and are not persisted; actual throughput depends on payload size, subscriber fan-out, network and deployment. <a href="https://redis.io/docs/latest/develop/pubsub/" target="_blank" rel="noopener">Redis Pub/Sub delivery semantics</a>.</li>
     <li><b>Apache Flink:</b> there is no fixed product-wide throughput number. Parallelism is configured across operators, and throughput depends on the source, transformations, state, checkpoints, sink and available resources. <a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/execution/parallel/" target="_blank" rel="noopener">Flink parallel execution</a>.</li></ul>
-    <h5>📅 "How should I use capacity numbers in an interview?"</h5>
+    <h5>📅 Capacity estimates in interviews</h5>
     <ul><li>Treat vendor quotas as configuration-specific limits, not universal performance promises. Check the selected Region, capacity mode and service version. For a real design, estimate required throughput and validate it with a representative load test.</li></ul>
-    <h5>🧠 "Is there a 1 TB limit for Redis?"</h5>
+    <h5>🧠 Redis has no universal 1 TB cutoff</h5>
     <ul><li>There is no universal 1 TB cutoff. Practical size depends on available memory, deployment or service tier, replication, persistence, backup and recovery requirements, and cost. Large datasets may need partitioning across nodes.</li>
     <li>At a sustained 160 MB/s, copying 1 TB (decimal) would take about 6,250 seconds, or 1.7 hours, before protocol and operational overhead. This is an illustration, not a guaranteed backup rate.</li></ul>
-    <h5>🚀 "100k or 1M ops/s for Redis?"</h5>
+    <h5>🚀 Redis throughput depends on workload</h5>
     <ul><li>Neither is a universal capacity promise. Results vary with command mix, value size, client count, pipelining, network, persistence and replication. Benchmark the workload you expect and watch tail latency; do not use one generic ops/s figure as an SLA. <a href="https://redis.io/docs/latest/management/optimization/benchmarks/" target="_blank" rel="noopener">Redis benchmarking guidance</a>.</li>
     <li>Pipelining sends multiple commands without waiting for each reply, reducing round-trip and socket overhead. It can raise throughput substantially, but the server queues replies, so use bounded batches. <a href="https://redis.io/docs/latest/manual/pipelining/" target="_blank" rel="noopener">Redis pipelining</a>.</li></ul>
-    <h5>🔁 "Give an example of a queue in a synchronous flow"</h5>
-    <ul><li>Still rare, but growing; linked RabbitMQ's RPC tutorial (the picture in ① 📬). Some teams use these blocking calls between services; useful when the work needs a slow external service.</li></ul>
-    <h5>🗃️ "When should high writes push me to Cassandra?"</h5>
-    <ul><li>A follow-up to "relational numbers" in ① 🗄️.  When writes are heavy and mostly appends, the queries are known in advance, and you don't need transactions across rows. Cassandra spreads those writes over many nodes by design.</li></ul>
-    <h5>🔢 "15k or 100k connections?"</h5>
-    <ul><li>An earlier version said "scale at 15k connections" next to "100k+ per server"; one number was stale. The cheat sheet now says near 100k.</li></ul>
-    <h5>📏 "Why TiB and not TB?"</h5>
+    <h5>🔁 Request/reply over a queue</h5>
+    <ul><li>Request/reply over a broker is a specialized pattern. It adds a broker hop and requires correlation IDs, timeouts, retries and failure handling. Use it only when synchronous response semantics are necessary and the latency budget allows it.</li></ul>
+    <h5>🗃️ When a write-heavy workload may fit Cassandra</h5>
+    <ul><li>Cassandra distributes partitions across nodes and can fit write-heavy, append-oriented workloads when access patterns are known and cross-row transactions are not required. Choose it for the data model and consistency trade-offs, not because a generic TPS threshold was crossed.</li></ul>
+    <h5>🔢 Application-server connection capacity</h5>
+    <ul><li>There is no universal connection count per instance. Test the target protocol, TLS, per-connection memory, file descriptors, event-loop delay and request rate.</li></ul>
+    <h5>📏 TB and TiB</h5>
     <ul><li>A TiB is 2<sup>40</sup> bytes, about 10% more than a TB (10<sup>12</sup>). Providers quote memory and disk limits in binary units, so TiB is the exact one. In an interview, treat them as equal.</li></ul>
-    <h5>💥 "Fewer big databases = a bigger blast radius?"</h5>
-    <ul><li>One big database failing hurts more than one of ten small ones, but overall availability is the same, since ten databases are ten things that can fail. But to keep tenants from hurting each other, a cell-based architecture helps.</li></ul>
-    <h5>🧮 "The Delivery Framework says skip estimates. This lesson says do the maths?"</h5>
-    <ul><li>The short answer is intuition. Until you have it, practise every calculation you can think of; you'll soon see 80% don't change anything. Interviewers check for sensible designs built on realistic assumptions, not mental arithmetic.</li>
-    <li> Both hold: do the maths in your head, and say it out loud only when it changes a decision (<a href="#sd-delivery-framework">Delivery Framework</a>).</li></ul>
-    <h5>🛡️ "A single machine means no failover?"</h5>
-    <ul><li>No. This estimate describes what one machine can do. Say up front that you'd run active-passive with replicas; some horizontal scaling stays either way.</li></ul>
-    <h5>🖥️ App server questions</h5>
-    <ul><li>"100k connections, even for WebSockets?" There's no public benchmark; treat 100k as an order of magnitude.</li>
-    <li>Disk space on app servers: not worth discussing. They have 100 GB+ by default, and data belongs in S3 or a database. The one exception: local NVMe.</li>
-    <li>"What does 'sharding' mean for app servers or queues?"  For app servers, just more servers (horizontal scaling). For caches and queues, splitting the keys or <span class="nogl">partitions</span> across nodes.</li></ul>
-    <h5>📚 Extra resources</h5>
-    <ul><li>Vitaly Pushkar's <a href="https://gist.github.com/vitaly-pushkar/1f0cea2efdf913deb0e7f10877768e45" target="_blank" rel="noopener">flashcards of these numbers</a> (Obsidian spaced repetition). Real AWS latencies between regions: <a href="https://www.cloudping.co" target="_blank" rel="noopener">cloudping.co</a>.</li></ul>
+    <h5>💥 Database blast radius and cell architecture</h5>
+    <ul><li>A shared database can increase blast radius and noisy-neighbor risk. Cells isolate tenants and reduce correlated failures, but add operational complexity. Availability depends on redundancy and failure domains, not only the number of databases.</li></ul>
+    <h5>🧮 Estimation and interview reasoning</h5>
+    <ul><li>Estimate enough to test a design choice; do not spend time on arithmetic that will not change the architecture. State assumptions and focus on calculations that affect a decision.</li>
+    <li> Do the maths privately, then explain the assumptions and result when it changes the design (<a href="#sd-delivery-framework">Delivery Framework</a>).</li></ul>
+    <h5>🛡️ Capacity estimates still need failover</h5>
+    <ul><li>A per-node capacity estimate does not remove production availability needs. Add replicas or managed failover, and reserve enough capacity to survive the required failure domain.</li></ul>
+    <h5>🖥️ Application-server sizing</h5>
+    <ul><li>There is no universal WebSocket or connection count. Load-test the target protocol, TLS, memory per connection, file descriptors and event-loop work.</li>
+    <li>Keep durable application data in a database or object store. Use local NVMe for scratch space or cache only when its lifecycle and recovery behavior are explicit.</li>
+    <li>For app servers, horizontal scaling means adding instances. For caches and queues, partitioning splits keys or messages across nodes.</li></ul>
+    <h5>📚 Further reading</h5>
+    <ul><li>Capacity-estimation <a href="https://gist.github.com/vitaly-pushkar/1f0cea2efdf913deb0e7f10877768e45" target="_blank" rel="noopener">flashcards by Vitaly Pushkar</a> (Obsidian spaced repetition). AWS Region-to-Region latency measurements: <a href="https://www.cloudping.co" target="_blank" rel="noopener">cloudping.co</a>.</li></ul>
   </div>
 </section>
 
