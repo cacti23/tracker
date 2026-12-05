@@ -67,12 +67,12 @@ test('funding refresh is daily and the full test workflow runs on PRs without pu
  const workflowDir=path.join(__dirname,'..','.github','workflows')
  const workflow=fs.readFileSync(path.join(workflowDir,'funding-discovery.yml'),'utf8')
  const tests=fs.readFileSync(path.join(workflowDir,'tests.yml'),'utf8')
- assert.match(workflow,/cron: '23 5 \\* \\* \\*'/)
- assert.match(tests,/pull_request:/)
- assert.match(tests,/node --test --test-concurrency=6 test\\/\\*\\.test\\.js/)
- assert.match(workflow,/git push --force origin "\\$branch"/)
- assert.match(workflow,/gh pr create/)
- assert.doesNotMatch(workflow,/git push origin main/)
+ assert.ok(workflow.includes("cron: '23 5 * * *'"))
+ assert.ok(tests.includes('pull_request:'))
+ assert.ok(tests.includes('node --test --test-concurrency=6 test/*.test.js'))
+ assert.ok(workflow.includes('git push --force origin "$branch"'))
+ assert.ok(workflow.includes('gh pr create'))
+ assert.ok(!workflow.includes('git push origin main'))
 })
 test('funding leads are deduplicated and newest-first',()=>{
  const a={url:'https://techcrunch.com/a?utm_source=feed',publishedAt:'2026-12-01T00:00:00.000Z'},b={url:'https://techcrunch.com/b',publishedAt:'2026-12-03T00:00:00.000Z'}
