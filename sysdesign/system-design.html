@@ -7187,14 +7187,33 @@ COMMIT;</pre>
   <div class="learned"><h4>🧠 Live Insights</h4><p>Sorted sets support score-based ranking and range queries, not just top-of-heap access. <code>ZADD</code> inserts or updates scores; <code>ZRANK</code>/<code>ZREVRANK</code> returns a member's rank; <code>ZRANGE</code>/<code>ZREVRANGE</code> retrieves ranked slices.</p></div>
   <p class="ana">🛎️ A hotel front desk with one very fast receptionist. Behind the desk is a wall of pigeonholes (keys). Each pigeonhole holds a different kind of thing: one note, a bundle of cards, a ranked list. The receptionist serves one guest at a time, so two guests never grab the same note at once. But the pigeonholes are not a safe: if the building floods, only the last photocopy (RDB) or the logbook (AOF) survives. </p>
 
-  <h4>⌨️ Commands</h4>
-  <p class="bridge">Redis speaks a simple wire protocol called RESP: a command travels over the wire almost as you'd type it. That's why the command line feels so direct.</p>
-<pre>SET foo 1
-GET foo     # returns 1
-INCR foo    # returns 2
-XADD mystream * name Sara surname OConnor  # adds an item to a stream</pre>
-  <p>The full command list reads easily when grouped by data structure. Sets, for example: <code>SADD</code> (add), <code>SCARD</code> (count), <code>SMEMBERS</code> (list all), <code>SISMEMBER</code> (is it there?). Just like a Set in any programming language.</p>
-
+  <h4>⌨️ Commands: know what each one does</h4>
+  <p class="bridge">Redis uses a small text command for each operation. In interviews, explain the key, the arguments, what Redis changes, and what the reply tells your application.</p>
+  <h5>🔤 Strings and counters</h5>
+<pre>SET user:42:name "Asha"
+GET user:42:name
+INCR pageviews:42
+MGET user:42:name user:42:email
+SET lock:order:42 token-abc NX EX 30</pre>
+  <ul class="lines roomy heads">
+    <li><b class="hd"><code>SET key value</code> — write or replace a string</b>It overwrites an existing value and clears its old TTL unless you pass <code>KEEPTTL</code>.</li>
+    <li><b class="hd"><code>GET key</code> — read a string</b>Returns the value or nil if the key does not exist. It is for string values, not hashes or sorted sets.</li>
+    <li><b class="hd"><code>INCR key</code> — atomically add one</b>If the key is missing, Redis starts at zero and returns 1. It avoids a separate read-modify-write in application code.</li>
+    <li><b class="hd"><code>MGET key [key ...]</code> — read several strings in one round trip</b>Returns values in the same order. In Redis Cluster, all keys in a multi-key command must map to the same hash slot; use a shared hash tag when needed.</li>
+    <li><b class="hd"><code>NX</code> and <code>EX</code> are options on <code>SET</code>, not separate commands</b><code>NX</code> means create only if absent; <code>EX 30</code> attaches a 30-second expiry. The lock example is in card ②.</li>
+  </ul>
+  <h5>🎯 Sets: unique membership</h5>
+<pre>SADD post:42:likes user:7
+SISMEMBER post:42:likes user:7
+SCARD post:42:likes
+SMEMBERS post:42:likes</pre>
+  <ul class="lines roomy heads">
+    <li><b class="hd"><code>SADD key member</code> — add a unique member</b>Adding the same user twice does not create duplicates; the reply counts newly added members.</li>
+    <li><b class="hd"><code>SISMEMBER key member</code> — check membership</b>Returns 1 if the user is in the set, otherwise 0.</li>
+    <li><b class="hd"><code>SCARD key</code> — count members</b>Returns the set size, so it can count likes without loading every user.</li>
+    <li><b class="hd"><code>SMEMBERS key</code> — return every member</b>Useful for small sets; avoid returning a huge set in one response because the reply grows with the set size.</li>
+  </ul>
+  <div class="info"><b>🧠 Live Insight</b> Commands are atomic individually, but two separate commands are not automatically one transaction. Use <code>MULTI</code> followed by <code>EXEC</code>, or a Lua script with <code>EVAL</code>, when a sequence must run as one Redis operation.</div>
   <h4>🏗️ Infrastructure Configurations</h4>
   <div class="grid3">
     <div class="k-blue"><b>1️⃣ Single node</b><div class="chk">One main server. Simple; if it dies, Redis is down.</div></div>
@@ -7205,15 +7224,12 @@ XADD mystream * name Sara surname OConnor  # adds an item to a stream</pre>
   <p class="bridge">What if the client's map is out of date? Press ▶️.</p>
   <div class="seq" data-seq="redis-moved"></div>
   <ul class="lines roomy heads">
-    <li><b class="hd">🗣️ Nodes share the slot map by gossip, so every node knows it</b>But a node never forwards your request: it answers <code>MOVED</code>, and the client fixes its map (e.g. with <code>CLUSTER SHARDS</code>). That's why clients cache the map and aim right the first time.</li>
+    <li><b class="hd"><code>CLUSTER SHARDS</code> — ask a node for the cluster map</b>It returns shard topology and the hash-slot ranges owned by each primary. A cluster-aware client uses this to route keys.</li>
+    <li><b class="hd"><code>MOVED</code> — a redirection reply, not a command</b>If a key reaches the wrong node, Redis replies with the slot's current owner. The client updates its map and retries. During slot migration, a temporary <code>ASK</code> redirection can appear.</li>
+    <li><b class="hd"><code>CROSSSLOT</code> — an error, not a command</b>A multi-key operation cannot span different slots. Put related keys in one hash tag, such as <code>{user:123}:profile</code> and <code>{user:123}:posts</code>.</li>
+    <li><b class="hd"><code>READONLY</code> — enable reads on a cluster replica connection</b>It allows that connection to read from the replica; it does not make replica data current. Reads can be stale because replication is asynchronous.</li>
   </ul>
-  <div class="warn"><b>⚠️ Replication is asynchronous</b> The primary acknowledges your write before the replica has it. If the primary dies and a replica is promoted, the last acknowledged writes can simply vanish. This is the deepest reason Redis isn't a system of record, and it comes back with locks (card ②).</div>
-  <ul class="lines roomy heads">
-    <li><b class="hd">📖 Replicas can serve reads, slightly behind</b>In a cluster the client sends <code>READONLY</code> on its connection (most libraries have a flag). Outside a cluster you point reads at the replica. Either way, reads lag the primary a little.</li>
-    <li><b class="hd">🚫 No <span class="nogl">query router</span>: a command's keys must live on one node</b>Nothing splits a request across nodes and merges results. Keys on two nodes give an error (<code>CROSSSLOT</code>), not a slow query. Structuring your keys is how you scale Redis.</li>
-    <li><b class="hd">🏷️ Hash tags keep related keys together</b>Only the part inside <code>{braces}</code> is hashed, so <code>{user:123}:posts</code> and <code>{user:123}:likes</code> always share a slot, ready for one <code>MULTI</code> transaction across both.</li>
-    <li><b class="hd">🛡️ High availability without sharding: Redis Sentinel</b>Sentinel processes watch one primary and its replicas, vote when it dies, and promote a replica. Clients ask Sentinel where the primary is. Cluster mode does this itself, by gossip. </li>
-  </ul>
+  <div class="info"><b>🧠 Live Insight: transactions and replication</b> <code>MULTI</code> queues commands and <code>EXEC</code> runs them together without another client interleaving. <code>WATCH key</code> adds optimistic concurrency: if a watched key changes before <code>EXEC</code>, the transaction aborts. <code>WAIT 1 100</code> asks Redis to wait up to 100 ms for one replica to acknowledge previous writes on that connection; it reduces risk but is not strong consistency or disk durability.</div>
   <p class="ana">🛎️ A big hotel opens several desks. The pigeonholes are numbered 0 to 16,383, and each desk owns a range. Guests carry a little map of "which desk has which numbers". Go to the wrong desk and the receptionist says "not mine, try desk 2" (<code>MOVED</code>) instead of walking over for you. </p>
 
   <h4>⚡ Performance</h4>
@@ -7280,29 +7296,71 @@ ZREMRANGEBYRANK tiger_posts 0 -6  # keep only the top 5</pre>
   </ul>
 
   <h4>🚦 Redis for Rate Limiting</h4>
-  <p class="bridge">Fixed window: allow at most N requests in each window W. On every request:<br>1️⃣ <code>INCR</code> the counter for this user and this window<br>2️⃣ The result is 1? This is the window's first request: set the expiry to W<br>3️⃣ The result is over N? Reject with <b>429</b> and a <code>Retry-After</code> header</p>
+  <p class="bridge">Fixed window: allow at most <b>N</b> requests per user in each <b>W-second</b> window. Use a key that includes the user and window, such as <code>rl:{user:42}:10:15</code>. Redis increments one counter for each request.</p>
+<pre>INCR rl:{user:42}:10:15
+EXPIRE rl:{user:42}:10:15 60
+TTL rl:{user:42}:10:15</pre>
   <ul class="lines roomy heads">
-    <li><b class="hd">⚠️ Set the expiry only when <code>INCR</code> returns 1</b>Calling <code>EXPIRE</code> on every request keeps pushing the reset forward, so steady traffic never gets a fresh window.</li>
-    <li><b class="hd">⚠️ Run <code>INCR</code> + <code>EXPIRE</code> as one Lua script</b>A crash between the two leaves a counter with no expiry: that user is locked out forever.</li>
+    <li><b class="hd"><code>INCR key</code> — increment the request counter</b>If the key is missing, Redis starts at zero and returns 1. If the new count is greater than N, return HTTP <b>429</b>.</li>
+    <li><b class="hd"><code>EXPIRE key seconds</code> — attach a countdown</b>After 60 seconds Redis deletes the key. <code>INCR</code> does not clear or refresh an existing TTL.</li>
+    <li><b class="hd"><code>TTL key</code> — read the remaining lifetime in seconds</b>Use it to calculate <code>Retry-After</code>. <code>-1</code> means the key exists without expiry; <code>-2</code> means it does not exist.</li>
+    <li><b class="hd">⚠️ Set expiry only on the first increment</b>If every request runs <code>EXPIRE</code>, the window keeps moving forward and a busy user may never get a fresh window.</li>
+    <li><b class="hd">⚠️ Make increment + expiry atomic</b>If the app crashes after <code>INCR</code> but before <code>EXPIRE</code>, the counter can live forever. A Lua script makes both steps one operation.</li>
   </ul>
-<pre>local count = redis.call("INCR", KEYS[1])
+<pre>-- EVAL runs this Lua script atomically on Redis
+local count = redis.call("INCR", KEYS[1])
 if count == 1 then
   redis.call("EXPIRE", KEYS[1], ARGV[1])
 end
-return count</pre>
-  <p class="bridge">Sliding window: one sorted set per user, the request time as the score. On every request, in one Lua script:<br>1️⃣ <code>ZREMRANGEBYSCORE</code>: drop entries older than the window<br>2️⃣ <code>ZCARD</code>: count what's left<br>3️⃣ Under N? <code>ZADD</code> this request</p>
-  <p class="bridge">⚖️ <b>Trade-off.</b> Fixed window is cheap but bursty; sliding window is exact but stores more. </p>
+return count
+
+-- Application invocation:
+EVAL "<script>" 1 rl:{user:42}:10:15 60</pre>
+  <p class="bridge"><code>EVAL script numkeys key [key ...] arg [arg ...]</code> executes Lua on the Redis server. <code>KEYS[1]</code> is the first key and <code>ARGV[1]</code> is the first extra argument. The script prevents another request from slipping between the increment and expiry.</p>
+  <p class="bridge">Sliding window: store each request timestamp as the score in a sorted set. Remove expired entries, count the remaining ones, then add the new request only if the limit has not been reached.</p>
+<pre>ZREMRANGEBYSCORE rl:{user:42}:recent -inf 1700000000
+ZCARD rl:{user:42}:recent
+ZADD rl:{user:42}:recent 1700000060 req-8f31</pre>
   <ul class="lines roomy heads">
-    <li><b class="hd">✅ Benefit of fixed window: one small counter per user</b></li>
-    <li><b class="hd">⚠️ Issue of fixed window: it allows a burst at the edge</b>N requests at 0:59 and N more at 1:00 = 2N in two seconds.</li>
-    <li><b class="hd">⚠️ Issue of sliding window: it stores every request</b>Memory grows with N. Each member must be unique (time plus a request id), or two requests in the same millisecond count as one.</li>
+    <li><b class="hd"><code>ZREMRANGEBYSCORE key min max</code> — remove members in a score range</b><code>-inf</code> means no lower bound; the upper bound is inclusive. The example removes requests up to the cutoff timestamp.</li>
+    <li><b class="hd"><code>ZCARD key</code> — count members in the sorted set</b>After cleanup, this is the number of requests still inside the rolling window.</li>
+    <li><b class="hd"><code>ZADD key score member</code> — add a request with its timestamp</b>The member must be unique (timestamp plus request ID), or two requests in the same millisecond could collapse into one member.</li>
+    <li><b class="hd">⚠️ Keep cleanup, count and conditional insert atomic</b>Run the whole sliding-window sequence in one Lua script. Otherwise concurrent requests can both see a free slot and both pass.</li>
   </ul>
+  <p class="bridge">⚖️ <b>Trade-off.</b> Fixed window uses one small counter and is cheap, but allows a burst at the boundary: N requests just before reset and N just after. Sliding window is more accurate but stores one member per request and costs more memory and work.</p>
 
   <h4>📍 Redis for Proximity Search</h4>
-<pre>GEOADD key longitude latitude member
-GEOSEARCH key FROMLONLAT longitude latitude BYRADIUS radius unit</pre>
-  <p class="bridge">Under the hood it's a <a href="#sd-idx-geo-text--geohash">geohash</a> stored in a sorted set. A search runs in two passes:<br>1️⃣ Seek into the sorted set to the geohash boxes around the circle: the log part<br>2️⃣ Collect the N candidates inside those square, grid-aligned boxes<br>3️⃣ Keep only the ones within the exact radius</p>
-  <div class="info"><b>🧠 Live Insight: the complexity</b> The stated complexity is O(N + log M), with M = items inside the radius. This doesn't add up: the log comes from seeking into the <b>whole</b> sorted set, so M is the total number of items in the index (the older <code>GEORADIUS</code> docs say exactly that). Why not just O(N)? For a small or empty area N is tiny, and the log of a million items is still there.</div>
+  <p class="bridge">Use Redis GEO for a fast nearby lookup, such as restaurants within 3 km of a user. Redis narrows the search to grid cells around the requested area instead of making your application calculate the distance to every restaurant.</p>
+<pre>GEOADD places -73.9857 40.7484 empire-state
+GEOADD places -73.9851 40.7580 times-square
+
+GEOSEARCH places FROMLONLAT -73.9857 40.7484 \\
+  BYRADIUS 3 KM ASC COUNT 10 WITHDIST WITHCOORD</pre>
+  <div class="learned">
+    <h5>① Add locations with <code>GEOADD</code></h5>
+    <p><code>GEOADD key [NX | XX] [CH] longitude latitude member</code> adds or updates a named place. <b>Longitude comes first, latitude second.</b> <code>NX</code> adds only new members; <code>XX</code> updates only existing members; <code>CH</code> makes the reply count changed members, including score updates.</p>
+    <h5>② Search with <code>GEOSEARCH</code></h5>
+    <p><code>GEOSEARCH key FROMLONLAT longitude latitude BYRADIUS radius unit</code> finds members inside a circle. Use <code>FROMMEMBER member</code> when the centre is already stored. <code>BYBOX width height unit</code> searches a rectangle instead.</p>
+    <h5>③ Understand the result options</h5>
+    <ul>
+      <li><code>ASC</code> sorts nearest first; <code>DESC</code> sorts farthest first.</li>
+      <li><code>COUNT 10</code> returns at most ten matches. <code>COUNT 10 ANY</code> can stop once enough matches are found, so results may not be the nearest ten.</li>
+      <li><code>WITHDIST</code> includes each match's distance from the centre, in the requested unit.</li>
+      <li><code>WITHCOORD</code> includes each match's longitude and latitude.</li>
+      <li><code>WITHHASH</code> includes the raw 52-bit geohash score used internally.</li>
+    </ul>
+  </div>
+  <div class="info"><b>🧠 Live Insight: what Redis stores</b> Redis GEO uses a sorted set. The member is the place name; the score encodes a 52-bit geohash. Geohash turns a 2D location into an ordered number, so nearby grid cells can be searched efficiently. Redis examines the grid-aligned bounding area and filters candidates against the requested circle or box.</div>
+  <ul class="lines roomy heads">
+    <li><b class="hd"><code>GEODIST key member1 member2 [M | KM | FT | MI]</code> — distance between two stored places</b>Example: <code>GEODIST places empire-state times-square KM</code>.</li>
+    <li><b class="hd"><code>GEOPOS key member [member ...]</code> — retrieve stored coordinates</b>Example: <code>GEOPOS places times-square</code>.</li>
+    <li><b class="hd"><code>GEOHASH key member [member ...]</code> — retrieve a member's geohash string</b>Useful for inspecting the encoding; it is not the distance result.</li>
+    <li><b class="hd"><code>GEORADIUS</code> is deprecated</b>For new code use <code>GEOSEARCH</code>; use <code>GEOSEARCHSTORE</code> when matching members should be written to another sorted set.</li>
+  </ul>
+  <div class="info"><b>📐 Complexity — use the command's published definition</b> Redis documents <code>GEOSEARCH</code> as <code>O(N + log(M))</code>: N is the number of elements in the grid-aligned bounding-box area around the requested shape, and M is the number of elements inside that shape. Do not substitute the older <code>GEORADIUS</code> wording. The interview idea is that Redis narrows candidates spatially, then checks the requested shape; it is not a full scan of every location.</div>
+  <div class="warn"><b>⚠️ Know the boundary</b> GEO is useful for circles and axis-aligned boxes. It is not a general GIS engine for arbitrary polygons, complex spatial predicates, or geospatial joins; use a spatial database such as PostGIS when those are requirements.</div>
+
+  <p class="bridge">🔚 Cache, lock, leaderboard, rate limiter, nearby search: all simple commands on simple structures. Next card: Redis as a message system, its hot-key weakness, and when not to use it.</p>
   <p class="bridge">🔚 Cache, lock, leaderboard, rate limiter, nearby search: all simple commands on simple structures. Next card: Redis as a message system, its hot-key weakness, and when not to use it.</p>
 </section>
 <section class="card" id="sd-redis-messaging" data-topic="Technologies" data-course="hi-sd" data-lesson="redis">
@@ -7310,9 +7368,26 @@ GEOSEARCH key FROMLONLAT longitude latitude BYRADIUS radius unit</pre>
   <p class="hook">Redis can also move messages: <b>Streams</b> keep them until someone handles them, <b>Pub/Sub</b> delivers them only to whoever is listening right now. Then the two limits interviewers probe: hot keys, and data you can't afford to lose.</p>
   <p class="tldr">💡 Streams = a job log with consumer groups; a dead worker's job gets reclaimed, so jobs must be idempotent. Pub/Sub = fire and forget, at most once, scales with sharded channels. Hot key fixes: a local cache, key copies, or replica reads. Never use Redis as the system of record. 🛎️ The front desk keeps a job book and a loudspeaker. Explained below 👇</p>
 
-  <h4>📜 Redis for Event Sourcing (Streams)</h4>
-  <p class="bridge">A stream is an append-only log, like a Kafka topic: the building block for event-sourced designs, which store the ordered events and derive state from them. Producers append with <code>XADD</code>. A <b>consumer group</b> is Redis's own name for a set of workers that share one stream: each entry goes to one worker in the group, and Redis remembers which worker has which entry.</p>
-  <p class="bridge">A work queue, step by step:<br>1️⃣ Producers add jobs with <code>XADD</code><br>2️⃣ A worker reads a job with <code>XREADGROUP</code>: it becomes "pending" for that worker<br>3️⃣ The worker processes it and acknowledges it (<code>XACK</code>)<br>4️⃣ A worker dies mid-job? Its pending job's idle time keeps growing<br>5️⃣ Another worker claims it with <code>XCLAIM</code> or <code>XAUTOCLAIM</code> and redoes it<br>Press ▶️.</p>
+  <h4>📜 Redis Streams: a retained message log</h4>
+  <p class="bridge">A Stream is an append-only log. Unlike Pub/Sub, entries stay until trimmed or deleted, so consumers can read history and catch up. A consumer group lets several workers share work: each new entry goes to one consumer in that group, while a different group can independently read the same stream.</p>
+<pre>XGROUP CREATE orders workers 0 MKSTREAM
+XADD orders * orderId 42 status created
+XREADGROUP GROUP workers worker-1 COUNT 10 BLOCK 5000 STREAMS orders >
+XACK orders workers 1700000000000-0
+XPENDING orders workers
+XAUTOCLAIM orders workers worker-2 60000 0-0 COUNT 10</pre>
+  <ul class="lines roomy heads">
+    <li><b class="hd"><code>XGROUP CREATE key group start-id [MKSTREAM]</code> — create a consumer group</b><code>0</code> starts from the beginning; <code>$</code> starts with entries added after group creation. <code>MKSTREAM</code> creates an empty stream if missing.</li>
+    <li><b class="hd"><code>XADD key * field value ...</code> — append one entry</b><code>*</code> asks Redis to generate the entry ID. Fields and values are stored as pairs. <code>XADD orders MAXLEN ~ 10000 * ...</code> also trims approximately to a target length to bound memory.</li>
+    <li><b class="hd"><code>XREAD key STREAMS key id</code> — read without a consumer group</b>Each independent reader maintains its own cursor and can read the same entries. Use a consumer group when workers should divide the work.</li>
+    <li><b class="hd"><code>XREADGROUP GROUP group consumer ... STREAMS key &gt;</code> — read new work for a consumer</b><code>&gt;</code> means entries never delivered to this group. <code>COUNT</code> caps the batch; <code>BLOCK</code> waits for new entries. Delivery adds the entry to the group's Pending Entries List (PEL).</li>
+    <li><b class="hd"><code>XACK key group id</code> — acknowledge completed work</b>It removes the entry from that group's PEL. It does <b>not</b> delete the entry from the stream itself; retention is handled separately.</li>
+    <li><b class="hd"><code>XPENDING key group</code> — inspect unfinished deliveries</b>Shows entries delivered but not yet acknowledged, including idle time and delivery count in detailed forms.</li>
+    <li><b class="hd"><code>XCLAIM</code> / <code>XAUTOCLAIM</code> — recover work from a stalled consumer</b><code>XCLAIM</code> transfers specific pending IDs after a minimum idle time. <code>XAUTOCLAIM</code> scans and claims eligible pending entries for another consumer.</li>
+    <li><b class="hd"><code>XRANGE key start end</code> — read a range of retained entries</b><code>XRANGE orders - +</code> reads the retained stream; <code>-</code> and <code>+</code> mean the oldest and newest IDs.</li>
+    <li><b class="hd"><code>XTRIM key MAXLEN ~ count</code> — cap retained history</b>Trimming removes old entries from the stream. A consumer cannot replay entries that have already been trimmed.</li>
+  </ul>
+  <p class="bridge">A work queue, step by step:<br>1️⃣ Producers append with <code>XADD</code><br>2️⃣ A worker reads with <code>XREADGROUP</code>; Redis records it as pending<br>3️⃣ After successful processing, the worker calls <code>XACK</code><br>4️⃣ If the worker dies, another consumer checks <code>XPENDING</code> and reclaims the idle entry with <code>XAUTOCLAIM</code><br>5️⃣ The new consumer processes it and acknowledges it<br>Press ▶️.</p>
   <div class="seq" data-seq="redis-xclaim"></div>
   <div class="warn"><b>⚠️ A job can run twice</b> Redis can't tell a slow worker from a dead one, so a slow worker's job may be claimed while it's still running. Make processing <b>idempotent</b>.</div>
   <div class="warn"><b>⚠️ Entries are only as durable as your persistence settings</b> With defaults, a crash can lose recent entries (card ①).</div>
@@ -7323,16 +7398,33 @@ GEOSEARCH key FROMLONLAT longitude latitude BYRADIUS radius unit</pre>
   <div class="rem"><b>✅ Remember</b> One-liner: a Redis Stream says "I have work that needs to get done". Kafka says "something happened; keep that fact and let different systems read it".</div>
 
   <h4>📣 Redis for Pub/Sub</h4>
-  <p class="bridge">Streams suit consumers that must catch up on what they missed. When you only care about whoever is listening <b>right now</b>, use Pub/Sub: <span class="nogl">broadcast</span> to many subscribers in real time. Good for chat, live notifications, and decoupling producers from consumers.</p>
-<pre>PUBLISH channel message   # send to every subscriber of 'channel'
-SUBSCRIBE channel         # listen on 'channel'</pre>
+  <p class="bridge">Pub/Sub is a live broadcast channel. A publisher sends a message to a channel name; Redis pushes it to every client currently subscribed to that channel. The publisher does not know who is listening, and subscribers do not know who sent it.</p>
+<pre># Subscriber connection (keep this connection open)
+SUBSCRIBE orders.created
+
+# Separate publisher connection
+PUBLISH orders.created "{\\"orderId\\":42,\\"status\\":\\"created\\"}"
+
+# Stop listening
+UNSUBSCRIBE orders.created</pre>
+  <div class="learned">
+    <h5>Commands: publish, subscribe and inspect</h5>
+    <ul class="lines roomy heads">
+      <li><b class="hd"><code>SUBSCRIBE channel [channel ...]</code> — listen to exact channel names</b>One subscriber connection can listen to many channels; you do not open one TCP connection per channel.</li>
+      <li><b class="hd"><code>PUBLISH channel message</code> — send to active subscribers</b>Redis pushes the message and returns the number of clients that received it. The message is not saved.</li>
+      <li><b class="hd"><code>UNSUBSCRIBE [channel ...]</code> — stop exact-channel subscriptions</b>With no channel arguments, unsubscribe from all exact channels on that connection.</li>
+      <li><b class="hd"><code>PSUBSCRIBE pattern [pattern ...]</code> — subscribe by glob pattern</b>Example: <code>PSUBSCRIBE orders.*</code> receives messages published to matching channel names.</li>
+      <li><b class="hd"><code>PUNSUBSCRIBE [pattern ...]</code> — stop pattern subscriptions</b>Use it when a consumer no longer needs that topic pattern.</li>
+      <li><b class="hd"><code>PUBSUB CHANNELS [pattern]</code>, <code>PUBSUB NUMSUB channel ...</code>, <code>PUBSUB NUMPAT</code> — inspect live subscriptions</b>These report active channels, direct subscriber counts for named channels, and the number of pattern subscriptions. They are diagnostics, not message storage.</li>
+    </ul>
+  </div>
+  <div class="info"><b>🔌 A subscriber uses a dedicated connection</b>With RESP2, a subscribed connection is restricted to subscription-related commands and a small allowed set. Keep normal application commands on a separate connection. RESP3 allows more commands while subscribed, but a dedicated subscriber connection is still the simplest design.</div>
   <ul class="lines roomy heads">
-    <li><b class="hd">🏷️ A channel is just a name: nothing to create</b>Publishers send to a name, subscribers listen on it. A subscriber gets every message published while its connection is open.</li>
-    <li><b class="hd">🧩 In a cluster, use sharded Pub/Sub: <code>SPUBLISH</code> / <code>SSUBSCRIBE</code></b>The channel hashes to a slot like any key. Before Redis 7, cluster Pub/Sub sent every message to every node, so more nodes added no capacity. That limit is gone.</li>
-    <li><b class="hd">🔌 One connection per node, not per channel</b>A subscriber gets all its channels on a node over one connection. Millions of channels ≠ millions of connections. With sharded Pub/Sub it only connects to the nodes owning its channels.</li>
+    <li><b class="hd">🧩 Redis 7+ cluster: sharded Pub/Sub</b><code>SSUBSCRIBE channel</code> subscribes to a shard channel; <code>SPUBLISH channel message</code> publishes to it; <code>SUNSUBSCRIBE channel</code> leaves it. The channel hashes to a cluster slot, so propagation stays within the responsible shard instead of broadcasting every message across the cluster.</li>
+    <li><b class="hd">📬 Messages arrive in publish order while connected</b>Redis pushes them over the existing subscription connection. There is no consumer group, acknowledgement, or replay cursor.</li>
   </ul>
-  <div class="warn"><b>⚠️ Not durable: at-most-once delivery</b> An offline subscriber misses the message for good. Need offline delivery or replay? Use Redis Streams, or pair Pub/Sub with a queue (SNS → SQS, Kafka) or an outbox so consumers can catch up later.</div>
-  <div class="info"><b>➕ Pub/Sub vs event sourcing</b> Pub/Sub delivers a message and forgets it. Event sourcing keeps every event forever, and the log <b>is</b> the source of truth you rebuild state from.</div>
+  <div class="warn"><b>⚠️ At-most-once means a missed message is gone</b>If a subscriber is offline, disconnected, or unable to process a message, Redis does not store it for later delivery. Need recovery or replay? Use Streams or a durable broker such as Kafka or SQS.</div>
+  <div class="info"><b>🧠 Pub/Sub is transport, not event storage</b>It is useful for cache invalidation, live dashboards, presence and transient notifications. Keep durable state in a database or stream; do not treat Pub/Sub as an event log.</div>
 
   <h5>🛠️ Can I roll my own Pub/Sub?</h5>
   <p class="bridge">Candidates sometimes avoid native Pub/Sub, wrongly thinking it opens a connection per channel. Their alternative: a key per topic holding the subscriber servers' addresses; to publish, look it up and send to each server.</p>
