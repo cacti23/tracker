@@ -5988,7 +5988,7 @@ short_code = short_code_encoded[:8] # 8 characters</pre>
     <div class="k-red"><b>🐌 HDD</b><div class="chk">~10 ms</div><div class="chk">~100–200 IOPS</div></div>
   </div>
   <p class="figcap">🖼️ Memory is about 1,000× faster than an SSD and 100,000× faster than an HDD.</p>
-  <div class="info"><b>🧠 Live Insight: "millions of reads per second"?</b> Numbers to Know says 100k–200k ops/s per Redis instance. Both are true: RAM itself can do millions, but one Redis node is limited by its single command thread and the network (<a href="#sd-num-use">Numbers to Know ②</a>). So the ~600k/s peak needs a few cache nodes or read replicas, or a CDN in front taking the popular links.</div>
+  <div class="info"><b>🧠 Live Insight</b> There is no universal per-node Redis throughput. AWS's ElastiCache Redis OSS 7.1 benchmark exceeded 1M requests/s per node on <code>r7g.4xlarge</code> under a specific 80% GET / 20% SET workload, 512-byte values and same-AZ clients; see the <a href="#sd-num-hw">benchmark in Numbers to Know ①</a>. For this URL-shortener scenario, test the actual GET payload, hit rate, hot-key skew, TLS and p95/p99. Use multiple primary shards and/or a CDN for popular public URLs; account for asynchronous replica lag and failure headroom. <a href="https://aws.amazon.com/blogs/database/achieve-over-500-million-requests-per-second-per-cluster-with-amazon-elasticache-for-redis-7-1/" target="_blank" rel="noopener">AWS benchmark</a>.</div>
   <p class="bridge">⚖️ <b>Trade-off.</b> If you propose the cache, name its issues too. </p>
   <ul class="lines roomy heads">
     <li><b class="hd">✅ Benefit: clicks are answered from memory, not disk</b>About 1,000× faster than an SSD, and popular links never touch the database.</li>
@@ -6462,7 +6462,7 @@ async def get(self, key):
     <li><b class="hd">⚠️ Most candidates jump straight to distributed caching</b>Exhaust the simpler options first: "modern databases handle far more load than most engineers realize" when properly indexed.</li>
     <li><b class="hd">🎯 Show both sides of every tool</b>Aggressive caching for content that rarely changes; read replicas for data that must stay fresh.</li>
   </ul>
-  <div class="rem"><b>🎤 Say it</b> "Reads outnumber writes 100 to 1 here. First I index the hot queries and denormalize where reads dominate. Past ~50–100k reads a second I add read replicas, and in front of them a Redis cache with TTLs from our staleness requirement, plus a CDN for public content. For the celebrity key I coalesce requests and fan the key out; for expiring hot entries I refresh early."</div>
+  <div class="rem"><b>🎤 Say it</b> "Reads outnumber writes 100 to 1 here. First I index the hot queries and denormalize where reads dominate. I add read replicas or a Redis cache when the measured primary read path approaches its CPU, IOPS, network or p95/p99 limit. TTLs follow the staleness requirement, and a CDN can offload public content. For a celebrity key I coalesce requests and fan the key out; for expiring hot entries I refresh early."</div>
   <p class="bridge">🔚 Catalog first, branches second, front-desk copies third, and always know which copies might be old.</p>
   <div class="learned">
     <h4>🧠 Live Insights</h4>
