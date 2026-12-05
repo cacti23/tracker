@@ -63,3 +63,13 @@ test('Redis GEO notes use the current GEOSEARCH command and documented complexit
   assert.match(html, /O\(N \+ log\(M\)\)/);
   assert.doesNotMatch(html, /M is the total number of items in the index/);
 });
+
+
+test('Redis command examples remain executable and cover recovery paths', () => {
+  assert.match(html, /GEOSEARCH places FROMLONLAT -73\.9857 40\.7484 BYRADIUS 3 KM ASC COUNT 10 WITHDIST WITHCOORD/);
+  assert.match(html, /EVAL 'local count=redis\.call\("INCR",KEYS\[1\]\)/);
+  assert.match(html, /Atomic sliding-window script/);
+  assert.match(html, /SSUBSCRIBE orders\.created[\s\S]*SPUBLISH orders\.created[\s\S]*SUNSUBSCRIBE orders\.created/);
+  assert.match(html, /XCLAIM orders workers worker-2[\s\S]*XAUTOCLAIM orders workers worker-2/);
+  assert.doesNotMatch(html, /EVAL "&lt;script&gt;"/);
+});
