@@ -7266,7 +7266,7 @@ SMEMBERS post:42:likes</pre>
 <pre>if redis.call("GET", KEYS[1]) == ARGV[1] then
   return redis.call("DEL", KEYS[1])
 end</pre>
-  <div class="info"><b>🧠 Live Insight: a built-in alternative</b> It's sometimes called <code>DELX</code> in Redis 8.2. The real command is <code>DELEX key IFEQ value</code>, added in <b>Redis 8.4</b>: delete only if the value matches, no Lua needed. Valkey calls it <code>DELIFEQ</code>.</div>
+  <div class="info"><b>🧠 Live Insight: a built-in alternative</b> Redis 8.4 added <code>DELEX key IFEQ value</code>: delete the key only if its current string value matches. This can replace the compare-and-delete Lua script on Redis 8.4+.</div>
   <div class="info"><b>ℹ️ Is this optimistic locking?</b> The opposite: taking a lock first is <b>pessimistic</b>. Redis does support optimistic concurrency too: <code>WATCH</code> a key, run <code>MULTI</code> … <code>EXEC</code>, and the transaction aborts if the watched key changed meanwhile.</div>
 
   <h5>💥 When the lock lies</h5>
@@ -7315,7 +7315,7 @@ end
 return count
 
 -- Application invocation:
-EVAL "<script>" 1 rl:{user:42}:10:15 60</pre>
+EVAL "&lt;script&gt;" 1 rl:{user:42}:10:15 60</pre>
   <p class="bridge"><code>EVAL script numkeys key [key ...] arg [arg ...]</code> executes Lua on the Redis server. <code>KEYS[1]</code> is the first key and <code>ARGV[1]</code> is the first extra argument. The script prevents another request from slipping between the increment and expiry.</p>
   <p class="bridge">Sliding window: store each request timestamp as the score in a sorted set. Remove expired entries, count the remaining ones, then add the new request only if the limit has not been reached.</p>
 <pre>ZREMRANGEBYSCORE rl:{user:42}:recent -inf 1700000000
@@ -7379,7 +7379,7 @@ XAUTOCLAIM orders workers worker-2 60000 0-0 COUNT 10</pre>
   <ul class="lines roomy heads">
     <li><b class="hd"><code>XGROUP CREATE key group start-id [MKSTREAM]</code> — create a consumer group</b><code>0</code> starts from the beginning; <code>$</code> starts with entries added after group creation. <code>MKSTREAM</code> creates an empty stream if missing.</li>
     <li><b class="hd"><code>XADD key * field value ...</code> — append one entry</b><code>*</code> asks Redis to generate the entry ID. Fields and values are stored as pairs. <code>XADD orders MAXLEN ~ 10000 * ...</code> also trims approximately to a target length to bound memory.</li>
-    <li><b class="hd"><code>XREAD key STREAMS key id</code> — read without a consumer group</b>Each independent reader maintains its own cursor and can read the same entries. Use a consumer group when workers should divide the work.</li>
+    <li><b class="hd"><code>XREAD [COUNT count] [BLOCK milliseconds] STREAMS key id</code> — read without a consumer group</b>Each independent reader maintains its own cursor and can read the same entries. Use a consumer group when workers should divide the work.</li>
     <li><b class="hd"><code>XREADGROUP GROUP group consumer ... STREAMS key &gt;</code> — read new work for a consumer</b><code>&gt;</code> means entries never delivered to this group. <code>COUNT</code> caps the batch; <code>BLOCK</code> waits for new entries. Delivery adds the entry to the group's Pending Entries List (PEL).</li>
     <li><b class="hd"><code>XACK key group id</code> — acknowledge completed work</b>It removes the entry from that group's PEL. It does <b>not</b> delete the entry from the stream itself; retention is handled separately.</li>
     <li><b class="hd"><code>XPENDING key group</code> — inspect unfinished deliveries</b>Shows entries delivered but not yet acknowledged, including idle time and delivery count in detailed forms.</li>
