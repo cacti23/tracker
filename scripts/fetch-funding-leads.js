@@ -37,6 +37,17 @@ function build(leads,sources=[]){
  return {updated:new Date().toISOString(),sourceCount:FEEDS.length,sources,leads:[...map.values()].sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)).slice(0,MAX_LEADS)}
 }
 function isRecent(lead,now){const time=Date.parse(lead.publishedAt||'');return Number.isFinite(time)&&time>=now.getTime()-MAX_AGE_DAYS*86400000&&time<=now.getTime()+86400000}
+function mergeResults(results,previous,now){
+ const leads=results.flatMap(x=>x.leads)
+ // Retain last-known signals from a temporarily failing publisher for one run only.
+ for(const result of results.filter(x=>!x.status.ok)){
+  for(const old of ((previous&&previous.leads)||[])){
+   if(old.source!==result.feed.name||old.sourceStale||!isRecent(old,now))continue
+   leads.push(Object.assign({},old,{sourceStale:true,sourceError:result.status.error}))
+  }
+ }
+ return leads
+}
 async function main(){
  const file=path.join(ROOT,'jobs','funding-leads.json')
  const previous=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null
@@ -51,19 +62,12 @@ async function main(){
  }))
  const successful=results.filter(x=>x.status.ok)
  if(!successful.length)throw new Error('All funding sources failed; keeping the existing funding leads unchanged.')
- const leads=results.flatMap(x=>x.leads)
- // Retain last-known signals from a temporarily failing publisher for one run only.
- for(const result of results.filter(x=>!x.status.ok)){
-  for(const old of ((previous&&previous.leads)||[])){
-   if(old.source!==result.feed.name||old.sourceStale||!isRecent(old,now))continue
-   leads.push(Object.assign({},old,{sourceStale:true,sourceError:result.status.error}))
-  }
- }
+ const leads=mergeResults(results,previous,now)
  const out=build(leads,results.map(x=>x.status))
  const same=previous&&JSON.stringify(previous.leads)===JSON.stringify(out.leads)&&JSON.stringify(previous.sources||[])===JSON.stringify(out.sources||[])&&previous.sourceCount===out.sourceCount
  if(same){console.log('No funding signal or source-health changes.');return}
  fs.writeFileSync(file,JSON.stringify(out,null,2)+'\n')
  console.log('Saved '+out.leads.length+' funding signals; '+successful.length+'/'+FEEDS.length+' sources responded.')
 }
-module.exports={FEEDS,FUNDING,MAX_AGE_DAYS,parseFeed,build,decodeXml,canonicalUrl}
+module.exports={FEEDS,FUNDING,MAX_AGE_DAYS,parseFeed,build,mergeResults,decodeXml,canonicalUrl}
 if(require.main===module)main().catch(e=>{console.error(e);process.exit(1)})
