@@ -10,10 +10,30 @@ system design pipeline vocabulary; the pipeline itself is mapped in
 Stage 1: Claude in Chrome restates a HelloInterview lesson completely in markdown.
 _Avoid_: scrape, copy, ingest
 
+**Extraction**:
+The stored extractor output for one lesson, in
+`cacti23/sd-quiz-private/extractions/<lesson>.md`. It is the baseline for a **Note check**.
+_Avoid_: notes, summary, scrape
+
 **Build notes**:
 Stage 2: the "Build system design notes" thread turns an **Extract** into a card on the
 explanation page, in one PR per reading session.
 _Avoid_: write notes, make notes
+
+**Validate**:
+Stage 3: check a built card against its **Extraction** and the live lesson before it is
+read. Fix what is unambiguous; ask about the rest.
+_Avoid_: proofread, review notes, sanity check
+
+**Note check**:
+The **Validate** pass. Two modes: `build` (new card vs extraction + live lesson) and
+`audit` (existing card vs primary sources).
+_Avoid_: fact check (that checks quiz answers), spell check
+
+**Verdict**:
+One of ✅ Verified, ❌ Correction required, 🟡 Context-dependent, ⚪ Not objectively
+verifiable, ❓ Insufficient evidence. Each is also **Blocking** or **Advisory**.
+_Avoid_: status, result, score
 
 **Drill**:
 ⚡ mode: many small questions on facts and mechanics, in learning mode. Saves **Cards**.
@@ -24,7 +44,7 @@ _Avoid_: fast quiz, quick quiz
 _Avoid_: normal quiz, deep quiz
 
 **Save**:
-Stage 5: the handoff that writes the questions asked in a **Drill** or **Quiz** into
+Stage 6: the handoff that writes the questions asked in a **Drill** or **Quiz** into
 **Cards**.
 _Avoid_: sync, store
 
@@ -44,7 +64,7 @@ for concepts/facts, **Cards** for questions.
 _Avoid_: revision, spacing
 
 **Review**:
-Stage 6: the 🔒 My questions dashboard, where saved **Cards** are filtered, practised and
+Stage 7: the 🔒 My questions dashboard, where saved **Cards** are filtered, practised and
 self-graded.
 _Avoid_: practice (that word means **Drill** here), revision
 

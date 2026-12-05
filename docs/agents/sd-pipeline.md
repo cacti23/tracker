@@ -7,10 +7,11 @@ This file maps **what exists today**. Proposed changes live under [Candidates](#
 ## The flow
 
 ```text
-Extract → Build notes → ┬─ Drill (⚡) ─┐
-                        └─ Quiz (🧠)  ─┴→ Save → Review
+Extract → Build notes → Validate → ┬─ Drill (⚡) ─┐
+                                   └─ Quiz (🧠)  ─┴→ Save → Review
 ```
 
+- **Validate** checks a built card before it is read; it is not a gate on the later stages.
 - **Drill** and **Quiz** are two modes; you pick one. Both end in **Save**.
 - Both modes save **Cards**, so both reach **Review**. **Quiz** also keeps its own concept-level bank.
 
@@ -18,18 +19,18 @@ Extract → Build notes → ┬─ Drill (⚡) ─┐
 
 | # | Stage | What happens | Input → output | Where it lives |
 |---|---|---|---|---|
-| 1 | **Extract** | Claude in Chrome reads the lesson and restates it completely in markdown. | Lesson page → extraction markdown | Claude thread; not stored |
+| 1 | **Extract** | Claude in Chrome reads the lesson and restates it completely in markdown. | Lesson page → extraction markdown | `extractions/<lesson>.md` (private) |
 | 2 | **Build notes** | The "Build system design notes" thread turns the extraction into a card on the explanation page, in one PR per reading session. | Extraction → `system-design.html` card | `sysdesign/system-design.html` (public repo) |
-| 3 | **Drill** | ⚡ mode: 40 Rapid facts + Recall / Connect / Chains; many small questions, learning mode. | Card/section → questions in the thread | Claude thread; prompt is `drillPrompt` |
-| 4 | **Quiz** | 🧠 mode: 20 quick checks + 5 deep questions; interview-style reasoning. | Card/section → questions in the thread | Claude thread; prompt is `quizPrompt` |
-| 5 | **Save** | The thread writes each question into a card: a new question adds one, a repeat updates the same one. Both **Drill** and **Quiz** do this. | Questions → `drills/questions/<section>.md` | `cacti23/sd-quiz-private` |
-| 6 | **Review** | Open 🔒 My questions, filter, press ▶ Practise, self-grade. Grades write back to the cards. | Cards → grades | `sysdesign/my-questions.html` + `my-questions.js` |
+| 3 | **Validate** | Check the built card against the extraction and the live lesson; fix unambiguous issues and ask about the rest. | Card + extraction → verdict report | `cacti23/sd-quiz-private/notecheck/` |
+| 4 | **Drill** | ⚡ mode: 40 Rapid facts + Recall / Connect / Chains; many small questions, learning mode. | Card/section → questions in the thread | Claude thread; prompt is `drillPrompt` |
+| 5 | **Quiz** | 🧠 mode: 20 quick checks + 5 deep questions; interview-style reasoning. | Card/section → questions in the thread | Claude thread; prompt is `quizPrompt` |
+| 6 | **Save** | The thread writes each question into a card: a new question adds one, a repeat updates the same one. Both **Drill** and **Quiz** do this. | Questions → `drills/questions/<section>.md` | `cacti23/sd-quiz-private` |
+| 7 | **Review** | Open 🔒 My questions, filter, press ▶ Practise, self-grade. Grades write back to the cards. | Cards → grades | `sysdesign/my-questions.html` + `my-questions.js` |
 
 ### Extract
 
 - Prompt: `~/sd-pipeline-inputs/extractor.md` (local, private) and the 🔒 My prompts box (gist `sd-prompts.md`).
-- Runs in Claude in Chrome. The output is pasted into the Build notes thread.
-- Not stored. Re-run the extraction if you need it again.
+- Runs in Claude in Chrome. The output is pasted into the Build notes thread and stored in `cacti23/sd-quiz-private/extractions/<lesson>.md` for the note check.
 
 ### Build notes
 
@@ -37,6 +38,19 @@ Extract → Build notes → ┬─ Drill (⚡) ─┐
 - One PR per reading session; share the preview link + a phone screenshot; merge only when you say so.
 - Checks: the prompt's pre-PR checklist, `node --test --test-concurrency=6 test/*.test.js`, `node scripts/csp-hashes.js` if an inline script changed, and the footer `vNNN` bump.
 - Output: a card in `sysdesign/system-design.html`.
+
+### Validate
+
+The notes counterpart to `factcheck/`. It answers "did the card faithfully carry the lesson?" and, for old notes, "is the lesson's claim true?"
+
+- Two modes: **build** (new card vs stored extraction + the live lesson; fast) and **audit** (existing card vs primary sources such as RFCs and official docs; slow).
+- Workflow, runner and report template: `cacti23/sd-quiz-private/notecheck/` (`WORKFLOW.md`, `RUNNER.md`, `report-template.md`).
+- The runner is a Claude-in-Chrome prompt: it can open the lesson but does not edit the tracker repo. A fixer agent with both repos applies the report.
+- Verdicts: ✅ Verified · ❌ Correction required · 🟡 Context-dependent · ⚪ Not objectively verifiable · ❓ Insufficient evidence. Severity is **Blocking** or **Advisory**.
+- Auto-fix only when the source gives one unambiguous answer. If two readings are possible, or the fix would change the lesson's meaning, write `❓` and ask.
+- Extractions: `cacti23/sd-quiz-private/extractions/<lesson>.md`. Reports: `notecheck/reports/<lesson>.md`. Status: `notecheck/STATUS.md`.
+- Mechanical helper: `python3 scripts/notecheck.py --card <card-id> --extraction extractions/<lesson>.md` reports counts, missing numbers and provenance wording. Its output is evidence, not a verdict.
+- A `build` fix lands on the open Build PR branch; an `audit` fix opens its own PR. The public repo gets only this map and the glossary terms, never extraction or report text.
 
 ### Drill
 
@@ -71,7 +85,9 @@ Extract → Build notes → ┬─ Drill (⚡) ─┐
 
 | Thing | Source | Notes |
 |---|---|---|
-| Explanation page | `sysdesign/system-design.html` | Canonical notes; may contain errors (validation is a candidate) |
+| Explanation page | `sysdesign/system-design.html` | Canonical notes; validate before reading (see **Validate**) |
+| Lesson extraction | `cacti23/sd-quiz-private/extractions/<lesson>.md` | Stored extractor output; the note check's baseline |
+| Note-check report | `cacti23/sd-quiz-private/notecheck/reports/<lesson>.md` | Verdicts, fixes and open questions |
 | Question cards | `cacti23/sd-quiz-private/drills/questions/*.md` | One card per question; the dashboard reads these |
 | Drill schedule | `sd-drill-bank.md` + `drills/learned.md` | Concept/fact/keep-warm rows with Due dates |
 | Quiz notes | `sd-question-bank.md` | Concept-level mastery notes; the questions themselves are cards |
@@ -107,17 +123,17 @@ Quiz cards use `Quiz N · Quick N` or `Quiz N · Deep N` in their metadata, so t
 
 - Quiz will be restructured to ask **real incident questions on topics the Drill has already covered**, instead of today's broad 20 quick checks + 5 deep questions.
 - The stages above describe today's Quiz; the future shape is not built.
+- Existing notes still need **audit** passes, weakest first. That is a backlog in `notecheck/STATUS.md`, not a gate on new builds.
 
 ## Candidates (not built)
 
 Ordered by likely value, not committed work:
 
-1. **Note validation** — check the explanation page against the extraction/source and flag wrong or missing points.
-2. **Extract automation** — automate the HelloInterview extraction so the markdown lands in a file instead of being pasted.
-3. **Schedule unification** — one scheduler, or an explicit link between a card's concept and its bank row.
-4. **Swipe review** — a literal swipe mode on the dashboard (today it is a test mode).
-5. **Prompt single source** — keep the gist and `~/sd-pipeline-inputs/` in sync from one versioned source.
-6. **Backfill old quiz rows** — turn the pre-card `sd-question-bank.md` rows into cards if their full question text can be recovered.
+1. **Extract automation** — automate the HelloInterview extraction so the markdown lands in a file instead of being pasted.
+2. **Schedule unification** — one scheduler, or an explicit link between a card's concept and its bank row.
+3. **Swipe review** — a literal swipe mode on the dashboard (today it is a test mode).
+4. **Prompt single source** — keep the gist and `~/sd-pipeline-inputs/` in sync from one versioned source.
+5. **Backfill old quiz rows** — turn the pre-card `sd-question-bank.md` rows into cards if their full question text can be recovered.
 
 ## Jump to a stage
 
@@ -129,6 +145,9 @@ Ordered by likely value, not committed work:
 | Edit a card | `cacti23/sd-quiz-private/drills/questions/<section>.md` |
 | See the drill schedule | `cacti23/sd-quiz-private/sd-drill-bank.md` |
 | See the quiz history | `cacti23/sd-quiz-private/sd-question-bank.md` |
+| Validate a new note | `cacti23/sd-quiz-private/notecheck/WORKFLOW.md` (build mode) |
+| Audit an existing note | `cacti23/sd-quiz-private/notecheck/WORKFLOW.md` (audit mode) |
+| See what still needs a check | `cacti23/sd-quiz-private/notecheck/STATUS.md` |
 | Copy a drill/quiz prompt | the ⚡ / 🧠 button on a card, or `drillPrompt` / `quizPrompt` in `system-design.html` |
 | Read the prompt text | `~/sd-pipeline-inputs/` (local) or 🔒 My prompts (gist) |
 
