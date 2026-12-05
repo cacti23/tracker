@@ -11,8 +11,8 @@ Extract → Build notes → ┬─ Drill (⚡) ─┐
                         └─ Quiz (🧠)  ─┴→ Save → Review
 ```
 
-- **Drill** and **Quiz** are two modes; you pick one. Both are meant to end in **Save**.
-- Today only **Drill** saves **Cards**. **Quiz** writes its own bank, so it does not reach **Review**. See [The Quiz gap](#the-quiz-gap).
+- **Drill** and **Quiz** are two modes; you pick one. Both end in **Save**.
+- Both modes save **Cards**, so both reach **Review**. **Quiz** also keeps its own concept-level bank.
 
 ## Stages
 
@@ -22,7 +22,7 @@ Extract → Build notes → ┬─ Drill (⚡) ─┐
 | 2 | **Build notes** | The "Build system design notes" thread turns the extraction into a card on the explanation page, in one PR per reading session. | Extraction → `system-design.html` card | `sysdesign/system-design.html` (public repo) |
 | 3 | **Drill** | ⚡ mode: 40 Rapid facts + Recall / Connect / Chains; many small questions, learning mode. | Card/section → questions in the thread | Claude thread; prompt is `drillPrompt` |
 | 4 | **Quiz** | 🧠 mode: 20 quick checks + 5 deep questions; interview-style reasoning. | Card/section → questions in the thread | Claude thread; prompt is `quizPrompt` |
-| 5 | **Save** | The thread writes each question into a card: a new question adds one, a repeat updates the same one. | Questions → `drills/questions/<section>.md` | `cacti23/sd-quiz-private` |
+| 5 | **Save** | The thread writes each question into a card: a new question adds one, a repeat updates the same one. Both **Drill** and **Quiz** do this. | Questions → `drills/questions/<section>.md` | `cacti23/sd-quiz-private` |
 | 6 | **Review** | Open 🔒 My questions, filter, press ▶ Practise, self-grade. Grades write back to the cards. | Cards → grades | `sysdesign/my-questions.html` + `my-questions.js` |
 
 ### Extract
@@ -48,15 +48,16 @@ Extract → Build notes → ┬─ Drill (⚡) ─┐
 ### Quiz
 
 - Click 🧠; the page copies `quizPrompt` (`system-design.html` line 8346).
-- The thread reads `sd-question-bank.md`.
+- The thread reads `sd-question-bank.md` and the section's cards.
 - Part A: 20 quick checks in 4 batches. Part B: 5 deep questions, one at a time.
-- Updates `sd-question-bank.md` (results, dates, redo pile). **Does not write cards.**
+- Saves every question as a card in `drills/questions/<section>.md` (`Quiz N · Quick N` or `Quiz N · Deep N`), then updates `sd-question-bank.md` with the concept-level notes.
+- Then runs `python3 scripts/tracker.py`, commits and pushes.
 
 ### Save
 
-- One card per question. A new question adds a card; a repeat updates the same card.
+- One card per question. A new question adds a card; a repeat updates the same card; a reworded question is a new scenario and gets its own card.
 - Card ID: `<SECTION>-Q###` (or `-R###` for Rapid rows).
-- Card shape: metadata (date, drill, round, concept ID, grade, times asked, last practised, redo/core), the question word for word, its options, and a hidden answer in `<details>`.
+- Card shape: metadata (date, `Drill N` or `Quiz N`, round, concept ID, grade, times asked, last practised, redo/core), the question word for word, its options, and a hidden answer in `<details>`.
 - Source of truth for questions: `drills/questions/*.md`.
 
 ### Review
@@ -73,7 +74,7 @@ Extract → Build notes → ┬─ Drill (⚡) ─┐
 | Explanation page | `sysdesign/system-design.html` | Canonical notes; may contain errors (validation is a candidate) |
 | Question cards | `cacti23/sd-quiz-private/drills/questions/*.md` | One card per question; the dashboard reads these |
 | Drill schedule | `sd-drill-bank.md` + `drills/learned.md` | Concept/fact/keep-warm rows with Due dates |
-| Quiz history | `sd-question-bank.md` | Quiz questions and results; not cards |
+| Quiz notes | `sd-question-bank.md` | Concept-level mastery notes; the questions themselves are cards |
 | Generated index | `TRACKER.md` | `python3 scripts/tracker.py`; do not edit |
 | Ledger | `drills/ledger.md` | One line per question asked |
 | Practice grades | `sd-quiz-practice-v1` (localStorage) | IDs and grades only; synced by the hub |
@@ -93,14 +94,14 @@ Two objects, two schedules. They can disagree; that is why the map names both.
 - The **dashboard** schedules **Cards** (questions).
 - A card belongs to a concept (its `concept` field), but the two schedules are not linked today.
 
-## The Quiz gap
+## Quiz and cards
 
-Today:
+Both modes now feed the dashboard:
 
-- Drill writes **Cards**; the dashboard shows them.
-- Quiz writes `sd-question-bank.md`; the dashboard does not read it.
+- **Drill** saves cards and `sd-drill-bank.md`.
+- **Quiz** saves cards and `sd-question-bank.md`. The bank keeps concept-level notes; the cards keep the questions.
 
-So quiz questions never appear on 🔒 My questions. The intended future is for Quiz to save **Cards** too, so both modes feed the dashboard. The existing quiz bank rows are not cards; migrating them is part of that work.
+Quiz cards use `Quiz N · Quick N` or `Quiz N · Deep N` in their metadata, so the dashboard and `TRACKER.md` can tell them apart from `Drill N` cards. The old `sd-question-bank.md` rows were written before quiz cards existed and are kept as history, not migrated.
 
 ## Future direction
 
@@ -111,12 +112,12 @@ So quiz questions never appear on 🔒 My questions. The intended future is for 
 
 Ordered by likely value, not committed work:
 
-1. **Quiz → Cards** — make Quiz write cards and show them on the dashboard; migrate `sd-question-bank.md` or make the dashboard read both.
-2. **Note validation** — check the explanation page against the extraction/source and flag wrong or missing points.
-3. **Extract automation** — automate the HelloInterview extraction so the markdown lands in a file instead of being pasted.
-4. **Schedule unification** — one scheduler, or an explicit link between a card's concept and its bank row.
-5. **Swipe review** — a literal swipe mode on the dashboard (today it is a test mode).
-6. **Prompt single source** — keep the gist and `~/sd-pipeline-inputs/` in sync from one versioned source.
+1. **Note validation** — check the explanation page against the extraction/source and flag wrong or missing points.
+2. **Extract automation** — automate the HelloInterview extraction so the markdown lands in a file instead of being pasted.
+3. **Schedule unification** — one scheduler, or an explicit link between a card's concept and its bank row.
+4. **Swipe review** — a literal swipe mode on the dashboard (today it is a test mode).
+5. **Prompt single source** — keep the gist and `~/sd-pipeline-inputs/` in sync from one versioned source.
+6. **Backfill old quiz rows** — turn the pre-card `sd-question-bank.md` rows into cards if their full question text can be recovered.
 
 ## Jump to a stage
 

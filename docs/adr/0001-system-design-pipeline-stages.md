@@ -33,6 +33,7 @@ section, not silently into the map.
 
 - "Practice" is no longer used for the dashboard; **Drill** covers practising in a thread.
 - Quiz currently writes `sd-question-bank.md`, not cards, so quiz questions do not reach
-  the dashboard. This is documented as the top candidate, not hidden.
+  the dashboard. This is documented as the top candidate, not hidden. _(Update,
+  2026-12-05: quiz cards shipped; see `docs/agents/sd-pipeline.md`.)_
 - Any change to a stage's input/output or storage must update the map and, if it changes
   meaning, the glossary.
