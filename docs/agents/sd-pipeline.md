@@ -34,8 +34,9 @@ Extract → Build notes → Validate → ┬─ Drill (⚡) ─┐
 
 ### Build notes
 
-- Prompt: `~/sd-pipeline-inputs/build-notes.md` (v6.1).
+- Prompt: `~/sd-pipeline-inputs/build-notes.md` (v6.2).
 - One PR per reading session; share the preview link + a phone screenshot; merge only when you say so.
+- **Feedback before merge**: once the card is drafted, run a feedback round — Adi names changes to the just-created note (cut / add / reword / move / drop); they go back into the same PR branch and the note goes live only when Adi says "merge" again after feedback is in. Feedback is collected before merge, never after. Checklist item added at the top of the pre-PR list.
 - Checks: the prompt's pre-PR checklist, `node --test --test-concurrency=6 test/*.test.js`, `node scripts/csp-hashes.js` if an inline script changed, and the footer `vNNN` bump.
 - Output: a card in `sysdesign/system-design.html`.
 
