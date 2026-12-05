@@ -41,6 +41,8 @@ function roleFit(title) {
 }
 const REMOTE_LEAD = /\b(remote|work from home|wfh|distributed|worldwide|world-wide|anywhere|apac|asia(?:-pacific)?)\b/i
 const MAX_JOBS = 500
+// Slots always held for worldwide leads, so the verify bucket is never starved by India roles.
+const WW_SLOTS = 100
 
 const API = {
   greenhouse: t => 'https://boards-api.greenhouse.io/v1/boards/' + encodeURIComponent(t) + '/jobs',
@@ -131,7 +133,13 @@ function build(companies, results, previous, now) {
     priority(a) - priority(b) ||
     String(when(b)).localeCompare(String(when(a)))
   )
-  return { updated: now, jobs: jobs.slice(0, MAX_JOBS), sources: status }
+  // Reserve the last slots for worldwide leads: India roles alone can fill the cap,
+  // which would silently empty the feed page's verify bucket.
+  const india = jobs.filter(j => j.where !== 'ww')
+  const worldwide = jobs.filter(j => j.where === 'ww')
+  const keptIndia = india.slice(0, MAX_JOBS - Math.min(WW_SLOTS, worldwide.length))
+  const keptWorldwide = worldwide.slice(0, MAX_JOBS - keptIndia.length)
+  return { updated: now, jobs: keptIndia.concat(keptWorldwide), sources: status }
 }
 
 function rss(feed, site) {

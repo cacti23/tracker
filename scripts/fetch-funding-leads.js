@@ -7,7 +7,7 @@ const FEEDS=[
  {name:'TechCrunch',url:'https://techcrunch.com/feed/',hosts:['techcrunch.com']},
  {name:'Crunchbase News',url:'https://news.crunchbase.com/feed/',hosts:['news.crunchbase.com']},
  {name:'Inc42',url:'https://inc42.com/feed/',hosts:['inc42.com']},
- {name:'YourStory',url:'https://yourstory.com/feed/',hosts:['yourstory.com']},
+ {name:'YourStory',url:'https://yourstory.com/feed',hosts:['yourstory.com']},
  {name:'Entrackr',url:'https://entrackr.com/rss',hosts:['entrackr.com']}
 ]
 const FUNDING=/\b(raises?|raised|funding|fundraise|fundraising|series [a-f]|seed round|pre-seed|investment round|secured \$|closes? .*round|backed by|investment of)\b/i

@@ -132,7 +132,7 @@ test('Applications keeps the add form compact and exposes the Today filters', ()
 test('the watchlist names real systems, and the workflow refreshes every 3 hours without a vNNN commit', () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
   assert.ok(list.length >= 35, 'expanded watchlist covers saved ATS employers')
-  assert.ok(!list.some(c => ['RevenueCat','Quantinuum','Dream11','Upstox','Deno','Whatnot','LMArena'].includes(c.name)), 'known 404 boards are retired until re-verified')
+  assert.ok(!list.some(c => ['RevenueCat','Quantinuum','Dream11','Upstox','Deno','Whatnot','LMArena','DeepMind','Hugging Face','Replicate'].includes(c.name)), 'known 404 boards are retired until re-verified')
   const keys = list.map(c => c.ats + ':' + c.token.toLowerCase())
   assert.equal(new Set(keys).size, keys.length, 'no duplicate ATS boards')
   for (const c of list) assert.ok(['greenhouse', 'lever', 'ashby'].includes(c.ats) && c.name && c.token, JSON.stringify(c))
@@ -294,6 +294,26 @@ test('India-eligible roles are retained before worldwide leads when the feed rea
   assert.equal(feed.jobs.filter(j => j.where === 'ww').length, 440, 'worldwide leads fill remaining capacity')
   assert.ok(feed.jobs.slice(0, 60).every(j => j.where === 'on'))
   assert.ok(feed.jobs.slice(60).every(j => j.where === 'ww'))
+})
+
+test('worldwide leads keep reserved slots when India roles alone exceed the feed cap', () => {
+  const jobs = Array.from({ length: 960 }, (_, i) => ({
+    title: 'Software Engineer',
+    location: { name: i < 510 ? 'Bengaluru, India' : 'Remote worldwide' },
+    absolute_url: 'https://boards.greenhouse.io/acme/jobs/' + i,
+    first_published: new Date(Date.UTC(2026, 11, i < 510 ? 1 : 4, 0, 0, 0)).toISOString()
+  }))
+  const feed = build(
+    [{ name: 'Acme', ats: 'greenhouse' }],
+    [{ data: { jobs } }],
+    null,
+    '2026-12-04T09:00:00Z'
+  )
+  assert.equal(feed.jobs.length, 500)
+  assert.equal(feed.jobs.filter(j => j.where === 'on').length, 400, 'India roles keep all but the reserved slots')
+  assert.equal(feed.jobs.filter(j => j.where === 'ww').length, 100, 'worldwide leads are never fully crowded out')
+  assert.ok(feed.jobs.slice(0, 400).every(j => j.where === 'on'))
+  assert.ok(feed.jobs.slice(400).every(j => j.where === 'ww'))
 })
 
 test('last-known jobs remain visible and are marked stale when their ATS is unavailable', () => {
