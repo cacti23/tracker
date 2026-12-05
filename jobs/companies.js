@@ -121,15 +121,27 @@ const JOB_COMPANIES = [
   })
   render()
   const fundingBox = document.getElementById('funding-leads')
+  const fundingHealth = document.getElementById('funding-source-health')
   if (fundingBox) fetch('funding-leads.json', { cache: 'no-store' }).then(r => {
     if (!r.ok) throw new Error('Funding feed unavailable')
     return r.json()
   }).then(data => {
+    const sources = Array.isArray(data.sources) ? data.sources : []
+    if (fundingHealth) {
+      const ok = sources.filter(s => s.ok).length
+      const checked = data.updated ? new Date(data.updated).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'date unavailable'
+      fundingHealth.innerHTML = esc(ok + '/' + sources.length + ' sources responded · Last checked ' + checked) +
+        (sources.length ? '<br>' + sources.map(s => '<a href="' + esc(s.url || '#') + '" target="_blank" rel="noopener noreferrer">' + esc(s.source) + '</a> · ' + (s.ok ? 'OK (' + Number(s.matched || 0) + ' matches)' : 'Unavailable: ' + esc(s.error || 'request failed'))).join(' · ') : '')
+    }
     const leads = Array.isArray(data.leads) ? data.leads : []
     fundingBox.innerHTML = leads.length ? leads.map(item =>
-      '<article class="src"><h3>' + esc(item.title) + '</h3><p>' + esc(item.publishedAt || 'Date unavailable') + ' · ' + esc(item.source || 'Funding news') + '</p>' +
+      '<article class="src"><h3>' + esc(item.title) + '</h3><p>' + esc(item.publishedAt || 'Date unavailable') + ' · ' + esc(item.source || 'Funding news') +
+      (item.sourceStale ? ' · ⚠ Last-known signal' : ' · Needs verification') + '</p>' +
       '<p>' + esc(item.summary || 'Review the article to identify the company and verify its careers page.') + '</p>' +
       '<a href="' + esc(item.url) + '" target="_blank" rel="noopener noreferrer">Read funding signal ↗</a></article>'
     ).join('') : '<p class="none">No recent funding signals matched the discovery rules.</p>'
-  }).catch(() => { fundingBox.innerHTML = '<p class="none">Funding signals could not be refreshed. Use the discovery sources above instead.</p>' })
+  }).catch(() => {
+    if (fundingHealth) fundingHealth.textContent = 'Funding-news source status is unavailable.'
+    fundingBox.innerHTML = '<p class="none">Funding signals could not be refreshed. Use the discovery sources above instead.</p>'
+  })
 })()
