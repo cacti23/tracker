@@ -2,8 +2,8 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const {FEEDS,parseFeed,build,mergeResults}=require('../scripts/fetch-funding-leads')
 
-function item(host,slug,title='Startup Example raises $40M Series B',date='Thu, 03 Dec 2026 10:00:00 +0000'){
- return '<item><title>'+title+'</title><link>https://'+host+'/'+slug+'?utm_source=test</link><pubDate>'+date+'</pubDate><description><![CDATA[Example raised funding to expand its engineering team.]]></description></item>'
+function item(host,slug,title='Startup Example raises $40M Series B',date='Thu, 03 Dec 2026 10:00:00 +0000',summary='Example raised funding to expand its engineering team.'){
+ return '<item><title>'+title+'</title><link>https://'+host+'/'+slug+'?utm_source=test</link><pubDate>'+date+'</pubDate><description><![CDATA['+summary+']]></description></item>'
 }
 test('funding discovery reads the five selected editorial sources',()=>{
  assert.deepEqual(FEEDS.map(x=>x.name),['TechCrunch','Crunchbase News','Inc42','YourStory','Entrackr'])
@@ -13,7 +13,7 @@ test('funding parser accepts recent headlines only from the configured publisher
  const now=new Date('2026-12-04T12:00:00Z')
  const xml='<rss><channel>'+
  item('techcrunch.com','2026/12/03/example-raises/')+
- item('techcrunch.com','2026/12/03/jobs/','Startup hiring roundup')+
+ item('techcrunch.com','2026/12/03/jobs/','Startup hiring roundup','Thu, 03 Dec 2026 10:00:00 +0000','No financing signal.')+
  item('example.org','funding')+
  item('techcrunch.com','2026/01/01/old/','Old company raised funding','Thu, 01 Jan 2026 10:00:00 +0000')+
  item('techcrunch.com.evil.example','spoof')+
