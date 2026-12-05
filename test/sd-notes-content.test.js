@@ -31,3 +31,35 @@ test('logical shard guidance does not conflate fixed partitions with a consisten
   assert.ok(html.includes('href="#sd-shard-live-insights"'))
   assert.match(html, /fixed logical-partition approach[\s\S]*?not identical to, a consistent-hash ring/i)
 })
+
+
+test('Redis command explanations cover the commands used in the study notes', () => {
+  for (const phrase of [
+    'SET key value</code> — write or replace a string',
+    'GET key</code> — read a string',
+    'INCR key</code> — atomically add one',
+    'EXPIRE key seconds</code> — attach a countdown',
+    'TTL key</code> — read the remaining lifetime',
+    'ZREMRANGEBYSCORE key min max</code> — remove members in a score range',
+    'GEOADD key [NX | XX] [CH] longitude latitude member',
+    'GEOSEARCH key FROMLONLAT longitude latitude BYRADIUS radius unit',
+    'PUBLISH channel message</code> — send to active subscribers',
+    'XREADGROUP GROUP group consumer',
+    'XACK key group id</code> — acknowledge completed work',
+    'XAUTOCLAIM'
+  ]) assert.ok(html.includes(phrase), 'Missing Redis command explanation: ' + phrase)
+});
+
+test('Redis Pub/Sub and Streams have distinct delivery guarantees', () => {
+  assert.match(html, /At-most-once means a missed message is gone/);
+  assert.match(html, /dedicated connection/);
+  assert.match(html, /XACK key group id[\s\S]*?does <b>not<\/b> delete the entry from the stream/);
+  assert.match(html, /Pending Entries List/);
+});
+
+test('Redis GEO notes use the current GEOSEARCH command and documented complexity', () => {
+  assert.match(html, /Longitude comes first, latitude second/);
+  assert.match(html, /BYBOX width height unit/);
+  assert.match(html, /O\(N \+ log\(M\)\)/);
+  assert.doesNotMatch(html, /M is the total number of items in the index/);
+});
