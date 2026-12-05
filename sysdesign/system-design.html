@@ -2706,7 +2706,7 @@ await fetch&#40;url, {
   <div class="take"><p>🍽️ <b>REST</b>: a menu of fixed dishes, one URL per thing. ⭐ Your default.</p>
     <p>🥗 <b>GraphQL</b>: a salad bar. One trip, and you pick exactly what goes on your plate.</p>
     <p>📞 <b>RPC</b>: calling a colleague by name. "Check permission for user 7", not "fetch the permission resource".</p>
-    <p class="figcap">➕ analogies not in the explanation</p></div>
+  </div>
   <div class="warn"><b>⚠️ Watch out</b> Most interviewers don't care whether your API is perfect. They want a <b>reasonable</b> API, and then they want you to move on to the hard parts of the system.</div>
   <ul class="lines roomy heads">
     <li><b class="hd">🎨 Frontend or product roles: the API part matters more</b>Because you'll live in APIs every day.</li>
@@ -2807,13 +2807,14 @@ GET  /bookings/{id}          # one booking</pre>
   <h5>🧊 Let clients reuse a response: Cache-Control and ETag </h5>
   <p class="bridge">Two headers let browsers and CDNs reuse a response instead of fetching it again.</p>
   <ul class="lines roomy heads">
-    <li><b class="hd">⏱️ Cache-Control says how long a copy may be reused, with no request at all</b><code>Cache-Control: public, max-age=60</code> = any browser or CDN may reuse it for 60 s. <code>private</code> = only the user's own browser. <code>no-store</code> = never keep a copy (bank pages).</li>
-    <li><b class="hd">🏷️ ETag is a version tag, so "has it changed?" costs almost nothing</b>1️⃣ The server answers <code>200</code> with <code>ETag: "v42"</code><br>2️⃣ Later the browser asks again with <code>If-None-Match: "v42"</code><br>3️⃣ Unchanged → <code>304 Not Modified</code>, no body. Changed → <code>200</code> with the new body and a new ETag.</li>
-    <li><b class="hd">⚖️ Cache-Control skips the whole request; ETag still asks, but skips the body</b>Use both: reuse for a short time, then check cheaply.</li>
+    <li><b class="hd">⏱️ <code>max-age</code>: reuse a fresh response without contacting the server</b><code>Cache-Control: public, max-age=60</code> lets private and shared caches reuse the response while it is fresh for 60 seconds, measured from when the origin generated it (an upstream cache's <code>Age</code> counts). <code>private</code> allows storage in a private cache, such as a browser cache, but not a shared CDN cache.</li>
+    <li><b class="hd">🔄 <code>no-cache</code> means store, but revalidate before reuse</b>A cache may keep the response, but must check with the origin before using it again. <code>no-store</code> tells caches not to store the request or response; it is not, by itself, a complete privacy or security guarantee.</li>
+    <li><b class="hd">🏷️ ETag is an opaque validator, not necessarily a human-readable version</b>1️⃣ The server returns <code>200</code> with <code>ETag: "v42"</code>. 2️⃣ When that cached copy becomes stale, the browser sends <code>If-None-Match: "v42"</code> on a conditional <code>GET</code>. 3️⃣ If it still matches, the server returns <code>304 Not Modified</code> with no body; otherwise it returns <code>200</code> with the new representation and ETag.</li>
+    <li><b class="hd">⚖️ Freshness and validation solve different problems</b>A fresh <code>max-age</code> response can avoid the network request. Once stale, ETag validation still makes a request, but a <code>304</code> avoids retransmitting the body. Personalized responses generally need <code>private</code>; use <code>no-store</code> when caches must not retain the response.</li>
   </ul>
   <p class="bridge">The whole flow, from the first call to "the data changed". Press ▶️.</p>
   <div class="seq" data-seq="http-etag"></div>
-  <div class="info"><b>➕ Fact-check: a common picture of this flow has two slips</b> 1️⃣ It draws <code>If-None-Match</code> leaving the server. It is a <b>request</b> header: the browser sends it to the server. 2️⃣ It leaves out that a <code>304</code> also renews the copy: it carries <code>max-age=60</code> again, so the next 60 s need no request either.</div>
+  <div class="info"><b>🧭 Two details to remember</b> 1️⃣ <code>If-None-Match</code> is a <b>request</b> header: the browser sends it to the server. 2️⃣ A <code>304</code> response carries the cache metadata needed to update the stored response; when it includes <code>Cache-Control: max-age=60</code>, the validated copy can be reused while fresh for the next 60 seconds.</div>
   <p class="ana">🥛 Cache-Control is the "use by" date on the milk: until then, don't even ask. ETag is asking the shop "still batch 42?" and hearing "yes, keep yours". </p>
 
   <h5>⏳ Long jobs: 202 Accepted + a job id </h5>
@@ -3039,7 +3040,7 @@ message Event {
     <li><b class="hd"><u>E</u>rrors say who is at fault and what went wrong</b>Right status class (4xx "you messed up", 5xx "we messed up") + a machine-readable code + a human message.</li>
     <li><b class="hd"><u>S</u>ecure: every endpoint is locked unless opened on purpose</b>Auth is opt-out: every endpoint needs a token unless deliberately public. Authorization checks <i>this</i> resource (John cancels only his own bookings). Rate limiting backs it up. 💡 Doors are locked unless marked "open".</li>
   </ul>
-  <p class="figcap">💡 analogies: ➕ not in the explanation</p>
+
   <div class="rem"><b>✅ Remember</b> Listing principles earns nothing. Applying them <b>out loud</b> does: <i>"I'll put an idempotency key on this endpoint so a retry can't double-book the seat"</i> beats a lecture on idempotency. Justify decisions with them and you show all nine without naming one.</div>
 
   <h4>📄 Pagination: offset vs cursor</h4>
@@ -3055,7 +3056,7 @@ message Event {
     <div class="r"><span class="ar">Page 2 (skip 3)</span><span class="bx" style="border-color: var(--red-fg)">E3 again 🔁</span><span class="bx">E4</span><span class="bx">E5</span></div>
     <div class="r"><span class="ar">Cursor "after E3"</span><span class="bx" style="border-color: var(--green-fg)">E4</span><span class="bx" style="border-color: var(--green-fg)">E5</span><span class="bx" style="border-color: var(--green-fg)">E6 ✓</span></div>
   </div>
-  <p class="figcap">➕ worked example, not in the explanation (newest-first list)</p>
+  <p class="figcap">Worked example: newest-first list</p>
   <div class="warn"><b>⚠️ When offset breaks</b> If anything is <b>added or deleted before the position you are reading</b>, the list shifts. Added → you see a row twice. Deleted → you skip a row. Rows added <i>after</i> you (append at the end) are harmless. A cursor says "after E3", so it doesn't care. </div>
 <pre>GET /events?limit=10
 { "events": [...], "next_cursor": "cmd9atj3p000007ky19w1dpy2" }
@@ -3200,7 +3201,7 @@ GET /bookings/{id}
     <ul><li>"API keys for developers" is incomplete. Most developer platforms use OAuth 2.0 <b>client credentials</b>: a client id + secret (the key) is traded for a short-lived <b>bearer token</b>, often a JWT. Saying this sounds like experience, not reading. 🔗 <button type="button" class="gl-link" data-g="oauth">OAuth client credentials</button></li></ul>
     <h5>🧑‍💼 Senior / staff extras</h5>
     <ul><li>Cookie sessions vs JWT vs OAuth2; how tokens are signed; stopping replay attacks, DDoS and XSS. Expected from experienced candidates, though big companies usually have an identity team.</li>
-      <li>✏️ The comment says "HMAC vs SHA", but JWT signing choices are really <b>HS256</b> (HMAC with SHA-256, one shared secret) vs <b>RS256 / ES256</b> (private key signs, public key verifies). </li></ul>
+      <li>JWT signing algorithms are not "HMAC vs SHA": <b>HS256</b> uses HMAC with SHA-256 and one shared secret; <b>RS256</b> uses RSA with SHA-256; <b>ES256</b> uses ECDSA with P-256 and SHA-256. With RS256 or ES256, the private key signs and the public key verifies.</li></ul>
     <h5>📭 Wanted but missing</h5>
     <ul><li>Worth going deeper on: pagination, auth, and a structured way to argue a design is secure (threat model → assumptions → "this can't happen").</li></ul>
   </div>
@@ -4901,9 +4902,9 @@ User 204  → Shard 2</pre>
   <p class="bridge">Walk through your reasoning, not a list of facts. A social media app, in 4 steps:</p>
   <ul class="lines roomy heads">
     <li><b class="hd">1️⃣ Propose a shard key based on your access pattern</b><span class="say">🗣️ "Most queries are user-centric: loading a feed means their posts, their followers, their likes, all scoped to one user. So I'd shard by user_id."</span></li>
-    <li><b class="hd">2️⃣ Choose your distribution strategy</b><span class="say">🗣️ "Hash-based sharding with consistent hashing: hash the user_id to spread users evenly."</span></li>
+    <li><b class="hd">2️⃣ Choose your distribution strategy</b><span class="say">🗣️ "I'll hash user_id into a fixed set of logical partitions, then map those partitions onto physical nodes. Keeping the partition map separate from the machine count lets us add nodes by moving selected partitions, rather than changing every key."</span></li>
     <li><b class="hd">3️⃣ Call out the trade-offs</b><span class="say">🗣️ "Global queries get expensive: trending posts across all users means asking every shard. So we cache trending content and precompute it with a background job, not on every request."</span></li>
-    <li><b class="hd">4️⃣ Address how you'll handle growth</b><span class="say">🗣️ "We'll start with 64 shards, which leaves room to grow. With consistent hashing, adding shards later moves only a fraction of the data."</span>➕ Why 64? See <a href="#sd-shard-interview--what-we-learned-from-the-comments">💬 the comments box</a> below.</li>
+    <li><b class="hd">4️⃣ Address how you'll handle growth</b><span class="say">🗣️ "We'll start with 64 logical partitions as an illustrative choice, then map them onto physical nodes. When the cluster grows, we can move selected partitions instead of rehashing every record. The count should follow expected data size, throughput and rebalancing needs."</span> <a href="#sd-shard-live-insights">Why use logical partitions?</a></li>
   </ul>
   <p class="ana">🏛️ Like proposing branches to the city council: how readers search (key), how books are assigned (strategy), what gets harder (trade-offs), and how you'll open more branches later (growth).</p>
 
@@ -4915,7 +4916,7 @@ User 204  → Shard 2</pre>
   </ul>
   <div class="take">⭐ Most importantly, <b>don't shard too early</b>. A well-tuned single database can get you surprisingly far.</div>
 
-  <div class="learned">
+  <div class="learned" id="sd-shard-live-insights">
     <h4>🧠 Live Insights</h4>
     <h5>🧾 "DynamoDB has transactions across partitions"</h5>
     <ul><li>Good practical knowledge, but caveat it. Limits: 4 MB total, one account and region, and a capped number of items (now 100). They use optimistic concurrency, so high-contention workloads see many cancelled and retried transactions.</li>
@@ -4934,8 +4935,8 @@ User 204  → Shard 2</pre>
     <ul><li>Replicas first: they're simpler. Shard when every replica would still need the full dataset and every write, i.e. when storage or write load is the real limit. </li></ul>
     <h5>🐦 Timelines across shards</h5>
     <ul><li>With users sharded by user_id, the people you follow live on other shards. Precompute timelines with fan-out on write and keep them in Redis; celebrities are pulled at read time (see <a href="#sd-dm-schema--scaling-and-sharding">Data Modeling: sharding</a>).</li></ul>
-    <h5>🔢 "Why start at 64 shards, not 3?"</h5>
-    <ul><li>64 <b>logical</b> shards can sit on 4 machines (16 each). To grow, move whole shards to new machines (8 machines × 8): a copy, no rehashing. Start with 3 and growing means re-splitting the data. 64 divides evenly as you double machines. The cost: a cross-shard query now asks 64. </li></ul>
+    <h5>🔢 "Why use logical partitions instead of only physical nodes?"</h5>
+    <ul><li>For example, 64 <b>logical partitions</b> can sit on 4 machines (16 each). When capacity grows, move selected partitions to new machines (for example, 8 machines × 8 partitions). This makes rebalancing more granular than splitting the entire dataset whenever the machine count changes. 64 is not a universal default: choose the count based on partition size, expected growth, parallelism and the cost of cross-partition queries.</li><li>This is a fixed logical-partition approach. It is related to, but not identical to, a consistent-hash ring; describe the actual partitioning scheme your design uses.</li></ul>
     <h5>🛒 "order_id or user_id for orders?"</h5>
     <ul><li>Pick by the busiest query. "My order history" → <code>user_id</code>: one shard. "Get or update this order" (payments, warehouse) → <code>order_id</code>, but "my orders" now asks every shard. Senior trick: put the user's shard number inside the order ID (Instagram's IDs carry a shard ID), so both lookups hit one shard. </li></ul>
     <h5>📐 "Vertical partitioning vs separate tables?"</h5>
@@ -5096,7 +5097,7 @@ function owner(key) {
   <h5>⚖️ Ring vs fixed slots </h5>
   <div class="grid2">
     <div class="k-blue"><b>⭕ Ring</b><div class="star">key → point → next node clockwise</div><div class="chk">✅ A node that joins takes its slices by itself</div><div class="chk">⚠️ Needs many virtual nodes to be even</div><div class="chk">Cassandra, Dynamo-style stores, memcached clients (ketama)</div></div>
-    <div class="k-green"><b>🎰 Fixed slots</b><div class="star">key → slot (never changes) → slot map → node</div><div class="chk">✅ Even, and easy to see who owns what</div><div class="chk">⚠️ Someone keeps the slot map and moves slots on purpose</div><div class="chk">Redis Cluster (16,384), Elasticsearch, Citus, our <a href="#sd-shard-interview--what-we-learned-from-the-comments">64 logical shards</a></div></div>
+    <div class="k-green"><b>🎰 Fixed slots</b><div class="star">key → slot (never changes) → slot map → node</div><div class="chk">✅ Even, and easy to see who owns what</div><div class="chk">⚠️ Someone keeps the slot map and moves slots on purpose</div><div class="chk">Redis Cluster (16,384), Elasticsearch, Citus, our 64 logical partitions</div></div>
   </div>
   <p class="ana">🛣️ Ring: each depot claims the road by where it stands. Fixed slots: the road is pre-cut into 16,384 numbered plots that never change, and a ledger says which depot owns each plot; a new depot is handed some plots. </p>
 
@@ -5556,17 +5557,19 @@ function owner(key) {
 
   <div class="learned">
     <h4>🧠 Live Insights</h4>
-    <h5>📬 "Add numbers for pub/sub, SQS and Flink"</h5>
-    <ul><li>Not in the explanation yet.  SQS standard: nearly unlimited throughput. SQS FIFO: 300 messages/s, 3,000 with batching (high-throughput mode goes much higher). Kinesis: 1 MB/s or 1,000 records/s in, per shard. Redis pub/sub: fire and forget, nothing stored; same 100k-ops order as Redis. Flink: no single number; it scales with parallelism.</li></ul>
-    <h5>📅 "How old are these numbers?"</h5>
-    <ul><li>To stay current, watch what the big cloud providers release.</li>
-    <li>ARPAD posted a Gemini summary of what changed. ⚠️ It's AI output with no links. Confirmed: Redis 6 (2020) added I/O threads; Kafka KRaft lifts the partition limit; general-purpose EC2 now reaches 192 vCPUs and 768 GiB. The rest (Valkey/Redis ops figures, M9g) is unconfirmed.</li></ul>
-    <h5>🧠 "24 TB of RAM exists, so why stop Redis at 1 TB?"</h5>
-    <ul><li>No strict rule; big instances are harder to back up, copy and recover. Redis is single-threaded, so it runs out of CPU first (Dragonfly uses many threads).</li>
-    <li>The maths: backing up 1 TB at 160 MB/s takes about 6,250 s, almost 2 hours.</li></ul>
+    <h5>📬 "What throughput should I quote for queues and streams?"</h5>
+    <ul><li><b>Amazon SQS Standard:</b> AWS describes a very high, nearly unlimited number of API calls per second per action. <b>SQS FIFO:</b> the default mode is limited to 300 transactions/s per API action per partition; batching can deliver up to 3,000 messages/s per API action in that mode. High-throughput FIFO has higher, Region-dependent quotas and depends on message-group distribution. Always check the current quota for the target Region and queue mode. <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html" target="_blank" rel="noopener">AWS SQS throughput quotas</a>.</li>
+    <li><b>Amazon Kinesis Data Streams:</b> a provisioned shard supports up to 1 MB/s and 1,000 records/s for writes; on-demand streams manage capacity differently. Hot partition keys can still throttle a shard. <a href="https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html" target="_blank" rel="noopener">AWS Kinesis quotas</a>.</li>
+    <li><b>Redis Pub/Sub:</b> there is no universal ops/s figure. Messages are at-most-once and are not persisted; actual throughput depends on payload size, subscriber fan-out, network and deployment. <a href="https://redis.io/docs/latest/develop/pubsub/" target="_blank" rel="noopener">Redis Pub/Sub delivery semantics</a>.</li>
+    <li><b>Apache Flink:</b> there is no fixed product-wide throughput number. Parallelism is configured across operators, and throughput depends on the source, transformations, state, checkpoints, sink and available resources. <a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/execution/parallel/" target="_blank" rel="noopener">Flink parallel execution</a>.</li></ul>
+    <h5>📅 "How should I use capacity numbers in an interview?"</h5>
+    <ul><li>Treat vendor quotas as configuration-specific limits, not universal performance promises. Check the selected Region, capacity mode and service version. For a real design, estimate required throughput and validate it with a representative load test.</li></ul>
+    <h5>🧠 "Is there a 1 TB limit for Redis?"</h5>
+    <ul><li>There is no universal 1 TB cutoff. Practical size depends on available memory, deployment or service tier, replication, persistence, backup and recovery requirements, and cost. Large datasets may need partitioning across nodes.</li>
+    <li>At a sustained 160 MB/s, copying 1 TB (decimal) would take about 6,250 seconds, or 1.7 hours, before protocol and operational overhead. This is an illustration, not a guaranteed backup rate.</li></ul>
     <h5>🚀 "100k or 1M ops/s for Redis?"</h5>
-    <ul><li>Up to 1M with small values and the right setup; in an interview use the 100k order. How much headroom to leave? The recommended triggers sit at 70–80%: that gap is the headroom for spikes, failover and p99.</li>
-    <li>"Why does a Kafka broker do 1M/s but Redis 100k?"  Kafka appends messages in big batches to a log on disk, written in order and served from the OS's memory; Redis handles one command per network round trip on one thread. Redis with pipelining (many commands per trip) also goes much higher.</li></ul>
+    <ul><li>Neither is a universal capacity promise. Results vary with command mix, value size, client count, pipelining, network, persistence and replication. Benchmark the workload you expect and watch tail latency; do not use one generic ops/s figure as an SLA. <a href="https://redis.io/docs/latest/management/optimization/benchmarks/" target="_blank" rel="noopener">Redis benchmarking guidance</a>.</li>
+    <li>Pipelining sends multiple commands without waiting for each reply, reducing round-trip and socket overhead. It can raise throughput substantially, but the server queues replies, so use bounded batches. <a href="https://redis.io/docs/latest/manual/pipelining/" target="_blank" rel="noopener">Redis pipelining</a>.</li></ul>
     <h5>🔁 "Give an example of a queue in a synchronous flow"</h5>
     <ul><li>Still rare, but growing; linked RabbitMQ's RPC tutorial (the picture in ① 📬). Some teams use these blocking calls between services; useful when the work needs a slow external service.</li></ul>
     <h5>🗃️ "When should high writes push me to Cassandra?"</h5>
@@ -6313,7 +6316,7 @@ GROUP BY p.id;</pre>
     <div class="k-red"><b>🏦 Strong consistency needed</b><div class="chk">Payments, inventory: stale data causes real damage</div><div class="chk">→ still possible, with aggressive invalidation and short TTLs</div></div>
     <div class="k-red"><b>✏️ Real-time collaboration</b><div class="chk">Google Docs: every keystroke must show at once</div><div class="chk">→ caching actively hurts; you need real-time updates instead</div></div>
   </div>
-  <div class="info"><b>ℹ️ Note</b> Read scaling is about <b>reducing database load</b>, not only speed. If the database copes fine but you need lower latency, that's a different problem: edge computing (run code at CDN locations) or service mesh tuning (faster service-to-service calls) (Evan King, in the comments).</div>
+  <div class="info"><b>ℹ️ Note</b> Read scaling is about <b>reducing database load</b>, not only speed. If database load is healthy but end-to-end latency is still high, measure the critical path: network distance, application work and service-to-service hops may be the real bottlenecks. Adding read replicas will not fix those by itself.</div>
   <p class="ana">📚 Don't stack bestsellers at the desk of a library nobody visits, or of a library where every book is rewritten hourly. </p>
   <p class="bridge">🔚 Cache what many people read and rarely changes; keep what must be exact on the database. The next card is what interviewers ask once you've said "cache".</p>
 </section>
