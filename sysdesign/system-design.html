@@ -2695,7 +2695,7 @@ await fetch&#40;url, {
       <li>Natural keys: user + order id for a payment; the unique email for sign-up (handle the unique-constraint error by returning the existing user).</li>
       <li>❓ Left open: who generates the keys, and how to stop collisions or forged keys. The user + date example is deliberately simple.</li></ul>
     <h5>⚖️ Flagged opinion</h5>
-    <ul><li>One engineer says circuit breakers are talked about more than used between microservices. It's an opinion, and the interview guidance stands.</li></ul>
+    <ul><li>Circuit breakers are useful when a slow or failing downstream dependency can cause cascading failures. They are not mandatory on every microservice call; use them with timeouts, bounded retries and idempotency where failure isolation is needed.</li></ul>
   </div>
 </section>
 
@@ -5302,7 +5302,7 @@ function owner(key) {
     <ul><li>Roughly, but not always. Replicas for availability can be sync or async.</li>
     <li>Quorums are the middle way: keep N copies, write to W of them and read from R. If R + W &gt; N, every read includes a copy with the latest write (Cassandra's QUORUM). Read repair fixes stale copies as they're read. </li></ul>
     <h5>🔗 "The Sharding lesson called 2PC fragile; here it 'guarantees consistency'?"</h5>
-    <ul><li>Both are true: it keeps stores in step by blocking, and blocking is the fragility (see the fact-check above). Distributed transactions are about writing atomically across stores (ACID), more than about replica reads. What 2PC is: the <a href="#sd-shard-challenges--maintaining-consistency">2PC animation in Sharding ②</a>.</li></ul>
+    <ul><li>Both are true: it keeps stores in step by blocking, and blocking is the fragility (see the Live Insights above). Distributed transactions are about writing atomically across stores (ACID), more than about replica reads. What 2PC is: the <a href="#sd-shard-challenges--maintaining-consistency">2PC animation in Sharding ②</a>.</li></ul>
     <h5>🧭 "Should CAP really come first?" (a dissent)</h5>
     <ul><li>"A seat can't be sold twice" is a product rule. On one database with an async backup, an atomic conditional write enforces it, and no partition forces a CAP choice. CAP matters only once your design has copies serving the same data.</li>
     <li>Take: both are right. Ask "consistency or availability?" early , but phrase it as the product rule ("never double-book"), then pick the design that keeps it. </li></ul>
@@ -5314,9 +5314,9 @@ function owner(key) {
     <h5>🔗 Causal consistency, in real life</h5>
     <ul><li>Group chats: nobody sees "I do!" before "Who wants pizza?". Code review: a comment never shows before the commit it's about. Behind it: Lamport's "happened-before".</li>
     <li>⚠️ Not the "last laptop" example: selling the last item needs <b>strong</b> consistency, not causal.</li></ul>
-    <h5>✏️ Quiz and wording</h5>
-    <ul><li>"Ticket booking should prioritize availability" is <b>false</b>: booking needs consistency, even if browsing stays available (qiong yu found it vague).</li>
-    <li>An event's location changes: a few seconds of eventual consistency is still fine. Mixing CP and AP per field or feature is normal. Shortcuts: money or a booking → consistency (Arin, Rocktim).</li></ul>
+    <h5>✏️ Feature-specific consistency choices</h5>
+    <ul><li>Booking a seat requires a consistency invariant to prevent double booking; browsing event details can tolerate slightly stale reads.</li>
+    <li>An event's location can tolerate a few seconds of eventual consistency. Choose consistency per feature: money and reservations need strong correctness; feeds and location updates may tolerate brief staleness.</li></ul>
   </div>
 </section>
 
@@ -5768,40 +5768,40 @@ function owner(key) {
 
   <div class="learned">
     <h4>🧠 Live Insights</h4>
-    <h5>🤖 "Add a pattern for GenAI / LLM products"</h5>
-    <ul><li>Evals, golden data sets, prompt engineering, RAG, third-party APIs. That overlaps with the ML design interview, and the field changes every 3–4 months.</li></ul>
-    <h5>🔀 "Add CQRS"</h5>
+    <h5>🤖 GenAI and LLM system patterns</h5>
+    <ul><li>Common building blocks include evaluations, golden datasets, prompt/version management, retrieval-augmented generation (RAG), vector search and third-party model APIs. Treat model quality, latency, cost, safety and fallback behavior as explicit requirements.</li></ul>
+    <h5>🔀 CQRS and its trade-offs</h5>
     <ul><li> Command Query Responsibility Segregation: one model for writes, a separate one for reads (say, writes go to Postgres, and a search index built from them via CDC serves the reads).</li>
-    <li>Great, but few real uses (linked Martin Fowler's note). Another saw it removed once its author left, because it added upkeep without solving a real problem. it's asked often, along with Saga and 2PC.</li></ul>
-    <h5>⏱️ Temporal fans</h5>
-    <ul><li>Temporal is used a lot in production for durable workflows.</li>
-    <li>"Which engine guarantees exactly-once?" see the fact-check in ② 🔗. Kafka or Flink for multi-step jobs? Temporal is the standard for multi-step work with state; Flink is for always-on streaming; adding state and steps to Kafka means rebuilding Temporal.</li></ul>
-    <h5>📬 "Kafka vs SQS is about throughput, not replay"</h5>
-    <ul><li>Kafka keeps a log you can replay. SQS can resend failed messages from its dead letter queue. Abhi's point: choose by throughput and ordering needs.</li>
-    <li> SQS FIFO: 300 messages/s per API action, 3,000 with batching, and much more in high-throughput mode. Moving messages from the DLQ back to the queue is now built into SQS (DLQ redrive), with no Lambda needed.</li></ul>
-    <h5>🧩 "Missing patterns?"</h5>
-    <ul><li>"Don't lose messages" (outbox pattern + CDC) and "don't duplicate messages" (dedup + idempotency keys). Video processing is another: Multi-Step + Long-Running Tasks + Large Blobs combined.</li>
-    <li>"Why a database in the job pattern?" To track each job's state: idempotency, re-queuing failed runs, and reporting.</li></ul>
-    <h5>🚪 "Aren't the load balancer and API gateway single points of failure?"</h5>
-    <ul><li>They're redundant too. <code>dig hellointerview.com</code> returns 4 IPs; the client picks one, which spreads load before any load balancer. AWS API Gateway includes its own load balancing; a self-built gateway may need a "load balancer sandwich" (LB → gateway → LB per service). His advice: don't stress about the boxes unless you're asked for detail.</li>
-    <li>core2extremist: managed load balancers (AWS ELB) are highly available, and gateways run stateless. Draw "LB + gateway" as one box; the interesting parts come later.</li></ul>
+    <li>CQRS separates read and write models when they need different shapes or scaling. It adds projections, eventual consistency and operational overhead; use it only when those trade-offs solve a real requirement.</li></ul>
+    <h5>⏱️ Durable workflows versus stream processing</h5>
+    <ul><li>Temporal is a workflow engine for durable, stateful orchestration; Flink is a stream processor for continuous event processing.</li>
+    <li>Exactly-once claims depend on the source, sink and transaction boundary. Verify end-to-end semantics rather than attributing them to one engine. Kafka is a retained log/transport, not a workflow engine.</li></ul>
+    <h5>📬 Kafka and SQS: retained log versus work queue</h5>
+    <ul><li>Kafka retains a partition log for its configured retention period; consumer groups track offsets and can replay within that window. SQS is a work queue: messages are deleted after successful processing; DLQ redrive reprocesses failed messages, not the full event history. Choose by retention and replay, ordering, delivery semantics, consumer fan-out, throughput and operational ownership—not throughput alone.</li>
+    <li> SQS FIFO default throughput is 300 transactions/s per API action per partition; batching can deliver up to 3,000 messages/s in that mode. High-throughput quotas vary by Region and configuration. Moving messages from the DLQ back to the queue is now built into SQS (DLQ redrive), with no Lambda needed.</li></ul>
+    <h5>🧩 Outbox, idempotency and job state</h5>
+    <ul><li>The outbox pattern plus CDC prevents a database write and event publish from diverging; idempotent consumers handle redelivery safely. Video processing can combine multi-step workflows, long-running tasks and large blobs.</li>
+    <li>Track job state explicitly for idempotency, retrying failed runs and reporting; queue depth alone does not prove completion.</li></ul>
+    <h5>🚪 Load balancers and API gateways as failure domains</h5>
+    <ul><li>Managed load balancers and API gateways are deployed as highly available services, but their exact failure domains depend on provider and configuration. A self-managed gateway needs multiple instances behind a load balancer. When availability matters, draw the gateway and load-balancing layers explicitly and identify their zones, dependencies and failover behavior.</li>
+    <li>Managed load balancers and API gateways are deployed as highly available services, but their exact failure domains depend on provider and configuration. A self-managed gateway needs multiple instances behind a load balancer.</li></ul>
     <h5>🏁 Contention vs race condition</h5>
     <ul><li>Contention is competition for the same resource. A race condition is the bug that happens when that competition isn't coordinated: a result of contention, not a type of it.</li>
     <li>"What's queue-based serialization?" Put every request in one line. Two ₹100 transfers from an account holding ₹100: in a queue, the first passes the balance check, and the second fails it.</li></ul>
-    <h5>📡 "When polling, SSE or WebSockets?"</h5>
+    <h5>📡 Choosing polling, SSE or WebSockets</h5>
     <ul><li> Polling: updates every few seconds are fine (order status). SSE: the server streams, and the client only listens (live scores, LLM tokens). WebSockets: both sides talk all the time (chat, multiplayer games, shared editing). Details: <a href="#sd-net-realtime">Networking: Real-time</a>.</li></ul>
-    <h5>⏳ "A task takes 3 seconds: sync or async?"</h5>
+    <h5>⏳ Choosing synchronous versus asynchronous work</h5>
     <ul><li>Weighing the trade-off is the signal interviewers want.  Go async when the work could pass a timeout (AWS API Gateway stops waiting at 29 s by default), needs retries, or the user doesn't need the result to carry on. Otherwise stay sync.</li>
     <li>"Queue in the high-level design, or later?" If the requirements already say the task takes minutes (transcoding), draw the queue straight away. If not, start sync and bring it in during the deep dive.</li></ul>
-    <h5>🔁 "With Kafka, won't another worker grab a job that's half done?"</h5>
-    <ul><li> No. In a consumer group, each partition is read by only one worker at a time. The worker commits its position (offset) as it goes; if it crashes, another worker takes over the partition and resumes from the last commit.</li></ul>
-    <h5>🧱 "Why split two stages into two services?"</h5>
+    <h5>🔁 Kafka consumer-group ownership and offset commits</h5>
+    <ul><li> One consumer in a group owns a partition at a time. If it fails before committing an offset, another consumer can resume from the last committed offset and process some records again. Make consumers idempotent; Kafka does not provide per-message locks like a work queue.</li></ul>
+    <h5>🧱 When pipeline stages need separate services</h5>
     <ul><li>They don't have to be, but they often scale differently. A vector database that finds candidates is stateful and needs lots of RAM; an ML ranker needs GPUs but is stateless and scales easily.</li></ul>
-    <h5>🌀 "Sharding is vertical, partitioning is horizontal?"</h5>
+    <h5>🌀 Sharding and vertical partitioning</h5>
     <ul><li> The other way round. Sharding = horizontal partitioning: rows spread over several servers, by a shard (partition) key. Vertical partitioning = splitting by columns or tables (<a href="#sd-shard-what--first-what-is-partitioning">Sharding ①</a>).</li></ul>
-    <h5>💭 Is this page useful?</h5>
-    <ul><li>Some found it a list of random terms and prefer the pattern lessons themselves. Others call it a great recap once you've done the deep dives. More detail helps it tell a story on its own.</li>
-    <li>Take: use it as the map. Each pattern gets its own lesson next, starting with Scaling Reads.</li></ul>
+    <h5>🗺️ How to use the pattern map</h5>
+     <ul><li>Use this section to identify the pattern that fits the requirement, then open its lesson for implementation details, trade-offs and failure modes.</li>
+     <li>Start with Scaling Reads, then follow the links to the relevant deep dives.</li></ul>
   </div>
 </section>
 
@@ -8103,7 +8103,7 @@ document.querySelectorAll('.term').forEach(t => {
     if (words) {
       const notes = searchNotes(ws)
       body.appendChild(el('div', 'sr-group', `📍 In the explanation · ${notes.length}${notes.length === 40 ? '+' : ''}`))
-      if (!notes.length) body.appendChild(el('p', 'gl-empty', 'Not in the explanation yet.'))
+      if (!notes.length) body.appendChild(el('p', 'gl-empty', 'No extra note yet.'))
       notes.forEach(h => {
         const b = el('button', 'gl-item sr-item'); b.type = 'button'
         const t = el('span', 'sr-t'); t.innerHTML = ICON[h.lvl] + mark(h.lvl < 4 ? h.text : snippet(h.text, ws[0]), ws); b.appendChild(t)
