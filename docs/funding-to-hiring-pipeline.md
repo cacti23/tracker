@@ -13,6 +13,12 @@ The pipeline has two separate signals:
 
 Only the second signal may enter the automated Jobs feed.
 
+## Automation note (5 December 2026)
+
+The `verify-candidate-boards` workflow now also runs on a six-hour schedule, and its PR step no longer fails the run when GitHub refuses Actions-originated pull request creation (the repository-level "Allow GitHub Actions to create and approve pull requests" gate). The verification report is still committed to a fresh branch and pushed; if PR creation is refused, the branch just needs a manual PR. A `GH_PAT` repository secret (classic PAT with repo scope) makes the `GITHUB_TOKEN` substitution `${{ secrets.GH_PAT || github.token }}` open PRs automatically.
+
+Same-day watchlist and feed fixes: ten AI-company boards pointed at dead ATS tokens (all HTTP 404) were corrected to their live boards — OpenAI and Cohere/Perplexity/Fireworks/Modal/Pinecone/Runway on Ashby, Scale AI and Inflection AI on Greenhouse — and DeepMind, Hugging Face and Replicate were retired from the watchlist until a supported ATS board is re-verified (they have no public Greenhouse/Lever/Ashby board). Thirty-nine further candidate boards that returned HTTP 200 with India-target roles (Backblaze, Samsara, ClickHouse, DoorDash India, …) were added the same way `verify-boards` adds them, taking the watchlist from 93 to 129 companies, all responding at the last check. The feed cap now reserves 100 of its 500 slots for worldwide leads so India roles alone cannot empty the verify bucket, and the YourStory funding feed is read at `https://yourstory.com/feed` (the trailing-slash URL returns a 403 bot wall).
+
 ## Phase 1 — Source research and validation
 
 The selected five publishers balance global coverage with India-specific depth. This is a practical shortlist for the Tracker's India-first job search, not a claim that these are the only reputable publishers.

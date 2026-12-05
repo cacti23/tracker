@@ -74,6 +74,15 @@ test('funding refresh is daily and the full test workflow runs on PRs without pu
  assert.ok(workflow.includes('gh pr create'))
  assert.ok(!workflow.includes('git push origin main'))
 })
+test('the committed funding snapshot keeps source health in step with the five-source schema', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const ROOT = path.join(__dirname, '..')
+  const snapshot = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'funding-leads.json'), 'utf8'))
+  assert.equal(snapshot.sourceCount, FEEDS.length)
+  assert.equal(snapshot.sources.length, FEEDS.length, 'source health must carry one row per configured publisher, not an empty list')
+  for (const row of snapshot.sources) assert.ok(row.source && typeof row.ok === 'boolean', 'every source-health row needs a name and an ok flag')
+})
 test('funding leads are deduplicated and newest-first',()=>{
  const a={url:'https://techcrunch.com/a?utm_source=feed',publishedAt:'2026-12-01T00:00:00.000Z'},b={url:'https://techcrunch.com/b',publishedAt:'2026-12-03T00:00:00.000Z'}
  const result=build([a,b,a])
