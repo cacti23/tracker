@@ -55,18 +55,18 @@ The notes counterpart to `factcheck/`. It answers "did the card faithfully carry
 
 ### Drill
 
-- Click ⚡ on a card or section; the page copies `drillPrompt` (`system-design.html` line 8476) with the section name, anchor and link.
+- Click ⚡ on a card or section; the page copies `drillPrompt` with the section name and link, plus the notes themselves as plain text (`📄 NOTES … 📄 END OF NOTES`). The thread reads that block, never the 1 MB page.
 - The thread reads `sd-drill-bank.md` first: due rows, scoreboard, ledger.
 - Saves: cards, `sd-drill-bank.md`, `drills/ledger.md`, `drills/learned.md`, the drill log, the scoreboard.
-- Then runs `python3 scripts/tracker.py`, commits and pushes.
+- Saves once per round (Rapid, Recall, Connect, each Chain) or on "stop"/"save", then runs `python3 scripts/tracker.py`, commits and pushes. Between saves the grades stay in the chat.
 
 ### Quiz
 
-- Click 🧠; the page copies `quizPrompt` (`system-design.html` line 8346).
+- Click 🧠; the page copies `quizPrompt` plus the same `📄 NOTES` block.
 - The thread reads `sd-question-bank.md` and the section's cards.
 - Part A: 20 quick checks in 4 batches. Part B: 5 deep questions, one at a time.
 - Saves every question as a card in `drills/questions/<section>.md` (`Quiz N · Quick N` or `Quiz N · Deep N`), then updates `sd-question-bank.md` with the concept-level notes.
-- Then runs `python3 scripts/tracker.py`, commits and pushes.
+- Saves twice (after Part A, after Part B) or on "stop"/"save", then runs `python3 scripts/tracker.py`, commits and pushes.
 
 ### Save
 
