@@ -62,3 +62,7 @@ Single-context: `GLOSSARY.md` at the repo root and ADRs in `docs/adr/`. See `doc
 ### System design pipeline
 
 The lesson → notes → drill/quiz → cards → review flow is mapped in `docs/agents/sd-pipeline.md`. Read it before changing `sysdesign/` prompts, the private question repo's card shape, or the dashboard. Pipeline vocabulary is in `GLOSSARY.md`.
+
+### Jobs pipeline
+
+The discover → verify → watchlist → fetch → feed → today → apply flow is mapped in `docs/agents/jobs-pipeline.md`, with the target (SDE2/SDE3; 🇮🇳 remote India, 🏢 India office, 🌍 truly global only) and the fetch filters. Read it before changing `scripts/fetch-jobs.js`, `jobs/watchlist.json` or the jobs workflows.

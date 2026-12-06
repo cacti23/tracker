@@ -1,0 +1,68 @@
+# Jobs pipeline
+
+The path a job opening takes from a company's hiring system to an application in 📋 My applications.
+
+This file maps **what exists today** (audited 2026-12-06). Proposed changes live under [Gaps](#gaps-and-candidates); open items there are not built.
+
+🎯 **Target, never changes:** SDE2/SDE3 software roles (Google L3/L4 level) that are 🇮🇳 Remote India, 🏢 India on-site/hybrid, or 🌍 truly remote worldwide. Never US/EU/other-country-locked.
+
+## The flow
+
+```text
+Discover companies → Verify board → Watchlist → Fetch (every ~3 h) → Feed → Today → Save → Apply → Follow up
+   (Cline + AI Studio)   (API 200 +      (129)      (GitHub Action)     (≤500)  (daily 15 min)  (localStorage + gist)
+                          India role)
+```
+
+Analogy 🎣: the **watchlist** is the list of ponds, the **fetcher** is the net you throw every 3 hours, the **filters** are the mesh size (only SDE2/SDE3 fish from Indian or global waters), and **Today** is the bucket you actually cook from each morning.
+
+## Stages
+
+| # | Stage | What happens | Input → output | Where it lives |
+|---|---|---|---|---|
+| 1 | **Discover** | Find new companies that hire engineers in India on Greenhouse, Lever or Ashby. | AI Studio search → candidate rows | `.clinerules/workflows/find-companies.md` (Cline), `jobs/candidate-boards.json` |
+| 2 | **Verify board** | Call the ATS public API; keep only HTTP 200 boards with at least one India target role. | Candidate → ADD/DROP | Cline step 3, or Actions → `verify-candidate-boards` (manual) → `jobs/verified-candidates.md` |
+| 3 | **Watchlist** | Approved boards, one line each. | Verified rows → `{name, ats, token, verifiedOn}` | `jobs/watchlist.json`, review log `jobs/watchlist-review.md` |
+| 4 | **Fetch** | Read every watched board, normalise, filter by role, level and location, rank, cap. | Watchlist → `feed.json` + `feed.xml` (RSS) | `scripts/fetch-jobs.js`, `.github/workflows/jobs-feed.yml` |
+| 5 | **Feed** | Browse all kept roles with where/role/freshness filters; 🆕 marks roles new since the last visit. | `feed.json` → table | `jobs/feed.html` + `feed.js` |
+| 6 | **Today** | Daily start: new India roles (last 3 days), follow-ups due, saved-not-applied. | Feed + applications → 3 lists | `jobs/today.html` + `today.js` |
+| 7 | **Save / Apply / Follow up** | ＋ Save copies a role into the tracker; status moves 🔖 Saved → applied → interview → offer/rejected. | Role → application record | `jobs/applications.html` + `applications.js`, key `jobs-applications-v1` (synced) |
+
+Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites by tier), `jobs/tools.html` (search builder, link checker, 📍 location reader), `jobs/companies.html` (company directory + 💰 funding signals), `jobs/apply.html` / `toolkit.html`, `jobs/inventory.html` (saved company URLs).
+
+### Fetch filters (stage 4)
+
+1. **Role** (`roleFit`): engineering titles only; manager, sales, recruiter, DevRel, intern and similar are dropped.
+2. **Level** (`levelFit`): Staff, Principal, Distinguished, Fellow, Architect, Head of, VP, new grad, graduate, apprentice, trainee are dropped. Senior, Lead, MTS and plain titles stay.
+3. **Location** (`readLocation` in `jobs/tools.js`): India + remote → `in`; India place → `on`; another country/region named → dropped. A worldwide lead (`ww`) must name **no place at all**, only global words (Remote, Global, Worldwide, Anywhere, APAC) — `globalOnly`.
+4. **Rank + cap**: India remote, then India office, then worldwide; newest first inside each; 500 max with up to 100 slots kept for worldwide leads.
+5. A transient ATS failure (timeout, 429, 5xx) keeps that company's last-known jobs for one cycle, marked ⚠.
+
+### Schedules (GitHub free tier)
+
+| Workflow | Trigger | Writes | Notes |
+|---|---|---|---|
+| `jobs-feed` | cron every 3 h + 30-min fallback | commits `feed.json`/`feed.xml` to `main` → Vercel redeploys | GitHub delays crons; real gap is ~3-5 h (checked 2026-12-06). |
+| `verify-candidate-boards` | manual only | opens a PR with `verified-candidates.md` | Was every 6 h until 2026-12-06; it opened a new PR each run with only timestamp changes. |
+| `funding-discovery` | daily 05:23 UTC | force-pushes `automation/funding-discovery` and opens/updates one PR | Companies page shows the funding list from `main`, so it is only as fresh as the last merged PR. |
+
+## Is it worth it? (2026-12-06 audit)
+
+- ✅ **Fresh and alive:** 129 boards, ~1 failing; runs every 3-5 h; 112 of 500 roles posted in the last 7 days.
+- ✅ **Real source:** roles come straight from employers' ATS, so no reposts or fake listings.
+- ❌ **Worldwide bucket was noise:** all 100 shown 🌍 leads were country-locked ("San Francisco · Remote", "Remote - Colombia", "Spain (Remote)"). Fixed: `globalOnly`; 100 → 4 real global roles on the same data.
+- ❌ **Level mismatch:** 142 of 500 roles were Staff/Principal/Architect-level, above the SDE2/SDE3 target. Fixed: `levelFit`. It also frees cap room: 733 India roles passed the old filters but only 400 fit under the cap.
+- ❌ **Discovery has run dry:** the 537 candidate names produce 310 live boards and **0** new India-hiring boards not already watched. More guessing of tokens will not help; new companies need a new source (see Gaps).
+- ⚠ **Unknown usage:** whether roles are saved and applied lives only in the browser, so the pipeline cannot see its own outcome.
+
+## Gaps and candidates
+
+| Gap | Status |
+|---|---|
+| 🌍 bucket full of US/EU-locked roles | ✅ fixed 2026-12-06 (`globalOnly`) |
+| Staff+/new-grad roles in the feed | ✅ fixed 2026-12-06 (`levelFit`) |
+| verify-boards PR every 6 h | ✅ fixed 2026-12-06 (manual only) |
+| Funding signals stale unless the daily PR is merged | open: decide merge-to-main, stop, or keep PR |
+| Many big India employers use Workday/own sites (Razorpay, Swiggy, PhonePe, Flipkart…) and can't be watched | candidate: Workday/SmartRecruiters readers, or keep them as manual links in `companies.html` |
+| No weekly outcome number (saved / applied / replies) | candidate: a small counter on Today from `jobs-applications-v1` |
+| 9 jobs pages; the daily loop uses 3 (Today, Feed, Applications) | candidate: fold side pages behind one "Reference" link |
