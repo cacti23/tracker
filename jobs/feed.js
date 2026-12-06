@@ -128,6 +128,6 @@
     saveJob(job);render()
   })
   try{state.lastVisit=localStorage.getItem(SEEN_KEY)}catch{}
-  window.fetch('feed.json',{cache:'no-store'}).then(r=>r.json()).then(f=>{state.feed=f;render();try{localStorage.setItem(SEEN_KEY,new Date().toISOString())}catch{}}).catch(()=>{document.getElementById('feed').innerHTML='<p class="none">Could not load the feed. Check your connection and reload.</p>'})
+  window.fetch('feed.json',{cache:'no-cache'}).then(r=>r.json()).then(f=>{state.feed=f;render();try{localStorage.setItem(SEEN_KEY,new Date().toISOString())}catch{}}).catch(()=>{document.getElementById('feed').innerHTML='<p class="none">Could not load the feed. Check your connection and reload.</p>'})
   window.__feed={ago,ageDays,roleCategory,effectiveWhere,savedJobs,state,render}
 })()

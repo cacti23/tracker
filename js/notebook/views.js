@@ -77,15 +77,15 @@ const EMBEDS = {
   // Owner only: the page reads the questions from the private repo cacti23/sd-quiz-private.
   myquestions: { view: 'view-page',  frame: 'page-frame',    title: '🔒 My questions', src: 'sysdesign/my-questions.html' },
   howto:      { view: 'view-page',    frame: 'page-frame',    title: '📖 How to use Interview Prep Hub', src: 'dsa/how-to-use.html' },
-  jobs:       { view: 'view-page',    frame: 'page-frame',    title: '🏢 Company Directory', src: 'jobs/companies.html', hub: 'jobs' },
-  applications: { view: 'view-page',  frame: 'page-frame',    title: '📋 My applications', src: 'jobs/applications.html', hub: 'jobs' },
-  jobtoday:   { view: 'view-page',    frame: 'page-frame',    title: '☀️ Today',        src: 'jobs/today.html', hub: 'jobs' },
-  jobfeed:    { view: 'view-page',    frame: 'page-frame',    title: '📡 Fresh feed',   src: 'jobs/feed.html', hub: 'jobs' },
-  jobtools:   { view: 'view-page',    frame: 'page-frame',    title: '🧰 Job Toolkit',  src: 'jobs/toolkit.html', hub: 'jobs' },
-  jobtoolkit: { view: 'view-page',    frame: 'page-frame',    title: '🧰 Job Toolkit',  src: 'jobs/toolkit.html', hub: 'jobs' },
-  apply:      { view: 'view-page',    frame: 'page-frame',    title: '🧰 Job Toolkit',  src: 'jobs/toolkit.html', hub: 'jobs' },
-  companies:  { view: 'view-page',    frame: 'page-frame',    title: '🏢 Hires in India', src: 'jobs/companies.html', hub: 'jobs' },
-  inventory:  { view: 'view-page',    frame: 'page-frame',    title: '🏢 Company Directory', src: 'jobs/companies.html', hub: 'jobs' },
+  jobs:       { view: 'view-jobs',    frame: 'jobs-frame',    title: '🏢 Company Directory', src: 'jobs/companies.html', hub: 'jobs' },
+  applications: { view: 'view-jobs',  frame: 'jobs-frame',    title: '📋 My applications', src: 'jobs/applications.html', hub: 'jobs' },
+  jobtoday:   { view: 'view-jobs',    frame: 'jobs-frame',    title: '☀️ Today',        src: 'jobs/today.html', hub: 'jobs' },
+  jobfeed:    { view: 'view-jobs',    frame: 'jobs-frame',    title: '📡 Fresh feed',   src: 'jobs/feed.html', hub: 'jobs' },
+  jobtools:   { view: 'view-jobs',    frame: 'jobs-frame',    title: '🧰 Job Toolkit',  src: 'jobs/toolkit.html', hub: 'jobs' },
+  jobtoolkit: { view: 'view-jobs',    frame: 'jobs-frame',    title: '🧰 Job Toolkit',  src: 'jobs/toolkit.html', hub: 'jobs' },
+  apply:      { view: 'view-jobs',    frame: 'jobs-frame',    title: '🧰 Job Toolkit',  src: 'jobs/toolkit.html', hub: 'jobs' },
+  companies:  { view: 'view-jobs',    frame: 'jobs-frame',    title: '🏢 Hires in India', src: 'jobs/companies.html', hub: 'jobs' },
+  inventory:  { view: 'view-jobs',    frame: 'jobs-frame',    title: '🏢 Company Directory', src: 'jobs/companies.html', hub: 'jobs' },
   sysdesign:  { view: 'view-sysdesign', frame: 'sysdesign-frame', title: '🏛️ System Design', src: 'sysdesign/system-design.html', hub: 'sd' },
 }
 for (const k of ['visuals', 'thoughts', 'jsbuiltins', 'howto']) EMBEDS[k].hub = 'dsa'
@@ -246,7 +246,38 @@ function loadEmbed(key) {
   // Study Sites sits in both notebooks and lists only that notebook's sites (Adi, 2026-11-26).
   // The hub goes in the hash, not a query, so the offline cache still finds the page.
   const src = key === 'sites' ? e.src + '#' + document.body.dataset.hubMode : e.src
-  if (frame.getAttribute('src') !== src) frame.setAttribute('src', src)
+  if (frame.getAttribute('src') !== src) _swapFrame(frame, src)
+}
+// A frame that already shows a page keeps painting it until the next one is ready, so the view
+// faded in on the OLD page and then jumped (flicker, Adi 2026-12-04). Hide it until the new page
+// loads. A first load stays visible: the page draws as it arrives, which is faster to read.
+function _swapFrame(frame, src) {
+  if (frame.getAttribute('src')) {
+    frame.classList.add('swapping')
+    const show = () => { clearTimeout(t); frame.classList.remove('swapping') }
+    const t = setTimeout(show, 2500)   // a slow network never leaves the pane blank for long
+    frame.addEventListener('load', show, { once: true })
+  }
+  frame.setAttribute('src', src)
+}
+
+// Warm the notebooks you use: after start-up, when the browser is idle, load the System Design
+// notes (~1 MB, slow to parse) and the last Jobs page in their hidden frames, so switching tabs
+// shows them at once. Only for tabs this device has opened before, so a DSA-only visitor pays nothing.
+function _warmFrames() {
+  let last = {}
+  try { last = JSON.parse(localStorage.getItem(HUB_LAST_VIEW_KEY) || '{}') || {} } catch {}
+  const warm = key => {
+    const e = EMBEDS[key]
+    const f = e && document.getElementById(e.frame)
+    if (f && !f.getAttribute('src')) f.setAttribute('src', e.src)
+  }
+  if (last.sd) warm('sysdesign')
+  if (last.jobs && EMBEDS[last.jobs]?.frame === 'jobs-frame') warm(last.jobs)
+}
+function _scheduleWarmFrames() {
+  const idle = window.requestIdleCallback || (fn => setTimeout(fn, 200))
+  setTimeout(() => idle(_warmFrames, { timeout: 4000 }), 1500)
 }
 
 // ─── STUDY SITE IN-PANE ──────────────────────────────────────────────────────
@@ -276,7 +307,7 @@ function openSite(site) {
 function _watchEmbedScroll(frame) {
   if (!frame || frame.dataset.scrollWatch) return
   frame.dataset.scrollWatch = '1'
-  frame.addEventListener('load', () => {
+  const watch = () => {
     // A new page starts at the top, so its bar must be visible (it stayed hidden after a tuck on the old page).
     document.body.classList.remove('header-tucked')
     let win
@@ -295,7 +326,10 @@ function _watchEmbedScroll(frame) {
       }
       last = y
     }, { passive: true })
-  })
+  }
+  frame.addEventListener('load', watch)
+  // Warmed in the background (_warmFrames): its page may have loaded before anyone watched it.
+  try { if (frame.getAttribute('src') && frame.contentDocument?.readyState === 'complete' && frame.contentWindow.location.href !== 'about:blank') watch() } catch {}
 }
 // An embedded page fills exactly one screen, so the shell around it never needs to scroll. But
 // scrollIntoView inside a frame also scrolls every box around the frame, overflow: hidden or not,

@@ -110,6 +110,17 @@ test('md escapes HTML from the repo text', () => {
   assert.doesNotMatch(card, /<b>shape/)
 })
 
+// Adi, 2026-12-05: answers showed links as raw text, headings as bold lines and code uncoloured.
+test('md: real links (http only), headings and language-tagged code', () => {
+  const html = MQ.md('## Why\n### Detail\nSee [Redis docs](https://redis.io/docs) or https://example.com/a?b=1&c=2.\n[bad](javascript:alert(1)) and `https://in.code`\n\n```sql\nSELECT 1;\n```')
+  assert.match(html, /<h4 class="h">Why<\/h4><h5 class="h">Detail<\/h5>/)
+  assert.match(html, /<a href="https:\/\/redis\.io\/docs" target="_blank" rel="noopener noreferrer">Redis docs<\/a>/)
+  assert.match(html, /<a href="https:\/\/example\.com\/a\?b=1&amp;c=2"[^>]*>https:\/\/example\.com\/a\?b=1&amp;c=2<\/a>\./, 'bare URL, trailing dot left out')
+  assert.doesNotMatch(html, /href="javascript/)
+  assert.match(html, /<code>https:\/\/in\.code<\/code>/, 'a URL inside code stays code')
+  assert.match(html, /<pre class="language-sql"><code class="language-sql">SELECT 1;<\/code><\/pre>/)
+})
+
 test('filters: section, redo pile, kind, grade, search', () => {
   const items = MQ.parseFile('example.md', FILE).items
   const base = { section: 'all', pile: 'all', kind: 'all', grade: 'all', q: '' }
@@ -228,7 +239,7 @@ test('practice results sync with the hub and hold no question text', () => {
   assert.match(read('js/notebook/main.js'), /'sd-quiz-practice-v1'/)
   assert.equal(MQ.PKEY, 'sd-quiz-practice-v1')
   const page = read('sysdesign/my-questions.html')
-  assert.match(page, /<script src="\.\.\/js\/dates\.js"><\/script>\s*<script src="my-questions.js">/)
+  assert.match(page, /<script src="\.\.\/js\/dates\.js"><\/script>\s*(<script src="\.\.\/vendor\/prism\/[^"]+"><\/script>\s*)*<script src="my-questions.js">/)
   for (const id of ['mq-topics', 'mq-topic-grid', 'mq-session', 'mq-start', 'mq-nav']) assert.match(page, new RegExp('id="' + id + '"'))
 })
 

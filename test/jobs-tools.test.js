@@ -75,10 +75,10 @@ test('search builder: newest-first links filtered to the chosen place and window
 test('Job Toolkit and Company Directory open in the Jobs notebook', () => {
   const { sandbox, getElement } = loadAppWithDom()
   evalIn(sandbox, "loadEmbed('jobtools')")
-  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/toolkit.html')
+  assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/toolkit.html')
   assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
   evalIn(sandbox, "loadEmbed('companies')")
-  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/companies.html')
+  assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/companies.html')
 })
 
 test('every company has an https careers link and an explicit location status, listed once', () => {

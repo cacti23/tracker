@@ -3,12 +3,12 @@
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 function showView(id) {
-  const embed = id === 'view-google' || id === 'view-papers' || id === 'view-visuals' || id === 'view-page' || id === 'view-sysdesign' || id === 'view-site'
+  const embed = id === 'view-google' || id === 'view-papers' || id === 'view-visuals' || id === 'view-page' || id === 'view-sysdesign' || id === 'view-jobs' || id === 'view-site'
   document.body.classList.toggle('embed-view', embed)
   document.body.classList.remove('header-tucked')
   // html has smooth scrolling; a scrolled page would shift the locked frame
   if (embed) { window.scrollTo({ top: 0, behavior: 'instant' }) }
-  const views = ['view-dashboard', 'view-recent', 'view-topic', 'view-search-results', 'view-google', 'view-papers', 'view-visuals', 'view-page', 'view-sysdesign', 'view-site']
+  const views = ['view-dashboard', 'view-recent', 'view-topic', 'view-search-results', 'view-google', 'view-papers', 'view-visuals', 'view-page', 'view-jobs', 'view-sysdesign', 'view-site']
   views.forEach(v => {
     const el = document.getElementById(v)
     if (v === id) {

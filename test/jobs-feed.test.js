@@ -173,12 +173,12 @@ test('Jobs sidebar entries restore hover titles and hide decorative icons from a
 test('Fresh feed opens in the Jobs notebook', () => {
   const { sandbox, getElement } = loadAppWithDom()
   evalIn(sandbox, "loadEmbed('jobfeed')")
-  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/feed.html')
+  assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/feed.html')
   assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
   evalIn(sandbox, "loadEmbed('companies')")
-  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/companies.html')
+  assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/companies.html')
   evalIn(sandbox, "loadEmbed('jobtoolkit')")
-  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/toolkit.html')
+  assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/toolkit.html')
 })
 
 test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async () => {

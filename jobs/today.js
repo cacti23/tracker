@@ -30,9 +30,11 @@
   function render() {
     const now = Date.now(), all = apps(), f = state.feed, today = LocalDate.key()
     const entries = Object.entries(all).filter(([, j]) => j && typeof j === 'object')
-    document.getElementById('t-updated').textContent = f && f.updated ? 'Feed checked ' + ageLabel(hoursAgo(f.updated, now)) + '.' : 'The feed has not loaded.'
+    document.getElementById('t-updated').textContent = f && f.updated ? 'Feed checked ' + ageLabel(hoursAgo(f.updated, now)) + '.' : f === null ? 'Checking the feed…' : 'The feed has not loaded.'
     const fresh = f && Array.isArray(f.jobs) ? newRoles(f, all, now) : []
-    section('t-new-body', fresh.map(({ j, h }) =>
+    // Follow-ups and saved jobs are local, so they show at once; only new roles wait for the feed.
+    if (f === null) document.getElementById('t-new-body').innerHTML = '<p class="none">⏳ Loading new roles…</p>'
+    else section('t-new-body', fresh.map(({ j, h }) =>
       '<li><b>' + esc(j.company) + '</b> · ' + link(j.url, j.title) + ' <span class="note">' + esc(j.location) + ' · ' + (j.where === 'in' ? '🇮🇳 Remote India' : '🏢 India on-site') + ' · ' + ageLabel(h) + '</span> ' +
       '<button type="button" class="btn quiet save-job" data-url="' + esc(j.url) + '">＋ Save</button></li>'), 'Nothing new in the last 3 days that you have not already saved. Check the 📡 Feed with a 7-day filter.')
     section('t-follow-body', entries.filter(([, j]) => j.followUp && j.followUp <= today && !TERMINAL.includes(j.status))
@@ -56,7 +58,9 @@
     const job = b && state.feed.jobs.find(x => x.url === b.dataset.url)
     if (job) { save(job); render() }
   })
-  window.fetch('feed.json', { cache: 'no-store' }).then(r => r.json()).then(f => { state.feed = f; render() })
-    .catch(() => { render(); document.getElementById('t-new-body').innerHTML = '<p class="none">Could not load the feed. Check your connection and reload.</p>' })
+  render()
+  // no-cache, not no-store: the browser asks "changed?" and gets a tiny 304 when the feed is the same.
+  window.fetch('feed.json', { cache: 'no-cache' }).then(r => r.json()).then(f => { state.feed = f; render() })
+    .catch(() => { state.feed = undefined; render(); document.getElementById('t-new-body').innerHTML = '<p class="none">Could not load the feed. Check your connection and reload.</p>' })
   window.__today = { newRoles, hoursAgo, save, apps }
 })()
