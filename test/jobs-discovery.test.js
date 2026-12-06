@@ -91,3 +91,11 @@ test('funding leads are deduplicated and newest-first',()=>{
  assert.equal(result.leads[1].url,'https://techcrunch.com/a')
  assert.equal(result.sourceCount,5)
 })
+test('verify-boards never opens PRs: add runs commit to main, report runs only log (Adi 2026-12-06)', () => {
+  const fs = require('node:fs'), path = require('node:path')
+  const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'verify-boards.yml'), 'utf8')
+  assert.ok(!/^\s+schedule:/m.test(wf), 'manual only')
+  assert.ok(!wf.includes('gh pr create'))
+  assert.ok(wf.includes('if: inputs.add'))
+  assert.ok(wf.includes('git push origin HEAD:main'))
+})

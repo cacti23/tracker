@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   verify:
@@ -31,9 +30,11 @@ jobs:
         run: node scripts/verify-boards.js
         env:
           ADD: ${{ inputs.add && '1' || '0' }}
-      - name: Commit report and optional watchlist additions on a new branch
-        env:
-          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+      # Adi 2026-12-06: no review PRs. A run with "add" ticked is worth keeping, so its verified
+      # boards (HTTP 200 + India target role) and report go straight to main. A report-only run
+      # just prints the table in the log.
+      - name: Commit verified watchlist additions to main
+        if: inputs.add
         run: |
           if git diff --quiet -- jobs/verified-candidates.md jobs/watchlist.json; then
             echo "No report or watchlist changes."
@@ -41,17 +42,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          branch="verify-boards-${GITHUB_RUN_ID}"
-          git switch -c "$branch"
           git add jobs/verified-candidates.md jobs/watchlist.json
-          git commit -m "jobs: report candidate board verification"
-          git push --set-upstream origin "$branch"
-          if gh pr create \
-            --base main \
-            --head "$branch" \
-            --title "jobs: verify candidate company boards" \
-            --body "Automated candidate-board verification. Review the generated report for exact ATS HTTP statuses and India-target job counts. Watchlist additions are included only when the manual workflow was run with add=true. No changes are merged automatically."; then
-            echo "Pull request opened for the verification report."
-          else
-            echo "::warning::GitHub Actions is not permitted to create pull requests in this repository (Settings → Actions → General → \"Allow GitHub Actions to create and approve pull requests\"). Branch '${branch}' was pushed; open the pull request from it manually."
-          fi
+          git commit -m "jobs: add verified candidate boards"
+          git pull --rebase origin main
+          git push origin HEAD:main

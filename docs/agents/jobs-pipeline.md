@@ -43,7 +43,7 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 | Workflow | Trigger | Writes | Notes |
 |---|---|---|---|
 | `jobs-feed` | cron every 3 h + 30-min fallback | commits `feed.json`/`feed.xml` to `main` → Vercel redeploys | GitHub delays crons; real gap is ~3-5 h (checked 2026-12-06). |
-| `verify-candidate-boards` | manual only | opens a PR with `verified-candidates.md` | Was every 6 h until 2026-12-06; it opened a new PR each run with only timestamp changes. |
+| `verify-candidate-boards` | manual only | with **add** ticked, commits new verified boards + report to `main`; without it, log only | Was every 6 h until 2026-12-06; it opened a new PR each run with only timestamp changes. |
 | `funding-discovery` | daily 05:23 UTC | commits `funding-leads.json` to `main` | Until 2026-12-06 it opened a review PR that was never merged, so the Companies page went stale. |
 
 ## Is it worth it? (2026-12-06 audit)
