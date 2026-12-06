@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Before _restoreView: a shared page (Paper Club, Study Sites) keeps the notebook it was opened in.
   try { setHubMode(localStorage.getItem(HUB_MODE_KEY)) } catch { setHubMode('dsa') }
   _restoreView()
+  _scheduleWarmFrames()
 })
 
 // Keep a backgrounded tab from clobbering a more-recently-active one: each tab only

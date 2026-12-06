@@ -16,11 +16,20 @@
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   }
-  // Inline marks on already-escaped text: `code`, **bold**, *italic*.
+  // Inline marks on already-escaped text: `code`, **bold**, *italic*, [links](https://…) and bare
+  // https:// URLs (they showed as raw text, Adi 2026-12-05). Code spans are cut out first, so a URL
+  // or a * inside code stays as written. Only http(s) links, so a card can never carry javascript:.
   function inline(s) {
-    return s.replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+    return s.split(/(`[^`]+`)/).map(function (part, i) {
+      if (i % 2) return '<code>' + part.slice(1, -1) + '</code>'
+      return part
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(^|[\s(])(https?:\/\/[^\s<)]*[^\s<).,;:!?])/g, function (m, text, href, pre, bare) {
+          return href ? '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + text + '</a>'
+            : pre + '<a href="' + bare + '" target="_blank" rel="noopener noreferrer">' + bare + '</a>'
+        })
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+    }).join('')
   }
   // A small Markdown subset, enough for the cards: paragraphs, lists, tables, quotes, code fences,
   // headings. Everything is escaped first, so the repo's text can never inject HTML.
@@ -29,9 +38,11 @@
     while (i < lines.length) {
       var l = lines[i]
       if (/^```/.test(l)) {
-        var code = []; i++
+        // The fence's language (```sql) lets Prism colour the block; an unknown name stays plain.
+        var lang = (l.slice(3).trim().match(/^[\w+-]+/) || [''])[0].toLowerCase(), code = []; i++
         while (i < lines.length && !/^```/.test(lines[i])) code.push(lines[i++])
-        i++; out.push('<pre>' + esc(code.join('\n')) + '</pre>'); continue
+        var cls = lang ? ' class="language-' + esc(lang) + '"' : ''
+        i++; out.push('<pre' + cls + '><code' + cls + '>' + esc(code.join('\n')) + '</code></pre>'); continue
       }
       if (/^\s*\|/.test(l)) {
         var rows = []
@@ -55,7 +66,8 @@
         while (i < lines.length && /^>\s?/.test(lines[i])) q.push(inline(esc(lines[i++].replace(/^>\s?/, ''))))
         out.push('<blockquote>' + q.join('<br>') + '</blockquote>'); continue
       }
-      if (/^#{1,6}\s/.test(l)) { out.push('<p class="h">' + inline(esc(l.replace(/^#+\s*/, ''))) + '</p>'); i++; continue }
+      // Real headings: # and ## read as section titles, ### and below as sub-titles.
+      if (/^#{1,6}\s/.test(l)) { var hn = l.match(/^#+/)[0].length <= 2 ? 'h4' : 'h5'; out.push('<' + hn + ' class="h">' + inline(esc(l.replace(/^#+\s*/, ''))) + '</' + hn + '>'); i++; continue }
       if (!l.trim() || l.trim() === '---') { i++; continue }
       var para = []
       while (i < lines.length && lines[i].trim() && lines[i].trim() !== '---' && !/^(```|\s*\||\s*([-*]|\d+\.)\s|>|#{1,6}\s)/.test(lines[i])) para.push(inline(esc(lines[i++])))
@@ -389,6 +401,8 @@
   var view = 'topics'
   var sess = null   // { list, i, picked, revealed, results: [{ id, g }] }
 
+  // Prism (self-hosted) colours fenced code that names its language; its autoloader fetches the grammar.
+  function paintCode(el) { try { if (window.Prism && el) window.Prism.highlightAllUnder(el) } catch (e) { /* plain code is fine */ } }
   function status(html) { $('mq-status').innerHTML = html; $('mq-status').hidden = !html }
   function refresh() {
     var p = readPractice(LS)
@@ -433,6 +447,7 @@
     $('mq-start').textContent = '▶ Practise ' + Math.min(size, list.length)
     $('mq-start').disabled = !list.length
     $('mq-list').innerHTML = list.length ? list.map(cardHtml).join('') : '<p class="none">Nothing matches these filters.</p>'
+    paintCode($('mq-list'))
   }
   function renderQ() {
     var it = sess.list[sess.i], po = parseOptions(it.question), key = answerKey(it.answer)
@@ -457,6 +472,7 @@
         : '<div class="s-act"><button type="button" class="primary" data-s="reveal">👁 Reveal answer</button>' +
           '<span class="hint">' + (opts ? 'Pick A–' + po.options[po.options.length - 1].k + ', then ' : 'Say your answer out loud, then ') + 'press Space</span></div>') +
       '</article>'
+    paintCode($('mq-session'))
     $('mq-session').querySelector('.s-card').focus({ preventScroll: true })
   }
   function renderSummary() {
@@ -524,6 +540,8 @@
     box.innerHTML = opts.map(function (o) {
       return '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="' + (String(key ? f[key] : size) === String(o[0])) + '">' + esc(o[1]) + '</button>'
     }).join('')
+    if (box.dataset.wired) return   // apply() redraws the chips; one listener is enough
+    box.dataset.wired = '1'
     box.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return
       if (key) f[key] = b.getAttribute('data-v'); else size = +b.getAttribute('data-v')
@@ -534,8 +552,16 @@
     })
   }
 
-  status('Loading your questions from the private repo…')
+  // The questions from the last load in this tab show at once, then the repo's copy replaces them
+  // (it took a few seconds of GitHub calls on every visit, Adi 2026-12-05). sessionStorage, not
+  // localStorage: the private text never outlives the tab and never competes with synced progress.
+  var CACHE = 'sd-myq-files-v1'
+  function cached() { try { var c = JSON.parse(sessionStorage.getItem(CACHE)); return c && creds(LS).login === OWNER && Array.isArray(c) ? c : null } catch (e) { return null } }
+  var early = cached()
+  if (early) { status(''); apply(early) } else status('Loading your questions from the private repo…')
   load({ localStorage: LS, fetch: fetch.bind(window) }).then(function (res) {
+    if (res.state !== 'ok') { try { sessionStorage.removeItem(CACHE) } catch (e) {} }
+    if (res.state !== 'ok' && early) return   // keep showing this tab's copy; nothing better to show
     if (res.state === 'locked') return status('🔒 This page is private. Sign in with GitHub as the owner to see it.')
     if (res.state === 'noaccess') {
       var head = '🔑 <b>No access to the private repo yet.</b> In your GitHub App settings, give it <b>Contents: Read-only</b>, install it on <code>' + esc(REPO) + '</code>, then sign out of the hub and sign in again.'
@@ -546,22 +572,31 @@
     }
     if (res.state === 'error') return status('⚠️ ' + esc(res.msg))
     status('')
-    res.files.forEach(function (file) {
+    try { sessionStorage.setItem(CACHE, JSON.stringify(res.files)) } catch (e) { /* too big: just no head start */ }
+    // Same files as the copy on screen: nothing to redraw (and a practice session keeps going).
+    if (early && JSON.stringify(early) === JSON.stringify(res.files)) { saveNow(); return }
+    apply(res.files)
+    saveNow()   // grades left from an earlier visit go up now
+  })
+  function apply(files) {
+    repoItems = []; topics = []
+    files.forEach(function (file) {
       repoItems = repoItems.concat(file.items)
       var tn = topicName(file.title, file.section)
       topics.push({ section: file.section, tag: tn.tag, name: tn.name })
     })
     refresh()
-    chips('mq-sec', 'section', [['all', 'All sections']].concat(res.files.map(function (x) { return [x.section, x.section] })))
+    chips('mq-sec', 'section', [['all', 'All sections']].concat(files.map(function (x) { return [x.section, x.section] })))
     chips('mq-pile', 'pile', [['all', 'All'], ['redo', '🔁 Redo'], ['core', '⭐ Core'], ['due', '📅 Due']])
     chips('mq-kind', 'kind', [['all', 'All types'], ['card', '🧩 Scenario'], ['rapid', '⚡ Rapid']])
     chips('mq-grade', 'grade', [['all', 'Any grade'], ['✅', '✅'], ['⚠️', '⚠️'], ['🔧', '🔧'], ['❌', '❌'], ['⏭️', '⏭️']])
     chips('mq-size', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50']])
     $('mq-stats').hidden = false
-    showSave(); saveNow()   // grades left from an earlier visit go up now
+    showSave()
     chips('mq-tsize', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50']])
-    show()
-  })
+    // A session in progress keeps its own copy of the questions; only the lists redraw under it.
+    if (view !== 'session' && view !== 'summary') show()
+  }
   $('mq-search').addEventListener('input', function (e) { f.q = e.target.value.trim(); renderList() })
   $('mq-start').addEventListener('click', function () { var l = filtered(); start(smartPick(l, size, f.now), l) })
   $('mq-nav').addEventListener('click', function (e) {

@@ -34,21 +34,58 @@ test('the Jobs tab opens Today, and a reload restores the last Jobs page', () =>
   const { sandbox, getElement } = loadAppWithDom()
   evalIn(sandbox, "switchHub('jobs')")
   assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
-  assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/today.html')
+  assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/today.html')
   const again = loadAppWithDom({ 'dsa-hub-mode': 'jobs', 'dsa-current-view-v1': 'applications' })
-  assert.equal(again.getElement('page-frame').getAttribute('src'), 'jobs/applications.html')
+  assert.equal(again.getElement('jobs-frame').getAttribute('src'), 'jobs/applications.html')
   assert.equal(evalIn(again.sandbox, 'document.body.dataset.hubMode'), 'jobs')
+})
+
+// Adi, 2026-12-04: switching to Jobs flickered. Jobs pages share no frame with the other notebooks,
+// so leaving and coming back keeps the page; a swap to another Jobs page hides the old one until the
+// new one loads, instead of fading in on the old page and then jumping.
+test('Jobs keeps its own frame across tabs, and hides a stale page while swapping', () => {
+  const { sandbox, getElement } = loadAppWithDom()
+  evalIn(sandbox, "switchHub('jobs')")
+  evalIn(sandbox, "loadEmbed('myquestions')")
+  assert.equal(getElement('page-frame').getAttribute('src'), 'sysdesign/my-questions.html')
+  assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/today.html', 'Jobs page untouched by SD')
+  evalIn(sandbox, "switchHub('jobs')")
+  assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/today.html')
+  evalIn(sandbox, "loadEmbed('jobfeed')")
+  assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/feed.html')
+  // _swapFrame on a frame that records its classes: hidden only when it already showed a page.
+  const r = JSON.parse(evalIn(sandbox, `(() => {
+    const mk = src => { const c = new Set(), on = {}; return { c, on, src, getAttribute: () => src, setAttribute(k, v) { this.src = v },
+      classList: { add: x => c.add(x), remove: x => c.delete(x) }, addEventListener: (e, fn) => { on[e] = fn } } }
+    const first = mk(''), swap = mk('jobs/today.html')
+    _swapFrame(first, 'jobs/feed.html'); _swapFrame(swap, 'jobs/feed.html')
+    const during = swap.c.has('swapping'); swap.on.load()
+    return JSON.stringify({ first: first.c.has('swapping'), during, after: swap.c.has('swapping') })
+  })()`))
+  assert.deepEqual(r, { first: false, during: true, after: false })
+  assert.match(CSS, /\.embed-frame\.swapping \{ visibility: hidden; \}/)
+})
+
+test('start-up warms only the notebooks this device has opened', () => {
+  const fresh = loadAppWithDom()
+  evalIn(fresh.sandbox, '_warmFrames()')
+  assert.equal(fresh.getElement('sysdesign-frame')?.getAttribute('src') || null, null, 'a new visitor loads nothing extra')
+  assert.equal(fresh.getElement('jobs-frame')?.getAttribute('src') || null, null)
+  const used = loadAppWithDom({ 'dsa-hub-mode': 'dsa', 'dsa-hub-last-view-v1': JSON.stringify({ sd: 'sysdesign', jobs: 'applications' }) })
+  evalIn(used.sandbox, '_warmFrames()')
+  assert.equal(used.getElement('sysdesign-frame').getAttribute('src'), 'sysdesign/system-design.html')
+  assert.equal(used.getElement('jobs-frame').getAttribute('src'), 'jobs/applications.html')
 })
 
 test('legacy Jobs views redirect to the consolidated destinations', () => {
   const { sandbox, getElement } = loadAppWithDom()
   for (const key of ['jobs','inventory','companies']) {
     evalIn(sandbox, "loadEmbed('" + key + "')")
-    assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/companies.html', key)
+    assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/companies.html', key)
   }
   for (const key of ['jobtools','apply','jobtoolkit']) {
     evalIn(sandbox, "loadEmbed('" + key + "')")
-    assert.equal(getElement('page-frame').getAttribute('src'), 'jobs/toolkit.html', key)
+    assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/toolkit.html', key)
   }
 })
 
