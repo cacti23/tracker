@@ -60,7 +60,7 @@ test('directory adds verified official career pages without implying India eligi
  assert.match(source,/n: 'Tesla',[^\n]*where: 'unknown'/)
  assert.match(source,/n: 'CrowdStrike',[^\n]*where: 'unknown'/)
 })
-test('funding refresh is daily and the full test workflow runs on PRs without pushing to main',()=>{
+test('funding refresh is daily and commits straight to main; the full test workflow runs on PRs',()=>{
  const path=require('node:path'),fs=require('node:fs')
  const companyPage=fs.readFileSync(path.join(__dirname,'..','jobs','companies.html'),'utf8')
  assert.match(companyPage,/Workday · Candidate/)
@@ -70,9 +70,9 @@ test('funding refresh is daily and the full test workflow runs on PRs without pu
  assert.ok(workflow.includes("cron: '23 5 * * *'"))
  assert.ok(tests.includes('pull_request:'))
  assert.ok(tests.includes('node --test --test-concurrency=6 test/*.test.js'))
- assert.ok(workflow.includes('git push --force origin "$branch"'))
- assert.ok(workflow.includes('gh pr create'))
- assert.ok(!workflow.includes('git push origin main'))
+ assert.ok(workflow.includes('git push origin HEAD:main'))
+ assert.ok(!workflow.includes('gh pr create'), 'no daily review PR: it was never merged and left the page stale')
+ assert.ok(!workflow.includes('--force'))
 })
 test('the committed funding snapshot keeps source health in step with the five-source schema', () => {
   const fs = require('node:fs')

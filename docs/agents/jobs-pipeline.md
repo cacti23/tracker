@@ -44,7 +44,7 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 |---|---|---|---|
 | `jobs-feed` | cron every 3 h + 30-min fallback | commits `feed.json`/`feed.xml` to `main` → Vercel redeploys | GitHub delays crons; real gap is ~3-5 h (checked 2026-12-06). |
 | `verify-candidate-boards` | manual only | opens a PR with `verified-candidates.md` | Was every 6 h until 2026-12-06; it opened a new PR each run with only timestamp changes. |
-| `funding-discovery` | daily 05:23 UTC | force-pushes `automation/funding-discovery` and opens/updates one PR | Companies page shows the funding list from `main`, so it is only as fresh as the last merged PR. |
+| `funding-discovery` | daily 05:23 UTC | commits `funding-leads.json` to `main` | Until 2026-12-06 it opened a review PR that was never merged, so the Companies page went stale. |
 
 ## Is it worth it? (2026-12-06 audit)
 
@@ -62,7 +62,7 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 | 🌍 bucket full of US/EU-locked roles | ✅ fixed 2026-12-06 (`globalOnly`) |
 | Staff+/new-grad roles in the feed | ✅ fixed 2026-12-06 (`levelFit`) |
 | verify-boards PR every 6 h | ✅ fixed 2026-12-06 (manual only) |
-| Funding signals stale unless the daily PR is merged | open: decide merge-to-main, stop, or keep PR |
+| Funding signals stale unless the daily PR is merged | ✅ fixed 2026-12-06 (commits to main) |
 | Many big India employers use Workday/own sites (Razorpay, Swiggy, PhonePe, Flipkart…) and can't be watched | candidate: Workday/SmartRecruiters readers, or keep them as manual links in `companies.html` |
 | No weekly outcome number (saved / applied / replies) | candidate: a small counter on Today from `jobs-applications-v1` |
 | 9 jobs pages; the daily loop uses 3 (Today, Feed, Applications) | candidate: fold side pages behind one "Reference" link |
