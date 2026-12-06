@@ -8491,7 +8491,7 @@ setView(startView)
     : `<section id="${cardId}">${id === cardId ? '' : ', the part under that heading'}`
   const quizPrompt = (where, cardId, id) => `🧠 SYSTEM DESIGN QUIZ
 Section: ${where}
-Source: cacti23/tracker → sysdesign/system-design.html, ${srcOf(cardId, id)}
+Source: my notes for ${srcOf(cardId, id)}, pasted as plain text in 📄 NOTES at the end of this prompt
 Link: ${LIVE}#${id}
 
 🧠 LEARNING & MASTERY MODE
@@ -8509,7 +8509,7 @@ I do NOT want scores, grades, hiring signals or evaluation reports. I want to:
 Your priority is teaching, explaining and building my engineering intuition.
 
 📖 1. SOURCE MATERIAL
-- Read the section above first (repo file, or the Link). If you can't open either, ask me to paste it. Don't guess its content.
+- Read 📄 NOTES at the end of this prompt first: it is the whole section. Don't open the repo file or the Link for it. If NOTES is missing or empty, ask me to paste it. Don't guess its content.
 - Use my notes as the foundation. Do not invent information or silently add unrelated concepts.
 - You may add engineering knowledge when it helps understanding. Tag it "➕ Beyond your notes".
 - Use realistic engineering scenarios, not isolated definitions.
@@ -8622,7 +8622,7 @@ Teach me until I understand. Challenge me until I can apply it. Repeat until the
   const drillPrompt = (where, cardId, id) => `⚡ SYSTEM DESIGN DRILL
 🎯 The game: learn, understand, and start thinking like a senior engineer at SDE2 / SDE3 level. This drill is for learning, not testing. Every rule below serves this.
 Section: ${where}
-Source: cacti23/tracker → sysdesign/system-design.html, ${srcOf(cardId, id)}
+Source: my notes for ${srcOf(cardId, id)}, pasted as plain text in 📄 NOTES at the end of this prompt
 Link: ${LIVE}#${id}
 Size: 60 (if I change it to 20 or 30, use that)
 
@@ -8641,7 +8641,7 @@ Your priority is teaching, explaining and building my engineering intuition.
 ⚖️ If two rules clash: my commands win · Rapid stays short · chains go one step at a time · the bank decides what comes back.
 
 📖 1. SOURCE AND SIZE
-- Read the section above first (repo file, or the Link). If you can't open either, ask me to paste it. Don't guess its content.
+- Read 📄 NOTES at the end of this prompt first: it is the whole section. Don't open the repo file or the Link for it. If NOTES is missing or empty, ask me to paste it. Don't guess its content.
 - Read the bank (section 7) before you start: its 🔑 Rules, 🗂️ Section scoreboard, due rows, and the 📒 Question ledger.
 - List every concept in it (headlines, terms, numbers, trade-offs). Each concept gets at least 2 questions, and they climb: what it is → why use it → when it breaks → the number that decides. Before Q1 show the concepts as a bulleted list, one concept per line: emoji + bold name + a few words.
 - Default size 60 (it can span 2 sittings). If the section is small, go deeper on each concept (new scenarios, edge cases) rather than repeat questions.
@@ -8773,10 +8773,37 @@ ${ownerHandoff()}No score, no grade.`
     setTimeout(() => { btn.textContent = was; btn.classList.remove('done') }, 2500)
   }
   // Two modes per part: ⚡ Drill (fast, many small questions) and 🧠 Quiz me (the long, deep quiz)
+  // The prompt carries the notes as plain text, so the AI reads only these words, not the 1 MB page (Adi, 2026-12-06)
+  const BLOCKS = 'h1,h2,h3,h4,h5,h6,p,li,tr,pre,blockquote,summary,details,figcaption,dt,dd,div,table'
+  const plainText = nodes => {
+    const box = document.createElement('div')
+    nodes.forEach(n => box.appendChild(n.cloneNode(true)))
+    box.querySelectorAll('.quiz-btn, .add, button, script, style, svg, template').forEach(e => e.remove())
+    box.querySelectorAll('td, th').forEach(e => e.append(' | '))
+    box.querySelectorAll('li').forEach(e => e.prepend('- '))
+    box.querySelectorAll('br').forEach(e => e.replaceWith('\n'))
+    box.querySelectorAll(BLOCKS).forEach(e => { e.prepend('\n'); e.append('\n') })
+    return box.textContent.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n')
+  }
+  // One part = its h4 and everything up to the next h4 of the same card
+  const partNodes = (card, id) => {
+    const h = card.querySelector(`#${CSS.escape(id)}`), out = [h]
+    for (let e = h.nextElementSibling; e && !e.matches('h4'); e = e.nextElementSibling) out.push(e)
+    return out
+  }
+  const notesText = (cardId, id) => {
+    const ids = Array.isArray(cardId) ? cardId : [cardId]
+    return ids.map(c => {
+      const card = document.getElementById(c)
+      if (!card) return ''
+      return plainText(!Array.isArray(cardId) && id !== cardId ? partNodes(card, id) : [card])
+    }).filter(Boolean).join('\n\n---\n\n')
+  }
+  const notesBlock = (where, cardId, id) => `\n\n📄 NOTES (${where})\n${notesText(cardId, id)}\n📄 END OF NOTES`
   const quizBtn = (label, tip, prompt, where, cardId, id) => {
     const b = el('button', 'quiz-btn', label); b.type = 'button'
     b.title = tip
-    b.onclick = e => { e.stopPropagation(); copy(prompt(where, cardId, id), b) }
+    b.onclick = e => { e.stopPropagation(); copy(prompt(where, cardId, id) + notesBlock(where, cardId, id), b) }
     return b
   }
   const DRILL_TIP = 'Copies a prompt for a fast AI drill (20–50 small questions). Paste it into ChatGPT, Claude or Gemini.'
