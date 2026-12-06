@@ -40,6 +40,19 @@ function roleFit(title) {
   return null
 }
 const REMOTE_LEAD = /\b(remote|work from home|wfh|distributed|worldwide|world-wide|anywhere|apac|asia(?:-pacific)?)\b/i
+// A worldwide lead must name no place at all, only global words. "San Francisco · Remote",
+// "Remote - Colombia" or "Spain (Remote)" are tied to that country, which Adi never wants
+// (2026-12-06 audit: 1,213 of 1,213 kept worldwide leads, almost all US/EU-locked).
+const GLOBAL_WORDS = /\b(?:remote|global(?:ly)?|worldwide|world-wide|anywhere|distributed|apac|asia(?:[- ]pacific)?|work from home|wfh|fully|first|only|in|the|world|location|flexible|hq)\b/gi
+function globalOnly(location) {
+  return !String(location || '').replace(GLOBAL_WORDS, ' ').replace(/[^a-z]+/gi, '')
+}
+// Target is SDE2/SDE3 (Google L3/L4). Staff and above, and intern/new-grad roles, are out of reach
+// or below the bar, so they never reach the feed. "Lead" and "Senior" stay: in India they are often SDE3.
+const OFF_LEVEL = /\b(staff|principal|distinguished|fellow|architect|head of|vice president|vp|new grad(?:uate)?|graduate|apprentice|trainee)\b/i
+function levelFit(title) {
+  return !OFF_LEVEL.test(String(title || '').replace(/technical staff/ig, 'mts'))
+}
 const MAX_JOBS = 500
 // Slots always held for worldwide leads, so the verify bucket is never starved by India roles.
 const WW_SLOTS = 100
@@ -73,10 +86,10 @@ function normalize(ats, data) {
 function keep(job) {
   if (!job.title || !/^https:\/\//.test(job.url || '')) return null
   const fit = roleFit(job.title)
-  if (!fit) return null
+  if (!fit || !levelFit(job.title)) return null
   const loc = readLocation(job.location)
   if (!loc || loc.verdict === 'no') return null
-  if (loc.verdict === 'unclear' && !REMOTE_LEAD.test(job.location || '')) return null
+  if (loc.verdict === 'unclear' && (!REMOTE_LEAD.test(job.location || '') || !globalOnly(job.location))) return null
   const where = loc.verdict === 'unclear' ? 'ww' : loc.verdict
   return Object.assign({}, job, { where, roleFit: fit.category, matchReason: fit.reason, locationEvidence: loc.why })
 }
@@ -106,15 +119,17 @@ function build(companies, results, previous, now) {
       return
     }
     const normalized = normalize(c.ats, r.data)
-    const target = normalized.filter(j => roleFit(j.title))
-    const notTarget = normalized.length - target.length
+    const roles = normalized.filter(j => roleFit(j.title))
+    const target = roles.filter(j => levelFit(j.title))
+    const notTarget = normalized.length - roles.length
+    const notLevel = roles.length - target.length
     const notIndia = target.filter(j => {
       const loc = readLocation(j.location)
-      return !loc || loc.verdict === 'no' || (loc.verdict === 'unclear' && !REMOTE_LEAD.test(j.location || ''))
+      return !loc || loc.verdict === 'no' || (loc.verdict === 'unclear' && (!REMOTE_LEAD.test(j.location || '') || !globalOnly(j.location)))
     }).length
     const kept = normalized.map(keep).filter(Boolean)
     const worldwide = kept.filter(j => j.where === 'ww').length
-    status.push({ company: c.name, ok: true, total: normalized.length, kept: kept.length, notIndia, notTarget, worldwide })
+    status.push({ company: c.name, ok: true, total: normalized.length, kept: kept.length, notIndia, notTarget, notLevel, worldwide })
     for (const j of kept) { if (jobUrls.has(j.url)) continue; jobUrls.add(j.url); jobs.push(Object.assign({ company: c.name }, j, { firstSeen: seen.get(j.url) || now })) }
   })
   const when = j => j.posted || j.firstSeen
@@ -181,5 +196,5 @@ async function main() {
   console.log(feed.jobs.length + ' jobs from ' + feed.sources.filter(s => s.ok).length + '/' + companies.length + ' companies; feed changed')
 }
 
-module.exports = { normalize, roleFit, keep, build, rss }
+module.exports = { normalize, roleFit, levelFit, globalOnly, keep, build, rss }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1) })

@@ -5,7 +5,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  pull-requests: write
 concurrency:
   group: funding-discovery
   cancel-in-progress: false
@@ -22,24 +21,17 @@ jobs:
           node-version: 22
       - name: Fetch public funding signals from five validated sources
         run: node scripts/fetch-funding-leads.js
-      - name: Open or update a review PR
-        env:
-          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
+      # Adi 2026-12-06: commit straight to main like the jobs feed. The daily review PR was never
+      # merged, so the Companies page kept showing old headlines. Headlines are discovery signals only.
+      - name: Commit funding signal changes to main
         run: |
           if git diff --quiet -- jobs/funding-leads.json; then
             echo "No funding signal changes."
             exit 0
           fi
-          branch="automation/funding-discovery"
           git config user.name "funding-discovery bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$branch"
           git add jobs/funding-leads.json
           git commit -m "jobs: refresh funding discovery signals"
-          git push --force origin "$branch"
-          existing=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$existing" ]; then
-            if ! gh pr create --base main --head "$branch" --title "jobs: refresh funding discovery signals" --body "Daily funding headlines from five public startup-news publishers for manual company and careers-page verification. This does not add companies or job listings automatically."; then
-              echo "::warning::GitHub Actions is not permitted to create pull requests in this repository (Settings → Actions → General → \"Allow GitHub Actions to create and approve pull requests\"). Branch '${branch}' was pushed; open the pull request from it manually."
-            fi
-          fi
+          git pull --rebase origin main
+          git push origin HEAD:main

@@ -407,3 +407,25 @@ test('feed priority is India remote, India on-site, worldwide remote, then regio
   assert.deepEqual(feed.jobs.map(j => j.url.split('/').pop()), ['in-remote', 'in-onsite', 'remote', 'apac'])
 })
 
+
+test('worldwide leads must name no country or city, only global words (2026-12-06)', () => {
+  const { globalOnly, keep } = require('../scripts/fetch-jobs.js')
+  for (const l of ['Remote', 'Remote, Global · Remote', 'Remote, APAC · Remote', 'Remote - Worldwide', 'Anywhere in the World']) assert.ok(globalOnly(l), l)
+  for (const l of ['San Francisco · Remote', 'Remote - Colombia', 'Spain (Remote)', 'Distributed · Beijing, China', 'US-CA-Remote']) {
+    assert.equal(globalOnly(l), false, l)
+    assert.equal(keep({ title: 'Software Engineer', location: l, url: 'https://x.test/1' }), null, l)
+  }
+})
+
+test('staff-and-above and new-grad titles are dropped; senior, lead and MTS stay (SDE2/SDE3 target)', () => {
+  const { levelFit, build } = require('../scripts/fetch-jobs.js')
+  for (const t of ['Senior Software Engineer', 'Lead Engineer', 'Member of Technical Staff', 'Software Engineer II']) assert.ok(levelFit(t), t)
+  for (const t of ['Staff Software Engineer', 'Principal Engineer', 'Graduate Software Engineer', 'Software Architect']) assert.equal(levelFit(t), false, t)
+  const data = { jobs: [
+    { title: 'Staff Software Engineer', location: { name: 'Bengaluru, India' }, absolute_url: 'https://boards.greenhouse.io/a/1' },
+    { title: 'Senior Software Engineer', location: { name: 'Bengaluru, India' }, absolute_url: 'https://boards.greenhouse.io/a/2' }
+  ] }
+  const feed = build([{ name: 'Acme', ats: 'greenhouse', token: 'a' }], [{ data }], null, '2026-12-06T00:00:00Z')
+  assert.deepEqual(feed.jobs.map(j => j.title), ['Senior Software Engineer'])
+  assert.equal(feed.sources[0].notLevel, 1)
+})

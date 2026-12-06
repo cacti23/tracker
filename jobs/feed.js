@@ -89,11 +89,14 @@
       const age = ageDays(j, now)
       return (effectiveWhere(j)==='in'||effectiveWhere(j)==='on') && roleCategory(j.title) && age !== null && age > Number(state.freshness)
     }).length
-    const hasHiddenCounts = sources.every(s => Number.isFinite(s.notIndia) && Number.isFinite(s.notTarget))
+    // A failed source has no counts; skip it rather than hiding every count (1 timeout did that).
+    const counted = sources.filter(s => s.ok)
+    const hasHiddenCounts = counted.length > 0 && counted.every(s => Number.isFinite(s.notIndia) && Number.isFinite(s.notTarget))
     if (hasHiddenCounts) {
-      const notIndia = sources.reduce((n,s) => n + s.notIndia, 0)
-      const notTarget = sources.reduce((n,s) => n + s.notTarget, 0)
-      document.getElementById('hidden-meta').textContent='Hidden: '+(notIndia+notTarget+hiddenOlder)+' (not India · '+notIndia+'; not target role · '+notTarget+'; older than filter · '+hiddenOlder+')'
+      const notIndia = counted.reduce((n,s) => n + s.notIndia, 0)
+      const notTarget = counted.reduce((n,s) => n + s.notTarget, 0)
+      const notLevel = counted.reduce((n,s) => n + (s.notLevel || 0), 0)
+      document.getElementById('hidden-meta').textContent='Hidden: '+(notIndia+notTarget+notLevel+hiddenOlder)+' (not India · '+notIndia+'; not target role · '+notTarget+'; staff+ or new grad · '+notLevel+'; older than filter · '+hiddenOlder+')'
     } else {
       document.getElementById('hidden-meta').textContent='Hidden: counts for not India and not target role will appear after the next feed refresh · older than filter · '+hiddenOlder
     }
