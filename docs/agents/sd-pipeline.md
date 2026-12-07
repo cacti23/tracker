@@ -7,9 +7,10 @@ This file maps **what exists today**. Proposed changes live under [Candidates](#
 ## The flow
 
 ```text
-Extract → Build notes → Validate → Drill (⚡) → Save → Review
+Extract → Build notes → Verify (optional) → Validate → Drill (⚡) → Save → Review
 ```
 
+- **Verify** asks any AI what the notes miss, so Adi adds nothing by hand; it is optional and its items go back to Build.
 - **Validate** checks a built card before it is read; it is not a gate on the later stages.
 - **Drill** is the only AI mode. The normal 🧠 Quiz was dropped on 2026-12-07 (Adi): the drill carries the learning, and revision happens in **Review** (🔒 My questions → ▶ Start test).
 - **Drill** saves **Cards**, so it reaches **Review**.
@@ -20,6 +21,7 @@ Extract → Build notes → Validate → Drill (⚡) → Save → Review
 |---|---|---|---|---|
 | 1 | **Extract** | Claude in Chrome reads the lesson and restates it completely in markdown. | Lesson page → extraction markdown | `extractions/<lesson>.md` (private) |
 | 2 | **Build notes** | The "Build system design notes" thread turns the extraction into a card on the explanation page, in one PR per reading session. | Extraction → `system-design.html` card | `sysdesign/system-design.html` (public repo) |
+| 2b | **Verify** | Any AI (Claude Code, ChatGPT, Gemini) compares the notes' plain text with the extraction and lists what is missing, wrong or weak, each with ready-to-paste wording. | Notes text + extraction → short gap list | `docs/agents/sd-verify-prompt.md` |
 | 3 | **Validate** | Check the built card against the extraction and the live lesson; fix unambiguous issues and ask about the rest. | Card + extraction → verdict report | `cacti23/sd-quiz-private/notecheck/` |
 | 4 | **Drill** | ⚡ mode: 40 Rapid facts + Recall / Connect / Chains; many small questions, learning mode. | Card/section → questions in the thread | Claude thread; prompt is `drillPrompt` |
 | 5 | **Save** | The thread writes each question into a card: a new question adds one, a repeat updates the same one. | Questions → `drills/questions/<section>.md` | `cacti23/sd-quiz-private` |
@@ -38,6 +40,14 @@ Extract → Build notes → Validate → Drill (⚡) → Save → Review
 - **Feedback before merge**: once the card is drafted, run a feedback round — Adi names changes to the just-created note (cut / add / reword / move / drop); they go back into the same PR branch and the note goes live only when Adi says "merge" again after feedback is in. Feedback is collected before merge, never after. Checklist item added at the top of the pre-PR list.
 - Checks: the prompt's pre-PR checklist, `node --test --test-concurrency=6 test/*.test.js`, `node scripts/csp-hashes.js` if an inline script changed, and the footer `vNNN` bump.
 - Output: a card in `sysdesign/system-design.html`.
+
+### Verify
+
+- Prompt: [`sd-verify-prompt.md`](sd-verify-prompt.md) (v1; ask Claude to "give me the verify prompt" and it pastes from there).
+- Run it in a fresh chat of any AI: paste the prompt, then the notes as plain text (`📄 NOTES` block from the ⚡ button) under `=== NOTES ===` and the extraction under `=== SOURCE ===`. Public lesson text only; never private repo content or personal data.
+- Output is a capped list (about 25) of `MISSING` / `WRONG` / `WEAK` / `GAP` findings, each with the section it belongs to and wording in the notes' style. Facts from outside the source are marked `OUTSIDE [verify]`.
+- Accepted items go into a fresh Build thread, which adds them to the card in the right section. It does not edit anything itself and is not a gate.
+- Difference from Validate: Verify hunts for things to **add** and weak explanations; Validate checks the card is **faithful** and fact-checks claims.
 
 ### Validate
 
@@ -88,7 +98,7 @@ The notes counterpart to `factcheck/`. It answers "did the card faithfully carry
 | Generated index | `TRACKER.md` | `python3 scripts/tracker.py`; do not edit |
 | Ledger | `drills/ledger.md` | One line per question asked |
 | Practice grades | `sd-quiz-practice-v1` (localStorage) | IDs and grades only; synced by the hub |
-| Prompts | `docs/agents/sd-extract-prompt.md` (extract) + `~/sd-pipeline-inputs/` (local) | Private; not in the public repo |
+| Prompts | `docs/agents/sd-extract-prompt.md` (extract), `docs/agents/sd-verify-prompt.md` (verify) + `~/sd-pipeline-inputs/` (local) | Private; not in the public repo |
 
 ## The two schedules
 
@@ -130,6 +140,7 @@ Ordered by likely value, not committed work:
 | See every question's grade | `cacti23/sd-quiz-private/TRACKER.md` |
 | Edit a card | `cacti23/sd-quiz-private/drills/questions/<section>.md` |
 | See the drill schedule | `cacti23/sd-quiz-private/sd-drill-bank.md` |
+| Find what the notes miss | `docs/agents/sd-verify-prompt.md` |
 | Validate a new note | `cacti23/sd-quiz-private/notecheck/WORKFLOW.md` (build mode) |
 | Audit an existing note | `cacti23/sd-quiz-private/notecheck/WORKFLOW.md` (audit mode) |
 | See what still needs a check | `cacti23/sd-quiz-private/notecheck/STATUS.md` |
