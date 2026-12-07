@@ -29,8 +29,8 @@ Extract → Build notes → Validate → ┬─ Drill (⚡) ─┐
 
 ### Extract
 
-- Prompt: `ai-kit/prompts/hellointerview-extract-prompt.md` (the one source; copy it from there, there is no 🔒 My prompts box any more).
-- Single route: one Claude in Chrome pass on the live lesson page (Claude Sonnet low is enough) with `ai-kit/prompts/hellointerview-extract-prompt.md` (v7). It reads body and comments together, marks anything unreadable or locked honestly, and ends with a gaps report, a source-issues report and a COMPLETE/PARTIAL checklist. The PDF route and the separate comments prompt were retired on 2026-12-07.
+- Prompt: [`sd-extract-prompt.md`](sd-extract-prompt.md) in this folder (v7, the one source; ask Claude to "give me the extract prompt" and it pastes from there). There is no 🔒 My prompts box any more.
+- Single route: one Claude in Chrome pass on the live lesson page (Claude Sonnet low is enough) with that prompt. It reads body and comments together, marks anything unreadable or locked honestly, and ends with a gaps report, a source-issues report and a COMPLETE/PARTIAL checklist. The PDF route and the separate comments prompt were retired on 2026-12-07.
 - The output is pasted into the Build notes thread and stored in `cacti23/sd-quiz-private/extractions/<lesson>.md` for the note check.
 
 ### Build notes
@@ -98,7 +98,7 @@ The notes counterpart to `factcheck/`. It answers "did the card faithfully carry
 | Generated index | `TRACKER.md` | `python3 scripts/tracker.py`; do not edit |
 | Ledger | `drills/ledger.md` | One line per question asked |
 | Practice grades | `sd-quiz-practice-v1` (localStorage) | IDs and grades only; synced by the hub |
-| Prompts | `ai-kit/prompts/` (project files) + `~/sd-pipeline-inputs/` (local) | Private; not in the public repo |
+| Prompts | `docs/agents/sd-extract-prompt.md` (extract) + `~/sd-pipeline-inputs/` (local) | Private; not in the public repo |
 
 ## The two schedules
 
@@ -153,7 +153,7 @@ Ordered by likely value, not committed work:
 | Audit an existing note | `cacti23/sd-quiz-private/notecheck/WORKFLOW.md` (audit mode) |
 | See what still needs a check | `cacti23/sd-quiz-private/notecheck/STATUS.md` |
 | Copy a drill/quiz prompt | the ⚡ / 🧠 button on a card, or `drillPrompt` / `quizPrompt` in `system-design.html` |
-| Read the prompt text | `ai-kit/prompts/` (project files) or `~/sd-pipeline-inputs/` (local) |
+| Read the prompt text | `docs/agents/sd-extract-prompt.md` (extract) or `~/sd-pipeline-inputs/` (local) |
 
 ## What this map is not
 
