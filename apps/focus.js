@@ -113,8 +113,7 @@ function skip() {
 function pickMode(mode) {
   const s = st()
   if (s.mode === mode) return
-  if (s.status === 'running' && !confirm('The timer is still running. Switch anyway?')) return
-  write(C.setMode(s, mode))
+  write(C.setMode(s, mode, set(), Date.now()))
   modeClick()
 }
 
