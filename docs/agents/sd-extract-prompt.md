@@ -60,8 +60,9 @@ Steps: list every step in order. Decision flowchart: indented question → answe
 
 ## 3. Comments
 Put them under `## Comments`, in Popular order. To save tokens, capture only the important ones:
-- the **top 10 comments by votes**, plus any `[ADMIN]` comment regardless of votes;
+- the **top 50 comments by votes**, plus any `[ADMIN]` comment regardless of votes;
 - skip comments with 0 votes;
+- skip a short comment (under about 15 words) unless it has many votes or is by an `[ADMIN]`;
 - include a reply only if it is by an `[ADMIN]`/staff author or has votes itself; skip the other replies;
 - do not expand or load anything else.
 Read them from the DOM, not a text dump. State coverage as `Comments: top N of M captured` (M from "Comments (M)"). If the page has no comments: `Comments: [NOT PRESENT]`.
@@ -97,7 +98,7 @@ Never trade completeness for length. If the output is too long, split at heading
 ## Final: Extraction checklist (last)
 - Headings: H1/H2/H3/H4 counts · Callouts: total + by type · Images/diagrams: found vs written up · Code blocks: found vs extracted · Tables: found vs rebuilt
 - H2/H3 headings match the "On This Page" list? yes / no (list any missing)
-- Comments captured: top X of M in "Comments (M)" (cap rule applied: top 10 + ADMIN, 0-vote skipped) · anything that would not expand
+- Comments captured: top X of M in "Comments (M)" (cap rule applied: top 50 + ADMIN, 0-vote and short low-vote skipped) · anything that would not expand
 - Gaps found: N · Source issues: N · Verification: <result>
 - Unreadable / locked / inaccessible: <list or "none">
 - Extraction completeness: **COMPLETE** only if every in-scope element was seen and accounted for, otherwise **PARTIAL** (say why). Never invent counts. An honest PARTIAL beats a false COMPLETE.
