@@ -325,3 +325,50 @@ test('blocks logged with no task are credited once to the named task', () => {
   assert.equal(C.creditUntagged(fixed, log, '2026-12-03', '3 Dec', 'fix-3dec'), null, 'never twice')
   assert.equal(C.creditUntagged([{ id: 'x', title: 'Other', act: 0 }], log, '2026-12-03', '3 Dec', 'fix-3dec'), null)
 })
+
+test('switching tabs keeps the time left in a block, so Focus → Short break → Focus resumes it', () => {
+  const set = C.settings(), t0 = Date.UTC(2026, 11, 7, 12)
+  let s = C.start(C.state({}, set, t0), set, t0)
+  const t1 = t0 + 23 * MIN
+  s = C.state(C.setMode(s, 'short', set, t1), set, t1)
+  assert.equal(s.mode, 'short')
+  assert.equal(C.left(s, set, t1), 5 * MIN, 'the break starts fresh')
+  s = C.state(plain(C.setMode(s, 'focus', set, t1 + 10000)), set, t1 + 10000)
+  assert.equal(s.mode, 'focus')
+  assert.equal(s.status, 'paused', 'the focus block comes back paused, not reset')
+  assert.equal(C.left(s, set, t1), 2 * MIN, 'with the 2 minutes it had left')
+  assert.equal(s.startedAt, t0, 'and its start time, so the log row stays one session')
+  const done = C.advance(C.start(s, set, t1), set, t1 + 2 * MIN, true)
+  assert.equal(done.rows[0].min, 25)
+  assert.equal(done.state.round, 1)
+})
+
+test('a block left for another tab also resumes when the other block ends on its own', () => {
+  const set = C.settings(), t0 = Date.UTC(2026, 11, 7, 12)
+  let s = C.pause(C.start(C.state({}, set, t0), set, t0), set, t0 + 20 * MIN)
+  s = C.start(C.state(C.setMode(s, 'short', set, t0 + 20 * MIN), set), set, t0 + 20 * MIN)
+  const next = C.state(plain(C.advance(s, set, t0 + 25 * MIN, true).state), set)
+  assert.equal(next.mode, 'focus')
+  assert.equal(C.left(next, set, 0), 5 * MIN, 'the 5 focus minutes left are back')
+  assert.equal(next.round, 0, 'the unfinished block is still block 1')
+})
+
+test('an untouched block is not kept, and a fresh tab still starts fresh', () => {
+  const set = C.settings(), t0 = Date.UTC(2026, 11, 7, 12)
+  let s = C.setMode(C.state({}, set, t0), 'short', set, t0)
+  s = C.setMode(s, 'focus', set, t0)
+  assert.equal(s.status, 'idle')
+  assert.equal(C.left(s, set, t0), 25 * MIN)
+  assert.deepEqual(plain(C.state({ mode: 'focus', held: { short: { leftMs: 'x' }, bogus: 1 } }, set).held), {}, 'bad saved blocks are dropped')
+})
+
+test('the lost 7 Dec block is added once, to the 7 Dec task', () => {
+  const row = { id: 'fix-7dec', type: 'focus', d: '2026-12-07', at: '18:05', min: 23, stand: false, done: true }
+  const tasks = [{ id: 'a', title: '7 Dec', act: 3 }, { id: 'b', title: 'Other', act: 1 }]
+  const out = plain(C.addLost(tasks, [], row, '7 Dec'))
+  assert.deepEqual([out.tasks[0].act, out.tasks[1].act], [4, 1])
+  assert.equal(out.log.length, 1); assert.equal(out.log[0].task, '7 Dec')
+  assert.equal(C.cleanLog(out.log).length, 1, 'the row passes the log check')
+  assert.equal(C.addLost(out.tasks, out.log, row, '7 Dec'), null, 'never twice, also after sync brings the row')
+  assert.equal(C.addLost([{ id: 'x', title: 'Other' }], [], row, '7 Dec'), null, 'no 7 Dec task, nothing added')
+})

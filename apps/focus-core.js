@@ -12,7 +12,7 @@ var FocusCore = (function () {
     alarm: 'bell', repeat: 1, volume: 60, tick: 'none', clickSound: true,
     h24: false, darkRunning: false, remindBefore: 0, notify: true,
   }
-  var IDLE = { mode: 'focus', status: 'idle', endAt: 0, leftMs: 0, startedAt: 0, round: 0, walk: false, stand: false, reminded: false, day: '' }
+  var IDLE = { mode: 'focus', status: 'idle', endAt: 0, leftMs: 0, startedAt: 0, round: 0, walk: false, stand: false, reminded: false, day: '', held: {} }
 
   function assign() { return Object.assign.apply(null, [{}].concat([].slice.call(arguments))) }
   function bounded(value, min, max, fallback) {
@@ -59,9 +59,21 @@ var FocusCore = (function () {
     }
     s.walk = s.walk === true; s.stand = s.stand === true; s.reminded = s.reminded === true
     s.day = typeof s.day === 'string' ? s.day : ''
+    s.held = cleanHeld(s.held, s.mode)
     if (now && s.day && s.status !== 'running' && s.day !== LocalDate.key(new Date(now))) return assign(IDLE)
     if (s.round >= n && !(s.mode !== 'focus' && s.round === n)) s.round = s.mode === 'focus' ? s.round % n : (s.round - 1) % n + 1
     return s
+  }
+  // held = blocks left half-done for another tab, by mode, each paused with its time left.
+  function cleanHeld(value, current) {
+    var out = {}
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return out
+    ;['focus', 'short', 'long'].forEach(function (m) {
+      var b = value[m]
+      if (m === current || !b || typeof b !== 'object' || !Number.isFinite(b.leftMs) || b.leftMs <= 0 || !Number.isFinite(b.startedAt) || b.startedAt < 0) return
+      out[m] = { leftMs: b.leftMs, startedAt: b.startedAt, walk: b.walk === true, stand: b.stand === true }
+    })
+    return out
   }
   // Ignore malformed records before they reach the UI or the timer calculations. These keys
   // are local JSON, so a partial write or hand-edited backup must not crash the whole page.
@@ -98,8 +110,18 @@ var FocusCore = (function () {
     return assign(s, { status: 'running', endAt: now + left(s, set, now), startedAt: s.status === 'idle' ? now : s.startedAt, day: LocalDate.key(new Date(now)) })
   }
   function pause(s, set, now) { return assign(s, { status: 'paused', leftMs: left(s, set, now) }) }
-  // A tab click starts that mode fresh; the cycle position stays.
-  function setMode(s, mode) { return assign(IDLE, { mode: mode, round: s.round, day: s.day }) }
+  // A tab click pauses a begun block and keeps its time left, so Focus → Break → Focus resumes it
+  // (it used to start over at 25:00). A mode with no kept block starts fresh; the cycle position stays.
+  function setMode(s, mode, set, now) {
+    var held = assign(s.held)
+    if (s.status !== 'idle') held[s.mode] = { leftMs: left(s, set || DEFAULTS, now || Date.now()), startedAt: s.startedAt, walk: !!s.walk, stand: !!s.stand }
+    return resume(assign(IDLE, { mode: mode, round: s.round, day: s.day, held: held }))
+  }
+  function resume(s) {
+    var b = s.held && s.held[s.mode]
+    var held = assign(s.held); delete held[s.mode]
+    return b ? assign(s, b, { status: 'paused', held: held }) : assign(s, { held: held })
+  }
   function hhmm(t) { var d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
 
   // Ends the current block: complete = the clock ran out, else it was skipped. Returns the next block
@@ -125,7 +147,8 @@ var FocusCore = (function () {
       var ended = s.mode === 'long' || (s.round > 0 && s.round % set.longEvery === 0)
       next = { mode: 'focus', round: ended ? 0 : s.round, stand: !!(s.walk && set.standAfterWalk) }
     }
-    var fresh = assign(IDLE, next, { day: LocalDate.key(new Date(now)) })
+    var held = assign(s.held); delete held[s.mode]
+    var fresh = resume(assign(IDLE, next, { day: LocalDate.key(new Date(now)), held: held }))
     var auto = next.mode === 'focus' ? set.autoFocus : set.autoBreaks
     return { state: auto ? start(fresh, set, now) : fresh, rows: rows }
   }
@@ -210,6 +233,16 @@ var FocusCore = (function () {
     return tasks.map(function (t) { return t === hits[0] ? assign(t, { act: (t.act || 0) + n }, (function (o) { o[mark] = true; return o })({})) : t })
   }
 
-  return { KEYS: KEYS, pickTask: pickTask, creditUntagged: creditUntagged, DEFAULTS: DEFAULTS, settings: settings, state: state, cleanLog: cleanLog, cleanTasks: cleanTasks, dur: dur, left: left, start: start, pause: pause,
+  // Adds one lost session once: the row id is the mark, so a synced copy on another device never adds it again.
+  function addLost(tasks, log, row, title) {
+    var hits = tasks.filter(function (t) { return t.title === title })
+    if (hits.length !== 1 || log.some(function (r) { return r.id === row.id })) return null
+    return {
+      log: log.concat([assign(row, { task: title })]),
+      tasks: tasks.map(function (t) { return t === hits[0] ? assign(t, { act: (t.act || 0) + 1 }) : t }),
+    }
+  }
+
+  return { KEYS: KEYS, pickTask: pickTask, creditUntagged: creditUntagged, addLost: addLost, DEFAULTS: DEFAULTS, settings: settings, state: state, cleanLog: cleanLog, cleanTasks: cleanTasks, dur: dur, left: left, start: start, pause: pause,
     setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, report: report, clock: clock, hm: hm }
 })()
