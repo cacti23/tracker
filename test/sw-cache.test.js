@@ -101,17 +101,21 @@ test('habits service worker leaves other sites\' requests alone', () => {
   assert.strictEqual(handled('https://tracker.example/icons/icon-192.png'), true)
 })
 
-// A slow network (busy deploy) froze embedded Jobs pages until a refresh: after 4 s the worker
-// now shows the cached copy and lets the network answer refresh the cache.
-test('a page that is slow to load falls back to its cached copy after 4 seconds', async () => {
+// Tabs were slow (2026-12-07): every page and script waited a full trip to the server first.
+// A cached page or script now opens at once, and the network answer refreshes the cache for next time.
+test('a cached page opens at once from the cache while the network refreshes it', async () => {
   const handlers = {}
   const self = { addEventListener: (t, fn) => { handlers[t] = fn }, skipWaiting() {}, clients: { claim() {} } }
-  let fire
-  const caches = { match: async (r) => 'CACHED ' + r.url, open: async () => ({ put: async () => {} }) }
-  const fetch = () => new Promise(() => {})
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), { self, caches, fetch, URL, setTimeout: (fn, ms) => { assert.strictEqual(ms, 4000); fire = fn } })
+  const put = []
+  let answer
+  const caches = { match: async (r) => 'CACHED ' + r.url, open: async () => ({ put: async (r) => { put.push(r.url) } }) }
+  const fetch = () => new Promise((res) => { answer = res })
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), { self, caches, fetch, URL })
   let out
-  handlers.fetch({ request: { method: 'GET', mode: 'navigate', url: 'https://t.example/jobs/applications.html' }, respondWith: (p) => { out = p } })
-  fire()
+  const request = { method: 'GET', mode: 'navigate', url: 'https://t.example/jobs/applications.html' }
+  handlers.fetch({ request, respondWith: (p) => { out = p }, waitUntil() {} })
   assert.strictEqual(await out, 'CACHED https://t.example/jobs/applications.html')
+  answer({ status: 200, clone: () => ({}) })
+  await new Promise((r) => setImmediate(r))
+  assert.deepStrictEqual(put, ['https://t.example/jobs/applications.html'])
 })

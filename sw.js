@@ -25,23 +25,25 @@ self.addEventListener('fetch', (e) => {
   if (new URL(e.request.url).pathname.startsWith('/api/')) return;
   // Vercel's anonymous page counts: always live, never cached
   if (new URL(e.request.url).pathname.startsWith('/_vercel/')) return;
-  // HTML/JS: network-first so new deploys show immediately; cache is the offline fallback
+  // HTML/JS: answer from the cache at once and refresh it in the background (stale-while-revalidate).
+  // Network-first made every file wait a full trip to the server (~300 ms from India), in waves, so
+  // the hub took ~2.7 s to start and each tab ~1 s (measured 2026-12-07). A new deploy now shows on
+  // the next open, all files of a page together. First visits and uncached pages still use the network.
   if (e.request.mode === 'navigate' || e.request.url.endsWith('.html') || e.request.url.endsWith('.js')) {
-    // A slow network (a busy deploy, bad signal) must not freeze an embedded page: after 4 s, show the
-    // cached copy if there is one. The network answer still lands in the cache for next time.
     const net = fetch(e.request).then((res) => {
-      if (res && res.status === 200) {
+      if (res && res.status === 200 && !res.redirected) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
       }
       return res;
     });
-    const slow = new Promise((resolve) => setTimeout(() => caches.match(e.request).then((hit) => hit ? resolve(hit) : net.then(resolve, () => resolve(undefined))), 4000));
+    const refresh = net.catch(() => {});
+    if (e.waitUntil) e.waitUntil(refresh);
     e.respondWith(
-      Promise.race([net, slow]).then((r) => r || net).catch(() => caches.match(e.request).then((hit) => {
+      caches.match(e.request).then((hit) => hit || net.catch(() => {
         // The first visit to "/" runs before this worker controls the page, so only the
         // precached index.html is stored, not "/": serve it for a folder URL offline.
-        if (hit || !new URL(e.request.url).pathname.endsWith('/')) return hit;
+        if (!new URL(e.request.url).pathname.endsWith('/')) return undefined;
         return caches.match(new URL('index.html', e.request.url).href);
       }))
     );
