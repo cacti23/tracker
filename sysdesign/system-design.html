@@ -7886,6 +7886,517 @@ PUBSUB NUMPAT</pre>
 </section>
 
 
+
+<section class="card" id="sd-news-setup" data-topic="Designs" data-course="hi-sd" data-lesson="news-aggregator">
+  <h2 class="cap"><b>📰 Review: News Aggregator ①: Understanding the Problem · The Set Up · High-Level Design</b></h2>
+  <p class="hook">Google News collects stories from thousands of publishers all over the world and shows them in one scrollable feed. You tap a story and land on the publisher's own website. It looks like a simple list, but the numbers make it a classic <b>read-heavy</b> problem: 100 million daily users, spikes up to 500 million, and a feed that must load in under 200 ms. Rated medium, asked at Rippling, Amazon and five more companies (names not shown).</p>
+  <p class="tldr">💡 Two jobs that must not get in each other's way: <b>bring news in</b> (a background service that collects from publishers) and <b>hand news out</b> (a Feed Service that answers users). Think of a <b>newsstand</b>: delivery vans bring papers in the back, customers read the headlines on the front board, and a tap sends them to the publisher's shop for the full story. Step by step, the way the Delivery Framework runs:<br>1️⃣ Requirements<br>2️⃣ Entities<br>3️⃣ API<br>4️⃣ High-level design, one requirement at a time<br>5️⃣ Deep dives (cards ②, ③, ④) 👇</p>
+
+  <h4>📋 Functional Requirements</h4>
+  <p class="bridge">📖 <b>What it is.</b> <a href="https://news.google.com/" target="_blank" rel="noopener noreferrer">Google News</a> is a digital service that aggregates and displays news articles from thousands of publishers worldwide in a scrollable interface, so users can stay up to date on current events. First step of every interview (<a href="#sd-delivery-framework">Delivery Framework</a>): agree what the system must do.</p>
+  <div class="grid2">
+    <div class="k-green"><b>✅ Core requirements</b><div class="chk">1️⃣ View an aggregated feed of news articles from thousands of source publishers all over the world</div><div class="chk">2️⃣ Scroll through the feed "infinitely"</div><div class="chk">3️⃣ Click an article and be redirected to the publisher's website to read the full content</div></div>
+    <div class="k-amber"><b>⬇️ Below the line (out of scope)</b><div class="chk">🎯 Customize the feed based on interests</div><div class="chk">🔖 Save articles for later reading</div><div class="chk">📣 Share articles on social media</div></div>
+  </div>
+  <p class="figcap">🖼️ The whiteboard picture is exactly the left column of each list: "view news from publishers around the world", "infinite scroll", "redirect to article on publisher website".</p>
+  <div class="info"><b>ℹ️ Left open: what does "aggregated" mean?</b> This design only <b>collects and lists</b> articles. It never groups the same story from different publishers or removes duplicates. In an interview, ask early whether grouping and de-duplication are in scope. Also ask where the news region comes from: "all over the world" sounds like one global feed, yet the whole design is built on <b>regional</b> feeds (see the API below).</div>
+  <p class="ana">📰 The newsstand puts out the day's headlines from every paper in town. It doesn't print the stories: it points you to the paper's own shop. Subscriptions, bookmarks and "share on social" can wait.</p>
+
+  <h4>⚙️ Non-Functional Requirements</h4>
+  <p class="bridge">Next, how the system must behave. Say them as numbers, not adjectives.</p>
+  <div class="grid2">
+    <div class="k-green"><b>✅ Core requirements</b><div class="chk">1️⃣ Prioritize <b>availability over consistency</b> (CAP theorem)</div><div class="chk">2️⃣ Scale to <b>100 million daily active users</b>, with spikes up to <b>500 million</b></div><div class="chk">3️⃣ Low-latency feed load: <b>under 200 ms</b></div></div>
+    <div class="k-amber"><b>⬇️ Below the line (out of scope)</b><div class="chk">🔐 Protect user data and privacy</div><div class="chk">⚡ Handle traffic spikes during breaking news events</div><div class="chk">📈 Monitoring and observability</div><div class="chk">🛡️ Be resilient against publisher API failures</div></div>
+  </div>
+  <p class="figcap">🖼️ The whiteboard: "availability >> consistency", "scale to spike of 500m DAU", "low latency feed load (&lt;200ms)".</p>
+  <div class="rem"><b>💡 Tip</b> For a news platform, availability is prioritized over consistency: users would rather see slightly outdated content than no content at all.</div>
+  <div class="info"><b>ℹ️ Left open: a contradiction to point out</b> Requirement 2 says "spikes up to 500 million", while "handle traffic spikes during breaking news" sits below the line. Deep dive 5 (card ④) handles spikes in depth anyway, so treat spikes as in scope for the scale discussion.</div>
+  <p class="ana">📰 If the printing press jams, you'd still rather hand out yesterday's headlines than a blank board.</p>
+
+  <h4>🧱 Defining the Core Entities</h4>
+  <p class="bridge">Start with a short list of the main things the system stores. Columns come later, when the design needs them.</p>
+  <div class="pills"><span class="big">📰 Article</span><span>the core content: id, title, summary, thumbnail URL, publish date, publisher ID, region, media URLs</span><span class="big">🏢 Publisher</span><span>the source: id, name, URL, feed URL, region</span><span class="big">👤 User</span><span>id and region (inferred from IP or set explicitly); tracked even for anonymous users</span></div>
+  <p class="figcap">🖼️ The whiteboard is just the list: Core Entities, Article, Publisher, User.</p>
+  <div class="rem"><b>💡 Tip</b> When you explain your entities, focus on the <b>relationships</b> between them and their purpose, not on every attribute. In the real interview this can be a short list. Just talk it through so you and the interviewer are on the same page.</div>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🔗 Two different URLs</b>The Article's <code>url</code> is the link the browser follows when someone taps a story. The Publisher's URL is its homepage (for example nytimes.com). The Publisher's <b>feed URL</b> is where we collect from.</li>
+    <li><b class="hd">🌍 Region lives on the Article</b>Every later step filters by region, so each Article needs a region stored at ingestion (for example from the publisher's region or the feed's metadata). Left open: how it is assigned, and why User is listed at all, since this design never uses it again.</li>
+  </ul>
+  <p class="ana">📰 Newspaper (article), the shop that prints it (publisher), and the reader (user).</p>
+
+  <h4>🔌 The API</h4>
+  <p class="bridge">One endpoint per core requirement. Reading the feed is the only one that needs an API:</p>
+  <pre>// Get a page of articles for the user's feed
+GET /feed?page={page}&amp;limit={limit}&amp;region={region} -&gt; Article[]</pre>
+  <div class="rem"><b>💡 Tip</b> This starts with simple <b>offset-based</b> pagination (page numbers). That has performance problems for infinite scrolling, so deep dive 1 (card ②) improves it to <b>cursor-based</b> pagination.</div>
+  <ul class="lines roomy heads">
+    <li><b class="hd">↪️ No endpoint for opening an article</b>The browser simply navigates to the publisher's website using the <code>url</code> on the article object.</li>
+    <li><b class="hd">🌍 Where does <code>region</code> come from?</b>It isn't in the functional requirements, yet the whole design filters on it. For anonymous users, a rough region can come from the client IP; for signed-in users, an explicit setting in their profile. A user can also care about more than one region.</li>
+  </ul>
+  <p class="ana">📰 One window at the newsstand: "give me the next 20 headlines for my town."</p>
+
+  <h4>✂️ 1) Users should be able to view an aggregated feed of news articles from thousands of source publishers all over the world</h4>
+  <p class="bridge">Two separate challenges: <b>collecting</b> content from publishers, and <b>serving</b> it to users. We start with collecting. A <b>Data Collection Service</b> runs as a background process and keeps gathering content. ▶️</p>
+  <div class="seq" data-seq="news-collect"></div>
+  <p class="figcap">🖼️ The picture: Data Collection Service in the middle, a two-way "Query via RSS" arrow to External Publishers, an arrow up to the Database and an arrow down to S3. Four parts:<br>1️⃣ <b>Data Collection Service:</b> polls publisher RSS feeds and APIs every 3–6 hours, depending on each publisher's update frequency<br>2️⃣ <b>Publishers:</b> thousands of sources that offer RSS feeds or APIs<br>3️⃣ <b>Database:</b> stores articles, publishers and metadata<br>4️⃣ <b>Object Storage:</b> stores the thumbnails</p>
+  <p class="bridge">The workflow, three steps:<br>1️⃣ Query the database for the publishers and their RSS feed URLs, then query each one after another<br>2️⃣ Extract the article content and metadata, and download the media files to use as thumbnails<br>3️⃣ Store the thumbnail files in Object Storage and save the article data, with media URLs, in the database <span class="aws">☁️ AWS S3</span></p>
+  <div class="info"><b>ℹ️ Note: what is RSS?</b> RSS is a simple XML format that lets publishers syndicate their content to other sites and readers. News aggregators use it because it is standardized, many publishers already support it, and it is light to parse. It works over HTTP: make a GET request to the feed URL and the response is an XML document with each article's title, link and other metadata.</div>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🖼️ Why download thumbnails instead of linking to the publisher's image?</b>We want to serve images quickly and not depend on the publisher's servers, which may be slow, overloaded or down. Own copies also let us standardize quality and size for a consistent experience.</li>
+  </ul>
+  <p class="bridge">Now the other half: serving users. We add three parts:<br>1️⃣ <b>Client:</b> web browser or mobile app asking for the feed<br>2️⃣ <b>API Gateway:</b> routes requests and handles authentication, rate limiting and request validation <span class="aws">☁️ AWS API Gateway</span><br>3️⃣ <b>Feed Service:</b> answers feed requests by querying articles for the user's region and formatting the response ▶️</p>
+  <div class="seq" data-seq="news-feed"></div>
+  <p class="figcap">🖼️ The picture adds Client ⇄ API Gateway ⇄ Feed Service ⇄ Database next to the collection path, plus a curved "Request thumbnails" arrow from S3 straight to the client.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🪓 Why a separate Feed Service and Data Collection Service</b>They scale differently (read-heavy vs write-heavy), update at different rhythms (real time vs batch) and operate differently (user-facing vs background).</li>
+  </ul>
+  <p class="ana">📰 Back room: vans unloading papers and copying headlines onto cards. Front counter: the clerk who reads cards to customers. Different jobs, different staff, so a delivery jam never blocks the counter.</p>
+
+  <h4>♾️ 2) Users should be able to scroll through the feed "infinitely"</h4>
+  <p class="bridge">Users expect to keep scrolling without clicking "next page". We build on the Feed Service with simple <b>offset-based</b> pagination: a page number and a page size.</p>
+  <p class="bridge">First load, four steps:<br>1️⃣ The client sends <code>GET /feed?region=US&amp;limit=20&amp;page=1</code><br>2️⃣ The Feed Service queries the first 20 articles in the user's region, ordered by publish date<br>3️⃣ The response has the articles plus pagination metadata (<code>total_pages</code>, <code>current_page</code>)<br>4️⃣ The client remembers the current page number</p>
+  <p class="bridge">As the user nears the end of what they have, four steps:<br>1️⃣ The client automatically sends <code>…&amp;page=2</code><br>2️⃣ The Feed Service works out the offset: <code>(page - 1) × limit</code><br>3️⃣ The database query uses <code>OFFSET</code> and <code>LIMIT</code><br>4️⃣ The process repeats as the user keeps scrolling</p>
+  <div class="warn"><b>⚠️ Works, but fragile</b> This is a simple foundation with limits on performance and consistency. Deep dive 1 (card ②) fixes both.</div>
+  <p class="ana">📰 "Give me headlines 21 to 40" works until a new paper arrives and shoves every card down by one.</p>
+
+  <h4>↪️ 3) Users should be able to click on articles and be redirected to the publisher's website to read the full content</h4>
+  <p class="bridge">This one is easy: the browser handles it. Clicking an article follows the URL stored in our database straight to the publisher's website. Aggregators don't host the content; they only point to it.</p>
+  <div class="info"><b>ℹ️ Note: click tracking (out of scope)</b> Real Google News tracks article clicks to understand behaviour and improve recommendations. Here is how it would work: article links point to our own tracking endpoint, <code>GET /article/{article_id}</code>, which logs the click event and answers with a <b>302 redirect</b> to the publisher's site. That click data helps train recommendation algorithms and measure engagement. (Same redirect idea as in <a href="#sd-bitly-setup">Bitly</a>.)</div>
+  <p class="ana">📰 The clerk doesn't hand you the paper, just a slip with the shop's address.</p>
+
+  <h4>🏗️ The design so far</h4>
+  <p class="bridge">Tap through to watch the design grow:</p>
+  <div class="hld" id="hld-news-hl">
+    <div class="hld-btns">
+      <button type="button" data-s="1" data-cap="📥 <b>Collect</b>: the Data Collection Service queries publishers over RSS, saves articles in the Database and thumbnails in S3.">1 · Collect</button><button type="button" data-s="2" data-cap="📤 <b>Serve</b>: Client → API Gateway → Feed Service → Database. Thumbnails come straight from S3.">2 · Serve</button>
+    </div>
+    <div class="row" data-at="1" data-use="1"><span class="box">🤖 Data Collection Service</span><i>⇄</i><span class="box">📰 Publishers<small>Query via RSS</small></span></div>
+    <div class="row" data-at="1" data-use="1"><span class="box">🤖 Data Collection Service</span><i>→</i><span class="box db">🗄️ Database<small>Article · Publisher</small></span></div>
+    <div class="row" data-at="1" data-use="1"><span class="box">🤖 Data Collection Service</span><i>→</i><span class="box db">🪣 S3<small>store thumbnails</small></span></div>
+    <div class="row" data-at="2" data-use="2"><span class="box">📱 Client</span><i>⇄</i><span class="box">🚪 API Gateway<small>routing · auth · …</small></span></div>
+    <div class="row" data-at="2" data-use="2"><span class="box">🚪 API Gateway</span><i>⇄</i><span class="box">📋 Feed Service</span></div>
+    <div class="row" data-at="2" data-use="2"><span class="box">📋 Feed Service</span><i>⇄</i><span class="box db">🗄️ Database</span></div>
+    <div class="row" data-at="2" data-use="2"><span class="box db">🪣 S3</span><i>→</i><span class="box">📱 Client<small>Request thumbnails</small></span></div>
+    <p class="hld-cap"></p>
+  </div>
+  <p class="figcap">🖼️ Steps 1–2 are the two pictures you'd draw. The mobile page shows them as rows.</p>
+  <p class="bridge">🔚 A working system: collect in the background, serve from the database, click through to the publisher. But offset pagination drifts and every feed request hits the database. Next:<br>② Fix pagination, then make feeds fast (cache)<br>③ Get news in within 30 minutes, then handle media<br>④ Survive traffic spikes, add categories and personalization</p>
+</section>
+<section class="card" id="sd-news-feed" data-topic="Designs" data-course="hi-sd" data-lesson="news-aggregator">
+  <h2 class="cap"><b>📰 Review: News Aggregator ②: Deep Dive 1 · Pagination · Deep Dive 2 · Low latency</b></h2>
+  <p class="hook">The basic design works, but two requirements aren't met yet: scrolling must stay <b>consistent</b> while news keeps arriving, and the feed must load in <b>under 200 ms</b> for 100 million daily users. The deep dives go back to the non-functional requirements and fix what isn't met.</p>
+  <p class="tldr">💡 Problem 1: page numbers drift when new articles arrive, so users see repeats or miss stories. ❌ Fix with a cursor: "continue after the last thing I saw". Three versions: a timestamp (ties lose articles), timestamp + article ID (always unique), or an ID that grows with time (simplest). Problem 2: asking the database every time is too slow. ✅ Cache each region's feed in Redis. A TTL cache goes stale and stampedes; a cache updated by <b>change data capture</b> stays fresh and fast. All explained below 👇</p>
+
+  <h4>🔖 1) How can we improve pagination consistency and efficiency?</h4>
+  <p class="bridge">❌ <b>Problem first.</b> With offset pagination and news arriving every few minutes, a user on page 2 can see the content shift down when new articles land on top. Then page 3 repeats stories they already saw or skips content. With thousands of publishers, there may be <b>50–100 new articles per hour</b> in peak periods, so a user browsing for just 10 minutes can hit this several times. ▶️</p>
+  <div class="seq" data-seq="news-drift"></div>
+  <p class="figcap">🖼️ Same user, same busy hour: page numbers repeat A7, a cursor doesn't. The fix is to measure from a fixed point, not from a position that moves.</p>
+  <p class="ana">📰 You're counting cards on a board from the top while someone pins new cards on top. "Skip 20" lands on a different card each time. A bookmark on one specific card never moves.</p>
+  <p class="bridge">So, what can we do instead? Three options, each one fixes the weakness of the one before.</p>
+
+  <h4>🟡 Good Solution: Timestamp-Based Cursors</h4>
+  <p class="bridge">📖 <b>Approach.</b> Instead of page numbers, return the articles plus a cursor: the timestamp of the last article in the response. The next request sends that cursor back and the query asks for articles published <b>before</b> it:</p>
+  <pre>WHERE published_at &lt; cursor_timestamp
+ORDER BY published_at DESC
+LIMIT 20</pre>
+  <ul class="lines roomy heads">
+    <li><b class="hd">✅ Benefit: no drift, because we always query from a fixed point in time</b>New articles don't change the pagination of older content. The cursor is a stable reference point that stays valid however much is added above it.</li>
+    <li><b class="hd">✅ Benefit: efficient with an index on <code>published_at</code></b>The database jumps straight to the cursor instead of counting skipped rows.</li>
+    <li><b class="hd">⚠️ Issue: identical timestamps lose articles</b>Many publishers batch-import or stamp several articles with the same time. Asking for "before" the cursor can skip articles that share the exact timestamp of the cursor. It gets worse in high-volume periods or when an RSS feed updates in batches.</li>
+  </ul>
+  <p class="bridge">⚖️ <b>Trade-off.</b> Simple, but gaps appear exactly when the news is busiest.</p>
+
+  <h4>🟢 Great Solution: Composite Cursor with Article ID</h4>
+  <p class="bridge">📖 <b>Approach.</b> Combine the timestamp and the article ID into one unique, totally ordered cursor, like <code>2024-01-15T10:30:00Z_article123</code>. If two articles have the same timestamp, the ID breaks the tie. The query uses SQL's tuple comparison:</p>
+  <pre>WHERE (published_at, article_id) &lt; (cursor_timestamp, cursor_id)
+ORDER BY published_at DESC, article_id DESC
+LIMIT 20</pre>
+  <p class="bridge">Add a composite index on <code>(published_at, article_id)</code> so it stays fast with millions of articles. Pagination stays consistent however much content is added, ties are handled, and users never see repeats or miss content. Major platforms such as Twitter and Instagram use similar composite cursors for their timelines.</p>
+  <p class="bridge">⚖️ <b>Trade-off.</b> Two issues, both small:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: more complex cursors</b>The app has to build, encode and decode a cursor with two parts. The queries are also slightly more complex, though modern databases handle tuple comparisons efficiently.</li>
+    <li><b class="hd">⚠️ Issue 2: slightly more storage</b>Cursors are longer and the composite index takes extra space. This is negligible next to the query speed and consistent pagination it buys.</li>
+  </ul>
+
+  <h4>🟢 Great Solution: Monotonically Increasing Article IDs</h4>
+  <p class="bridge">📖 <b>Approach.</b> An even simpler way to the same result: design the IDs so they only ever go up. Use time-ordered IDs such as <b>ULIDs</b> (Universally Unique Lexicographically Sortable Identifiers) or database auto-increment IDs, instead of random UUIDs. Articles are collected over time, so newer ones get higher IDs. The ID is now the whole cursor:</p>
+  <pre>WHERE article_id &lt; cursor_id
+ORDER BY article_id DESC
+LIMIT 20</pre>
+  <p class="bridge">No composite cursors, no timestamps, no tuple comparisons. Timestamp ties disappear because every article has a unique, ordered ID. The index is just on <code>article_id</code>, so the queries are as simple and fast as they can be.</p>
+  <p class="bridge">⚖️ <b>Trade-off.</b> Two issues:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: you must plan the ID strategy up front</b>If you already use random UUIDs or timestamps as primary keys, moving to monotonic IDs needs a careful data migration. Your ID generator must also handle high throughput without becoming a bottleneck.</li>
+    <li><b class="hd">⚠️ Issue 2: many servers must still agree on the order</b>In a distributed system, ID generation across instances has to keep the ordering. ULID generation or a centralized ID service handle this. Despite that, this is often the simplest and fastest option for chronological data like news.</li>
+  </ul>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⭐ ID order is ingestion order, not publish order</b>The ID reflects when <b>we</b> collected the article. An article published at 10:00 but collected at 11:00 gets a newer ID than one published at 10:45 and collected at 10:46. That is a business decision: fine with webhooks, where we hear about news almost immediately, but it can matter with polling and scraping. Sorting by the publisher's time can also be gamed, because you'd trust the publisher's clock, which may suit a big outlet but not a small, less trusted one.</li>
+    <li><b class="hd">⭐ A cursor only walks toward older news</b>New articles reach the user when they <b>refresh</b>: the first page is requested with no cursor and returns the newest stories. Scrolling then goes back in time from there, like an Instagram-style feed. That is intended: a feed that jumps under your finger is the problem we set out to fix.</li>
+  </ul>
+  <div class="grid3">
+    <div class="k-amber"><b>🟡 Timestamp</b><div class="chk">Cursor: one time</div><div class="chk">⚠️ Ties lose articles</div></div>
+    <div class="k-blue"><b>🟢 Timestamp + ID</b><div class="chk">Cursor: time_id pair</div><div class="chk">✅ Unique, handles ties; ⚠️ more complex</div></div>
+    <div class="k-green"><b>🟢 Monotonic ID</b><div class="chk">Cursor: one ID</div><div class="chk">✅ Simplest; ⚠️ plan IDs up front</div></div>
+  </div>
+  <p class="figcap">🖼️ Side by side: each option fixes the weak spot of the one before it.</p>
+  <p class="ana">📰 First you bookmark by the time on the card (two cards share a time and you lose one). Then by time plus card number (always unique). Finally you number cards in the order they were pinned, and the number alone is the bookmark.</p>
+  <div class="rem"><b>🎤 Say it</b> "Offset pagination drifts when news is added at the top, so I'll use a cursor. I'd make article IDs time-ordered (a ULID) and use the ID itself as the cursor: one column, one index, no ties. The catch is that IDs reflect when we collected the article, not when it was published." </div>
+  <p class="bridge">🧵 With a cursor, the pagination stays consistent and the latency requirement (sub-200 ms) is next: how does each feed request get fast?</p>
+
+  <h4>⚡ 2) How do we achieve low latency (&lt; 200ms) feed requests?</h4>
+  <p class="bridge">❌ <b>Problem first.</b> Today every feed request queries the database. With 100 million daily users, each refreshing their feed 5–10 times a day, that is <b>500 million to 1 billion feed requests a day</b>. Even with good indexes, filtering millions of articles by region for every request could push response times well beyond 200 ms.</p>
+  <div class="info"><b>📚 Pattern: Scaling Reads</b> News aggregators show scaling reads at its extreme: billions of feed requests but relatively few article writes. That demands aggressive caching of regional feeds and pre-computed article rankings. News consumption vastly outweighs news creation, so read optimization is critical for sub-200 ms responses. Learn the pattern in <a href="#sd-reads-db">Scaling Reads</a>.</div>
+  <p class="bridge">How can we make this more efficient?</p>
+
+  <h4>🟡 Good Solution: Redis Cache with TTL</h4>
+  <p class="bridge">📖 <b>Approach.</b> When you hear "low latency", think caching first. Cache the recent articles by region in Redis (or any in-memory cache) <span class="aws">☁️ AWS ElastiCache</span> with a <b>time-to-live (TTL)</b>. One key per region, such as <code>feed:US</code> and <code>feed:UK</code>, each a <b>sorted set</b> ordered by timestamp. On a request, check Redis first; only on a cache miss go to the database.</p>
+  <pre>feed:US  → sorted set of recent US articles, score = timestamp
+TTL = 30 minutes on the whole key</pre>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🧩 The TTL sits on the whole feed, not on single articles</b>A sorted set's members can't each have their own TTL (the usual claim; unverified here, because the Redis sorted-set docs say nothing about member expiry). So the entire regional feed expires together.</li>
+    <li><b class="hd">🔁 This is the classic cache-aside pattern</b>On a miss: query the database for the regional feed, store the result in Redis with the TTL, return it. Later requests for that region hit the cache until it expires.</li>
+    <li><b class="hd">📑 Pagination keeps working</b>Ask the sorted set for the next N articles after the cursor value. The command usually shown is <code>ZREVRANGEBYSCORE</code>. ⚠️ Redis has marked it (and <code>ZREVRANGE</code>) <b>deprecated since 6.2.0</b>; for new code use <code>ZRANGE</code> with the <code>REV</code> and <code>BYSCORE</code> options. The same idea, newer name (checked on redis.io).</li>
+  </ul>
+  <p class="bridge">⚖️ <b>Trade-off.</b> Cuts database load a lot, but causes three issues:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: a cache miss is still slow</b>Misses need an expensive database query that can break the latency target.</li>
+    <li><b class="hd">⚠️ Issue 2: news can be up to 30 minutes stale</b>That violates the freshness a news product needs.</li>
+    <li><b class="hd">⚠️ Issue 3: thundering herd when the TTL expires</b>Every user asking for that region hits the database at the same moment, and hundreds of concurrent expensive queries can overwhelm it. Performance degrades for minutes while the cache refills: some requests fast (hits), others very slow (misses or refills).</li>
+  </ul>
+  <p class="ana">📰 A board of headlines that the clerk rewrites only every 30 minutes. Fast to read, but at rewrite time everyone queues at the back room at once.</p>
+
+  <h4>🟢 Great Solution: Real-time Cached Feeds with CDC</h4>
+  <p class="bridge">📖 <b>Approach.</b> Pre-compute each region's feed and update it the moment news arrives, using <b>Change Data Capture (CDC)</b>: a stream of events for every change in the database. Feeds live in Redis as sorted sets of article IDs plus essential metadata, one per region. No waiting for a TTL. ▶️</p>
+  <div class="seq" data-seq="news-cdc"></div>
+  <p class="figcap">🖼️ The picture: the Feed Service reads Redis ("Read Cache") and the Database sends changes to Redis ("CDC"). <b>Feed Generation Workers</b> sit between them; drawings often leave them out.</p>
+  <p class="bridge">How it works, in order:<br>1️⃣ The Data Collection Service stores a new article in the database<br>2️⃣ That triggers a CDC event<br>3️⃣ A Feed Generation Worker consumes it and decides which regional feeds need the article, from its region and relevance<br>4️⃣ It adds the article to the right Redis sorted set with its timestamp as the score, keeping chronological order automatically</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🧹 Without a TTL, we cap the size instead: keep only the latest N articles (typically 1,000–2,000) per regional feed</b>On each insert, <code>ZADD</code> adds the article, then <code>ZREMRANGEBYRANK</code> with negative indices removes the oldest beyond the limit. Each cache stays small but holds enough for several pages of scrolling.</li>
+    <li><b class="hd">⚡ Reading is a plain sorted-set read: <code>ZREVRANGE</code> in under 5 ms</b>If you need full article metadata, store it in the cache or look it up from a second cache by ID. That gives sub-200 ms responses consistently, with immediate freshness.</li>
+  </ul>
+  <p class="bridge">⚖️ <b>Trade-off.</b> The best balance of speed and freshness, but three issues:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: a more complex pipeline</b>CDC infrastructure, message queues and worker processes all have to be kept running, and the whole pipeline needs careful monitoring and debugging.</li>
+    <li><b class="hd">⚠️ Issue 2: more storage</b>Article data is copied into the regional caches. Size limits keep this manageable for older content.</li>
+    <li><b class="hd">⚠️ Issue 3: edge cases</b>Cache corruption and worker failures need solid error handling and a way to rebuild a cache. Despite this, the approach is used by major news and social platforms.</li>
+  </ul>
+  <div class="info"><b>ℹ️ Left open: details to settle in an interview</b> 1️⃣ <b>Ties in the sorted set.</b> Redis orders members with the <b>same score</b> lexicographically by member string (checked on redis.io), not by insertion order. If the score is only the timestamp, many articles with the same second need a tie-break, so make the cursor carry both score and member (or score by a monotonic ID). A score is one floating-point number, so a composite value can't be the score itself.<br>2️⃣ <b>Scrolling past the 1,000–2,000 cached articles.</b> The design doesn't say; the natural answer is to fall back to the database with the same cursor, at higher latency.<br>3️⃣ <b>Mixed latency numbers.</b> Different places quote "under 200 ms", "under 5 ms", "sub-50 ms" and "under 10 ms" in different places for Redis reads; some were typos. Say "a few milliseconds from memory, inside a 200 ms end-to-end budget".</div>
+  <p class="ana">📰 Instead of rewriting the board every 30 minutes, the clerk pins each new headline the moment it arrives, and unpins the oldest so the board never overflows. Customers only ever read the board.</p>
+  <div class="rem"><b>🎤 Say it</b> "I'll keep one sorted set per region in Redis, fed by CDC from the database, capped at about 2,000 articles. Reads never touch the database, and new articles appear in seconds instead of waiting for a TTL." </div>
+  <p class="bridge">🔚 Consistent pagination (cursor), fast reads (CDC-fed regional cache). Next card: how do articles get in within 30 minutes, and how do we serve thumbnails?</p>
+</section>
+<section class="card" id="sd-news-ingest" data-topic="Designs" data-course="hi-sd" data-lesson="news-aggregator">
+  <h2 class="cap"><b>📰 Review: News Aggregator ③: Deep Dive 3 · Fresh within 30 minutes · Deep Dive 4 · Media</b></h2>
+  <p class="hook">So far the read side is fast, but the news itself arrives late: we only check publishers every 3–6 hours. By the time a story reaches our feed, users already saw it on social media. This card fixes the <b>ingestion</b> side, then the <b>thumbnail</b> side.</p>
+  <p class="tldr">💡 Goal: a story is in the feed within 30 minutes. 🟡 Poll RSS feeds more often (tiered by publisher importance), but that's costly and many publishers have no RSS. 🟡 Scrape sites with no feed, but it breaks easily. 🟢 Let publishers push to a webhook, with polling and scraping as fallback: the hybrid wins. For thumbnails: ❌ never in the database, 🟡 S3 works, 🟢 S3 + CloudFront CDN in several sizes is best. All explained below 👇</p>
+
+  <h4>⏱️ 3) How do we ensure articles appear in feeds within 30 minutes of publication?</h4>
+  <p class="bridge">❌ <b>Problem first.</b> With RSS polling every 3–6 hours, we discover breaking news late. Users have already learned about it from social media, push notifications or other news sources. When a big story breaks (a natural disaster, a political development, a market-moving announcement), users expect to see it in minutes, not hours.</p>
+  <div class="warn"><b>⚠️ Watch out</b> Most of the time this question is asked, especially of mid-level or junior candidates, the interviewer will ask you to <b>"black box" the ingestion pipeline</b>. It is covered here because it's not uncommon for more senior candidates to be asked how ingestion would be built, at least at a high level.</div>
+  <p class="bridge">Here's how to cut the discovery time dramatically. Three approaches, then the combination.</p>
+
+  <h4>🟡 Good Solution: Increased RSS Polling Frequency</h4>
+  <p class="bridge">📖 <b>Approach.</b> The most direct fix is to poll far more often, with smart scheduling by publisher. A <b>tiered polling system</b>:</p>
+  <div class="grid3">
+    <div class="k-red"><b>🔴 High priority</b><div class="chk">Major outlets and breaking-news sources</div><div class="chk">Polled every <b>5–10 minutes</b></div></div>
+    <div class="k-amber"><b>🟠 Medium priority</b><div class="chk">Polled every <b>30 minutes</b></div></div>
+    <div class="k-blue"><b>🔵 Low priority</b><div class="chk">Weekly magazines, niche publications</div><div class="chk">Polled every <b>2–3 hours</b></div></div>
+  </div>
+  <p class="figcap">🖼️ The picture swaps the single Data Collection Service for a dashed group of three: High Pri, Mid Pri and Low Pri Collection Service. Publisher gains a <code>priority</code> field.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🗂️ Priority lives in the database</b>The service tracks each source's historical publishing pattern. Publishers like CNN, BBC or Reuters, which publish dozens of articles a day and often break major stories, are marked "high priority" and go in a fast polling queue. Separate worker processes serve each tier; high-priority workers run continuous loops that sleep only 5–10 minutes between cycles.</li>
+  </ul>
+  <p class="bridge">The polling workflow, three steps:<br>1️⃣ High-priority workers ask the database for publishers marked high-priority and poll their RSS feeds every 5–10 minutes with an HTTP GET<br>2️⃣ New articles are detected by comparing article GUIDs or publication timestamps against the database, and go straight into the ingestion pipeline<br>3️⃣ Workers keep the <code>Last-Modified</code> header and <code>ETag</code> from each RSS response, so an unchanged feed isn't processed again</p>
+  <p class="bridge">⚖️ <b>Trade-off.</b> Three issues:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: much more load and cost</b>With 10,000+ publishers and high-priority sources polled every 5–10 minutes, we'd make 100,000+ HTTP requests an hour instead of 2,000–3,000. That raises server costs and risks overwhelming small publishers' servers, even getting our IPs blocked. (Derived figures with no calculation shown; they assume most publishers are high-priority. Unverified.)</li>
+    <li><b class="hd">⚠️ Issue 2: still reactive, not proactive</b>Even with 5-minute polling, breaking news can take up to 5 minutes to reach us, plus processing time. That still feels slow next to real-time sources like social media.</li>
+    <li><b class="hd">⚠️ Issue 3: not every publisher has RSS</b>Many newer publishers have limited feeds or none at all.</li>
+  </ul>
+  <p class="ana">📰 Sending the van to every paper's door every ten minutes. Fast for the big ones, but gas costs pile up, some shops get annoyed at the knocking, and some shops have no mailbox at all.</p>
+
+  <h4>🟡 Good Solution: Intelligent Web Scraping</h4>
+  <p class="bridge">📖 <b>Approach.</b> For publishers with no RSS (or one they rarely update), <b>scrape</b> their websites: a program visits the pages and extracts new articles from the HTML. We keep a database of site patterns and CSS selectors per major site. This is very similar to a <b>web crawler</b> design, so we abstract most of it away.</p>
+  <p class="bridge">How it works, three steps:<br>1️⃣ A crawler visits publisher homepages and category pages, looking for new article links with elements like <code>article-headline</code>, <code>story-link</code> or <code>news-item</code>, and extracts URLs, titles and publication times<br>2️⃣ For each site it keeps a <b>fingerprint database</b> of already-seen articles (URL hashes or content checksums) to spot what's new<br>3️⃣ For a new article it follows the URL, extracts headline, body, author and date, normalizes it into our standard format, and feeds it into the <b>same pipeline</b> as RSS articles</p>
+  <p class="figcap">🖼️ The picture: publishers split into "External Publishers RSS Feed" (arrow labelled RSS) and "External Publishers Website" (arrow labelled Web Scraper). Article gains a <code>hash</code>; Publisher gains <code>scrapeType: RSS | Web</code>.</p>
+  <p class="bridge">Scheduling is tiered again: high-traffic news sites are scraped every 10–15 minutes, smaller ones about hourly. RSS gives freshness, scraping gives coverage: the best of both.</p>
+  <p class="bridge">⚖️ <b>Trade-off.</b> Two issues:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: heavy maintenance</b>Websites change their HTML often, which breaks extraction. Scraping is also slower and less reliable than RSS.</li>
+    <li><b class="hd">⚠️ Issue 2: legal concerns</b>Some sites prohibit scraping.</li>
+  </ul>
+  <p class="bridge">That's why scraping is a <b>fallback</b> for publishers without RSS, not the main method: RSS when available, scraping when necessary keeps coverage wide and operations manageable.</p>
+  <p class="ana">📰 When a shop has no mailbox, your clerk walks over and copies the headlines from the window. It works, until the shop repaints the window.</p>
+
+  <h4>🟢 Great Solution: Publisher Webhooks with Fallback Polling</h4>
+  <p class="bridge">📖 <b>Approach.</b> The best option flips the model from <b>pull</b> to <b>push</b>: publishers tell us the moment they publish, instead of us hunting for new articles. If we really have 100 million daily users, publishers should be clamoring to get onto our platform.</p>
+  <pre>POST /webhooks/article-published
+// payload: article metadata, or even the full content</pre>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🏗️ A high-availability endpoint</b>It must handle sudden spikes when a major story breaks and several publishers notify us at once. It validates the payload, extracts the article data and immediately queues the content for our standard ingestion pipeline.</li>
+    <li><b class="hd">🔐 Authenticate every call</b>Use shared secrets or API keys, to prevent spam and make sure the content is genuine.</li>
+    <li><b class="hd">⚡ Seconds, not minutes</b>The payload carries the URL, title, publication timestamp and optionally the full content. We update the relevant regional feed caches right away, so the article appears in feeds within <b>30 seconds</b> of publication.</li>
+    <li><b class="hd">🧰 Keep the fallbacks</b>RSS polling and scraping stay for publishers that don't support webhooks. The result is a hybrid: real-time where possible, regular polling elsewhere.</li>
+  </ul>
+  <p class="figcap">🖼️ The picture adds a <b>Webhook Service</b> below the Feed Service, joined to the API Gateway both ways, with a one-way arrow into the Database. Publisher gains <code>scrapeType: RSS | Web | Webhook</code>. The text says the content is <b>queued</b> into the ingestion pipeline, while the drawing goes straight to the database. A queue or the collection service in between is the safer answer.</p>
+  <p class="bridge">⚖️ <b>Trade-off.</b> One issue:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue: it needs publishers' cooperation</b>We can't build it alone like polling or scraping. Many small publishers lack the resources to integrate, and some won't want an extra dependency in their publishing workflow.</li>
+  </ul>
+  <div class="rem"><b>💡 Tip</b> This question is perfect for an informed back-and-forth with your interviewer. Start by asking questions and build up: Can I black-box the ingestion pipeline? If not, do our publishers keep RSS feeds? Given our huge traffic, can we assume publishers will implement webhooks to tell us when they publish?</div>
+  <div class="info"><b>ℹ️ Left open: running many collectors</b> The design doesn't say how several Data Collection Service instances avoid fetching the same feed, or how publishers get scheduled. A common answer: give every article a unique ID (an RSS GUID, or a hash of title + URL) and let a <b>UNIQUE constraint</b> in the data store reject repeats. Then re-fetching the same article is harmless, which makes processing <b>at-least-once</b>, much easier than exactly-once. Two more points interviewers like: an RSS feed isn't guaranteed to carry an ID, and an updated article (a corrected headline) needs a rule for how it replaces the old copy.</div>
+  <p class="bridge">🧩 By combining frequent RSS polling for cooperative publishers, scraping for sites without feeds, and webhooks for premium real-time partnerships, breaking news reaches users' feeds within minutes rather than hours.</p>
+  <p class="ana">📰 Better than any van: the big papers ring a bell at the stand the instant they print a headline. The vans and the window-copying clerk stay on for the shops without a bell.</p>
+  <div class="rem"><b>🎤 Say it</b> "Webhooks are the target: a publisher calls my endpoint when it publishes and the story is in the feed in seconds. For publishers that won't integrate, I poll their RSS in priority tiers, and I scrape only the ones with no feed."</div>
+
+  <h4>🖼️ 4) How do we handle media content (images/videos) efficiently?</h4>
+  <p class="bridge">We link to publisher websites instead of hosting full articles, so media needs are simple: only <b>thumbnails</b> in the feed, to make stories look inviting and easy to scan. But with 100M+ daily users viewing feeds, even thumbnails must be fast and cheap to deliver.</p>
+  <p class="bridge">When collecting via RSS or scraping, we take the main image URL from each article and download a copy to make better thumbnails. We need our own copies because publisher images can load slowly, change URLs or vanish, which would break our feed. Let's look at the options.</p>
+
+  <h4>❌ Bad Solution: Database Blob Storage</h4>
+  <p class="bridge">📖 <b>Approach.</b> Store thumbnails as binary data in the database next to the article metadata: download the main image, resize it to thumbnail size (for example 300×200), save the bytes. This is so bad it isn't even in the high-level design; it's here to show why it's a bad idea.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue: even small thumbnails (20–50 KB) hurt at scale</b>Across millions of articles, queries get slow, backups become enormous, and the database server's memory is eaten by image data instead of speeding up queries. It doesn't scale past a few thousand articles.</li>
+  </ul>
+  <div class="rem"><b>💡 Tip</b> Databases store structured data, not binary data. For large blobs, <b>always use object storage</b>.</div>
+
+  <h4>🟡 Good Solution: S3 Storage with Direct Links</h4>
+  <p class="bridge">📖 <b>Approach.</b> Put thumbnails in Amazon S3 <span class="aws">☁️ AWS S3</span> and keep only their URLs in the database. While collecting, download the original image, make a 300×200 web-sized thumbnail, upload it to S3 and store the S3 URL with the article. S3 handles files, the database handles structured data, and browsers load thumbnails directly from S3, taking load off our servers. This is what the high-level design already has.</p>
+  <p class="bridge">⚖️ <b>Trade-off.</b> Three issues:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: far-away users are slow</b>Global users load thumbnails from a distant S3 region with high latency.</li>
+    <li><b class="hd">⚠️ Issue 2: egress costs add up</b>Millions of thumbnail views a day cost real money in S3 data transfer.</li>
+    <li><b class="hd">⚠️ Issue 3: one size fits no one</b>No support for different screen densities (retina vs standard) or slow connections.</li>
+  </ul>
+
+  <h4>🟢 Great Solution: S3 + CloudFront CDN with Multiple Sizes</h4>
+  <p class="bridge">📖 <b>Approach.</b> To fix distance, serve the thumbnails through a <b>CDN</b>. Store them in S3 and serve through CloudFront <span class="aws">☁️ AWS CloudFront</span> for global distribution. Generate several sizes and let the client pick, with HTML <code>srcset</code> or client-side logic, by device and screen density:</p>
+  <div class="grid3">
+    <div class="k-blue"><b>📱 Mobile</b><div class="chk">150×100</div></div>
+    <div class="k-blue"><b>🖥️ Desktop</b><div class="chk">300×200</div></div>
+    <div class="k-blue"><b>🔍 Retina</b><div class="chk">600×400</div></div>
+  </div>
+  <p class="figcap">🖼️ The picture: S3 → CDN → Client, labelled "Thumbnails". The direct S3-to-client curve is gone.</p>
+  <p class="bridge">CloudFront caches thumbnails at edge locations worldwide, which keeps load times under 200 ms globally.</p>
+  <p class="bridge">⚖️ <b>Trade-off.</b> One issue:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue: more storage for the variants</b>Several sizes per image cost more storage, which is minimal next to the speed gained. The CDN is said to cut S3 requests by over 90% (no basis given for that number, so unverified; say "most requests never reach S3" instead).</li>
+    <li><b class="hd">❓ Left open: expiry and updates</b>Nothing says how a replaced thumbnail expires from the edge. A common answer is a new file name or version for every thumbnail, so there's nothing to invalidate.</li>
+  </ul>
+  <p class="ana">📰 Photos of the front page pinned on boards at every station, in three sizes for phone, desk and big screen. Nobody travels downtown to the main archive anymore.</p>
+  <div class="rem"><b>🎤 Say it</b> "Thumbnails never go in the database. I download and resize them at ingestion, store them in S3, and serve them through a CDN in three sizes, so each user gets a nearby, right-sized image."</div>
+  <p class="bridge">🔚 News arrives in seconds (webhooks, with polling and scraping as fallbacks) and pictures load from the nearest edge. Next card: what happens when everyone opens the app at once, then categories and personalization.</p>
+</section>
+<section class="card" id="sd-news-scale" data-topic="Designs" data-course="hi-sd" data-lesson="news-aggregator">
+  <h2 class="cap"><b>📰 Review: News Aggregator ④: Deep Dive 5 · Traffic Spikes · Bonus: Categories · Personalization · Final Design</b></h2>
+  <p class="hook">Breaking news is where this design is tested: elections, disasters, celebrity news. Everyone wants the latest at the same moment. Then two extensions interviewers like to add: <b>categories</b> (Sports, Politics, Tech) and a <b>personalized</b> feed. The same idea solves all three: pre-compute in memory, and combine the pieces on request.</p>
+  <p class="tldr">💡 Spikes: news is <b>regional</b>, so run a separate, smaller system per region. Scale each part: Feed Service by adding stateless servers; the database is spared by the cache; Redis by adding <b>read replicas</b>. Categories: ❌ database filter, 🟡 one cache per category and region, 🟢 filter the regional cache in memory. Personalization: ❌ score on every request, 🟡 one cache per user, 🟢 a small preference vector that mixes the shared category feeds. All explained below 👇</p>
+
+  <h4>🚨 5) How do we handle traffic spikes during breaking news?</h4>
+  <p class="bridge">❌ <b>Problem first.</b> During a major event, normal traffic of 100M daily users can spike to <b>10 million concurrent users within minutes</b>, all wanting the latest updates. That is a perfect storm of read traffic that can bring down an unprepared system.</p>
+  <div class="warn"><b>⚠️ Watch out</b> Realistically, 10M concurrent users is a lot and probably an overestimate. But it makes the problem more interesting, and many interviewers push you to design for semi-unrealistic scenarios like this.</div>
+  <p class="bridge">⭐ <b>The natural advantage: news consumption is regional.</b> People mostly want local and national news from where they live: Americans want US news, Europeans want EU news. So deploy infrastructure close to users in each region, and let each regional deployment handle only that area's content and traffic. Rather than one massive global system, build several smaller regional systems that are much easier to scale and operate.</p>
+  <p class="bridge">Assume each regional deployment must handle 10M concurrent users making feed requests. Then ask three questions about every component: what does it need at peak, does the current design meet that, and if not, how do we scale it?</p>
+  <p class="bridge">Three components, one at a time:</p>
+
+  <h5>🖥️ Feed Service (Application Layer)</h5>
+  <ul class="lines roomy heads">
+    <li><b class="hd">📖 Need at peak: 10M feed requests</b>Even if each user refreshes only once during the event, that's 10M requests to process quickly. One application server typically handles 10,000–100,000 concurrent connections, depending on response complexity and hardware. So one server, however powerful, won't cut it. (A rule of thumb with no source given here; check it against the Numbers to Know card.)</li>
+    <li><b class="hd">✅ Fix: horizontal scaling with auto-scaling groups</b>Run many instances behind load balancers and let the cloud provision new ones when CPU or memory passes a threshold. The 10M requests spread over dozens of instances, each handling a manageable share.</li>
+    <li><b class="hd">⭐ Feed Services are stateless, so scaling out is easy</b>New instances can be added and removed freely, so you pay only during high-traffic periods. ⚠️ Instances take longer to start than "seconds" in practice, and spikes are sudden, so big events are usually <b>pre-scaled</b> too, not left to auto-scaling alone (unverified here).</li>
+  </ul>
+  <h5>🗄️ Database Layer</h5>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ The biggest challenge, but already handled</b>A single database can't serve 10M concurrent reads: I/O, network bandwidth and CPU all become bottlenecks that hardware upgrades alone can't fix. Good news: the cache absorbs all feed reads, so the scale problem moves from the database to the cache.</li>
+  </ul>
+  <h5>⚡ Cache Layer (Redis)</h5>
+  <ul class="lines roomy heads">
+    <li><b class="hd">📖 Need at peak: it now serves every pre-computed regional feed</b>Even tuned cache queries can overwhelm a single Redis instance, which can serve only about <b>100,000 requests per second</b> (a rule-of-thumb figure; there's no universal number, so check the Numbers to Know card and benchmark your own workload).</li>
+    <li><b class="hd">✅ Fix: read replicas</b>Each regional Redis master gets several read replicas to share the query load. With only ~2,000 recent articles per region, a master holds all the regional content without <a href="#sd-shard-what">sharding</a>: the challenge is purely read throughput.</li>
+  </ul>
+  <div class="warn"><b>⚠️ Watch out</b> What if I'm not using Redis? No worries, the concept is the same. Use <b>consistent hashing</b> to <a href="#sd-shard-what">shard</a> the data across several instances, with a replica or two each for read load and failover.</div>
+  <p class="bridge">The math: 10M concurrent users ÷ ~100k requests per second per instance = <b>about 100 Redis instances</b> in total.</p>
+  <div class="rem"><b>💡 Tip</b> In reality we don't need this many in every region. Some regions are busier than others, so scale up and down with demand. (Left open: the 100 is not tied to one region versus all regions, and "concurrent users" is treated as "requests per second". Say your assumptions out loud.)</div>
+  <p class="bridge">Setting it up, three steps:<br>1️⃣ Writes (new articles, cache updates) go to the <b>master</b><br>2️⃣ Feed reads are load-balanced across the replicas, round-robin or least-connections<br>3️⃣ <b>Redis Sentinel</b> manages the cluster: if the master dies, a replica is promoted automatically. Replication lag is typically under 200 ms, which is fine for news: nobody notices.</p>
+  <div class="vflow" role="img" aria-label="Writes go to the master, which copies to replica 1, replica 2 and replica N. Reads go to the replicas.">
+    <div class="bx">✍️ Write</div><div class="ar">⬇️ write</div><div class="bx">👑 Master</div><div class="ar">⬇️ write (copy to each)</div><div class="bx">📄 Replica 1 · 📄 Replica 2 · … · 📄 Replica N</div><div class="ar">⬆️ reads go to replicas</div><div class="bx">📱 Feed Service</div>
+  </div>
+  <p class="figcap">🖼️ The picture: a "Write" arrow into Master; three "write" arrows from Master to Replica 1, Replica 2 and Replica N (dots mean more); a long "Reads go to replicas" arrow pointing at the replica group.</p>
+  <p class="bridge">During breaking news, add read replicas in the affected regions quickly and scale them back later. Users get <b>sub-50 ms</b> cache responses from the nearest cluster, a spike in one region doesn't hurt the others, and each region scales on its own local usage.</p>
+  <div class="info"><b>ℹ️ Left open: "regional" means two things</b> Earlier, region was just a <b>key name</b> (<code>feed:US</code>, <code>feed:UK</code>) inside what looks like one Redis cluster. Here "each regional Redis master" means <b>separate clusters per geographic region</b>. 1️⃣ One cluster, region as key: simplest, but all traffic hits one place and the ~100k-per-second limit. 2️⃣ A cluster per region: independent scaling and local latency, but you must feed each region's cluster (CDC and workers per region). At 10M concurrent users, option 2 is the one this design means, so say where you make that switch.</div>
+  <p class="ana">📰 One giant newsstand for the whole planet would collapse in a rush. Instead: a stand per city, each with a few extra clerks reading from the same headline cards. If one city has a rush, only that city adds clerks.</p>
+  <div class="rem"><b>🎤 Say it</b> "News is regional, so I'd deploy per region. Feed Services are stateless behind a load balancer and auto-scaled, the database is shielded by the cache, and each regional Redis master gets read replicas with Sentinel for failover. For a known big event I'd pre-scale."</div>
+
+  <h4>🏷️ 6) How can we support category-based news feeds (Sports, Politics, Tech, etc.)?</h4>
+  <p class="bridge">❌ <b>Problem first.</b> Today we only have regional feeds like <code>feed:US</code> and <code>feed:UK</code>. Real platforms organize stories into categories (Sports, Politics, Technology, Business, Entertainment), and users expect to browse by topic. Google News shows 25+ categories with hundreds of articles each a day. With 100M daily users, there might be up to <b>10M requests</b> for specific categories at peak: Sports in game season, Politics in elections, Tech at a big launch. If 10M users ask for Sports at once, the system would query the database, filter, and build each response separately, hitting the database millions of times for the same content, even with regional caching.</p>
+
+  <h4>❌ Bad Solution: Database Query Filtering with Category Column</h4>
+  <p class="bridge">📖 <b>Approach.</b> Add a <code>category</code> column to Article and filter in real time. A request for <code>/feed?region=US&amp;category=sports</code> becomes:</p>
+  <pre>WHERE region = 'US' AND category = 'sports'
+ORDER BY published_at DESC
+LIMIT 20</pre>
+  <p class="bridge">Few changes are needed: extract the category at ingestion (from RSS metadata such as <code>&lt;category&gt;Sports&lt;/category&gt;</code>, page structure, or keyword matching on the title and content), let the Feed Service filter by it, and use a composite index on <code>(region, category, published_at)</code>.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: the database becomes the bottleneck</b>Every category request is a database query, so 50M peak requests mean 50M database operations. Even with good indexes, concurrent queries compete and connection pools run out. (Another figure given earlier is 10M requests; the two don't match, so treat both as illustrative.)</li>
+    <li><b class="hd">⚠️ Issue 2: caching it is awkward</b>With 25 categories across 10 regions you manage 250 separate cache keys, each with its own invalidation pattern and traffic, and every miss triggers an expensive filtered query.</li>
+  </ul>
+
+  <h4>🟡 Good Solution: Pre-computed Category Feeds in Redis</h4>
+  <p class="bridge">📖 <b>Approach.</b> Pre-compute and cache a feed for every category-region combination in Redis sorted sets: <code>feed:sports:US</code>, <code>feed:politics:UK</code>, <code>feed:technology:CA</code>. When a sports article is published in the US, the Feed Generation Workers categorize it and add it to <b>both</b> <code>feed:US</code> and <code>feed:sports:US</code>, with the article ID as member and the timestamp as score. A request for <code>/feed?region=US&amp;category=sports&amp;limit=20</code> becomes <code>ZREVRANGE feed:sports:US 0 19</code>: under 5 ms, consistently, even during spikes.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: more memory and more keys</b>25 categories across 10 regions means 250+ sorted sets instead of 10, each holding roughly 1,000–2,000 articles. (Rough arithmetic: 250 sets × 1,000 entries × ~100 bytes ≈ 25 MB, so this is not much memory today. It matters only if categories or regions multiply, say to every city.)</li>
+    <li><b class="hd">⚠️ Issue 2: harder cleanup</b>An article can sit in the regional feed and one or two category feeds, so removing it means coordinated cleanup across several keys. During heavy publishing, that maintenance can slow reads.</li>
+  </ul>
+
+  <h4>🟢 Great Solution: In-memory filtering</h4>
+  <p class="bridge">📖 <b>Approach.</b> "In my opinion, the above is overkill." Keep only the regional feeds, but store each cached article with its category, and <b>filter in memory</b> when a user asks for a category. In <code>feed:US</code>, store full article metadata as a JSON string instead of just the ID:</p>
+  <pre>{
+"id": "123",
+"title": "NBA Finals Game 7 Results",
+"description": "Warriors defeat Celtics in thrilling finale",
+"url": "https://espn.com/nba/finals/game7",
+"category": "sports",
+"region": "US",
+"published_at": "2024-06-21T22:30:00Z"
+}</pre>
+  <p class="bridge">For <code>/feed?region=US&amp;category=sports</code> the Feed Service reads the regional window, <code>ZREVRANGE feed:US 0 999</code> (the latest 1,000 articles), filters it in application memory for <code>category === "sports"</code>, and returns the requested page size.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">✅ Benefit: fast and simple</b>Reading 1,000 cached articles from Redis takes under 10 ms and filtering adds 1–2 ms. A category with decent representation easily yields 20–50 articles from the regional cache, with no database hit.</li>
+    <li><b class="hd">✅ Benefit: almost no change</b>The CDC pipeline already fills the regional caches; only the cached format gains the category. The Feed Service gets simple filtering before pagination.</li>
+    <li><b class="hd">✅ Benefit: no duplication</b>Each article exists once in its regional cache, however many categories users request, and the existing size limits and TTL policies stay as they are.</li>
+  </ul>
+  <p class="bridge">"This is an example where the best solution is often the most straightforward one."</p>
+  <div class="warn"><b>⚠️ Honest caveats: this "Great" solution is debated</b> Reasonable objections an interviewer may raise:<br>1️⃣ <b>Weight:</b> every category request reads the whole window (about 1,000 entries × roughly 350 bytes ≈ 350 KB) to return 20 items. At the ~100k requests per second per Redis instance used above, that would need tens of GB per second of bandwidth, so the "100 instances" estimate would no longer hold. (Back-of-envelope; unverified.)<br>2️⃣ <b>Sparse categories and scrolling:</b> a small category may have only a few matches in 1,000 articles, which is one page; going deeper means a wider window, more round trips, or the database.<br>3️⃣ <b>JSON as a member:</b> the member <i>is</i> its bytes, so fixing a typo creates a second member, and deleting needs the exact original bytes. IDs as members, with metadata held elsewhere, update cleanly.<br>4️⃣ <b>Where does the category come from?</b> Article has no category field in its entity list, and the DB fallback needs one stored.<br>Also, a reply to a related question points the other way: keep <b>separate sorted sets per category</b> (<code>feed:tech:US</code> …) for sub-5 ms reads. A balanced interview answer: start simple with in-memory filtering, and name per-category sets as the step up if categories get sparse or numerous.</div>
+  <p class="ana">📰 One headline board per city, with every card tagged by topic. A customer wanting sports just skims the board for "sports" cards. No separate Sports board to maintain, as long as the board is big enough to hold enough sports cards.</p>
+
+  <h4>🎯 7) How do we generate personalized feeds based on user reading behavior and preferences?</h4>
+  <p class="bridge">❌ <b>Problem first.</b> Everyone in a region gets the same feed. Modern platforms prioritize topics, publishers and content similar to what you've engaged with. The actual ranking/scoring function is usually a machine learning model, which we abstract away: "This isn't an MLE interview after all!"</p>
+
+  <h4>❌ Bad Solution: Real-time Recommendation Scoring</h4>
+  <p class="bridge">📖 <b>Approach.</b> Score articles against the user's preferences at request time. Keep user profiles with reading history, topic preferences and behaviour. Track clicks, reading time and shares (behaviour) plus subscribed topics and preferred publishers (explicit choices). On each request, a recommendation service scores recent articles by topic match, publisher preference and freshness, and uses collaborative filtering ("users who read A and B also engage with C").</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue: it destroys the latency target</b>Scoring thousands of articles against 100M user profiles is billions of calculations an hour, taking seconds instead of 200 ms. It is prohibitively expensive and collapses in a spike, when millions need personalization at once.</li>
+  </ul>
+
+  <h4>🟡 Good Solution: Pre-computed User Feed Caches</h4>
+  <p class="bridge">📖 <b>Approach.</b> Pre-compute personalized feeds for <b>active</b> users in Redis sorted sets such as <code>feed:user:12345</code>. Background workers keep them updated as articles arrive, scoring by relevance rather than time. Preferences and behaviour build the profile; when an article is published, recommendation workers find the relevant users and add it with a relevance score. Active daily users get their own cache; inactive users get a feed generated on demand from the category caches. Updates are incremental, since preferences change gradually.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: memory explodes</b>1,000 articles for each of 50M active users is 50 billion cache entries, 200–500× larger than category caching.</li>
+    <li><b class="hd">⚠️ Issue 2: staleness</b>When interests change fast, personalized feeds lag behind.</li>
+    <li><b class="hd">⚠️ Issue 3: missed global news</b>A personalized feed may miss globally important breaking news that everyone should see.</li>
+  </ul>
+
+  <h4>🟢 Great Solution: Hybrid Personalization with Dynamic Feed Assembly</h4>
+  <p class="bridge">📖 <b>Approach.</b> Store a <b>lightweight preference vector</b> per user (just kilobytes) and <b>assemble</b> the feed on request by mixing the pre-computed category feeds. Instead of 100M user caches, keep a few hundred category caches and personalize by how you mix them.</p>
+  <div class="grid3">
+    <div class="k-green"><b>60%</b><div class="chk"><code>feed:technology:US</code></div></div>
+    <div class="k-blue"><b>30%</b><div class="chk"><code>feed:business:US</code></div></div>
+    <div class="k-amber"><b>10%</b><div class="chk"><code>feed:trending:US</code></div></div>
+  </div>
+  <p class="figcap">🖼️ Example: a user into technology gets a feed assembled 60% from technology, 30% from business and 10% from trending. The mixing ratios come from their preference vector.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🚨 Breaking news boosts the trending weight</b>The system temporarily raises trending content while still honouring personal preferences, so users get both what they like and what everyone should see.</li>
+    <li><b class="hd">✅ Benefit: about 100× less memory</b>It builds on the category caches already in place. Machine learning tunes the ratios from engagement, and fallback strategies keep it fast under heavy traffic.</li>
+    <li><b class="hd">⚠️ Issue: less personal than a full recommendation engine</b>The mixing needs careful tuning to balance personalization and diversity. Very narrow interests might miss important global stories; broad interests might feel generic.</li>
+    <li><b class="hd">❓ Left open: how is the vector built?</b>How it is computed, updated, and bootstrapped for a brand-new user (cold start) isn't described. A sensible answer: explicit choices at signup plus clicks (the click-tracking redirect from card ①), and the regional feed as the default until there is data.</li>
+  </ul>
+  <p class="bridge">By implementing hybrid personalization with dynamic feed assembly, we deliver personalized news that scales to 100M+ users while keeping the sub-200 ms response time. It balances individual interests with editorial importance and trending content.</p>
+  <p class="ana">📰 Don't print a custom newspaper per reader. Keep a few ready-made sections (tech, business, trending) and hand each reader a mix: three parts tech, one part business, a dash of trending.</p>
+
+  <h4>🏁 Final Design</h4>
+  <p class="bridge">Putting it all together. Tap through to watch the final design grow from the first box:</p>
+  <div class="hld" id="hld-news-final">
+    <div class="hld-btns">
+      <button type="button" data-s="1" data-cap="📤 <b>Serve</b>: Client → API Gateway → Feed Service, reading the regional feed from Redis ('Read Cache').">1 · Serve</button><button type="button" data-s="2" data-cap="⚡ <b>Cache</b>: the Database sends changes ('CDC') to Redis, so the regional feeds are always fresh.">2 · + CDC cache</button>
+      <button type="button" data-s="3" data-cap="📥 <b>Ingest</b>: High, Mid and Low priority collection services pull from RSS feeds ('RSS') and from websites ('Web Scraper').">3 · + Ingestion</button><button type="button" data-s="4" data-cap="🔔 <b>Webhook</b>: publishers push through the API Gateway to the Webhook Service, which saves into the Database.">4 · + Webhooks</button>
+      <button type="button" data-s="5" data-cap="🖼️ <b>Thumbnails</b>: the collection services store images in S3, and the CDN serves them to the Client.">5 · + Thumbnails</button>
+    </div>
+    <div class="row" data-at="1" data-use="1"><span class="box">📱 Client</span><i>⇄</i><span class="box">🚪 API Gateway<small>routing · auth · …</small></span></div>
+    <div class="row" data-at="1" data-use="1 2"><span class="box">🚪 API Gateway</span><i>⇄</i><span class="box">📋 Feed Service</span></div>
+    <div class="row" data-at="1" data-use="1 2"><span class="box">📋 Feed Service</span><i>⇄</i><span class="box db">⚡ Redis<small>Read Cache</small></span></div>
+    <div class="row" data-at="2" data-use="2"><span class="box db">🗄️ Database<small>Article · Publisher</small></span><i>→</i><span class="box db">⚡ Redis<small>CDC</small></span></div>
+    <div class="row" data-at="2" data-use="2"><span class="box">📋 Feed Service</span><i>⇄</i><span class="box db">🗄️ Database</span></div>
+    <div class="row" data-at="3" data-use="3"><span class="box">🤖 High / Mid / Low Pri Collection Service</span><i>→</i><span class="box db">🗄️ Database</span></div>
+    <div class="row" data-at="3" data-use="3"><span class="box">🤖 Collection Services</span><i>→</i><span class="box">📰 Publishers RSS Feed<small>RSS</small></span></div>
+    <div class="row" data-at="3" data-use="3"><span class="box">🤖 Collection Services</span><i>→</i><span class="box">🌐 Publisher Websites<small>Web Scraper</small></span></div>
+    <div class="row" data-at="4" data-use="4"><span class="box">🚪 API Gateway</span><i>⇄</i><span class="box">🔔 Webhook Service</span></div>
+    <div class="row" data-at="4" data-use="4"><span class="box">🔔 Webhook Service</span><i>→</i><span class="box db">🗄️ Database</span></div>
+    <div class="row" data-at="5" data-use="5"><span class="box">🤖 Collection Services</span><i>→</i><span class="box db">🪣 S3<small>store thumbnails</small></span></div>
+    <div class="row" data-at="5" data-use="5"><span class="box db">🪣 S3</span><i>→</i><span class="box">🌍 CDN</span></div>
+    <div class="row" data-at="5" data-use="5"><span class="box">🌍 CDN</span><i>→</i><span class="box">📱 Client<small>Thumbnails</small></span></div>
+    <p class="hld-cap"></p>
+  </div>
+  <p class="figcap">🖼️ Steps 1–5 build the final picture. Categories (deep dive 6) and personalization (deep dive 7) are not drawn there, and neither are the Feed Generation Workers, so say them out loud when you present.</p>
+  <p class="bridge">📘 Practice this problem (optional): <a href="https://www.hellointerview.com/practice/system-design/new/google-news" target="_blank" rel="noopener noreferrer">hellointerview.com practice: Google News</a>.</p>
+
+  <h4>🎯 Interview Box: how to run this problem</h4>
+  <p class="bridge">The order that works, six steps:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">1️⃣ Ask what's in scope first</b>Can I black-box ingestion? Do publishers have RSS or webhooks? Is grouping similar stories (aggregation) needed? Where does region come from?</li>
+    <li><b class="hd">2️⃣ Build the simple version</b>Collection Service, Database, S3; Feed Service behind an API Gateway; a click-through link.</li>
+    <li><b class="hd">3️⃣ Fix pagination</b>Cursor, ideally a time-ordered article ID. New stories arrive on refresh.</li>
+    <li><b class="hd">4️⃣ Make it fast</b>Regional sorted sets in Redis, updated by CDC and trimmed to ~2,000.</li>
+    <li><b class="hd">5️⃣ Keep it fresh and light</b>Webhooks first, RSS in priority tiers, scraping as a fallback. Thumbnails in S3 behind a CDN.</li>
+    <li><b class="hd">6️⃣ Survive spikes, then extend</b>Regional deployments, stateless Feed Service, Redis read replicas. If asked: categories (in-memory filter) and personalization (mix category feeds).</li>
+  </ul>
+  <p class="bridge">🎤 How to say the three trade-offs:</p>
+  <ul class="lines">
+    <li><span class="say">🗣️ "Availability over consistency: slightly old news is fine, a blank feed is not."</span></li>
+    <li><span class="say">🗣️ "Reads dwarf writes, so I serve from memory and pay for freshness with CDC."</span></li>
+    <li><span class="say">🗣️ "I'd start with the simplest option that meets the numbers, and say what would make me switch."</span></li>
+  </ul>
+  <p class="bridge">🔚 One idea repeated: news is read a thousand times for every time it is written. So collect in the background, pre-compute regional feeds in memory, scale reads with replicas per region, and combine pre-built pieces for categories and personalization instead of computing per user.</p>
+
+  <div class="learned">
+    <h4>🧠 Live Insights</h4>
+    <h5>🎚️ How much of this will I actually be asked?</h5>
+    <ul>
+      <li>This problem is usually given to <b>lower-level candidates</b> and mostly covers APIs or RSS feeds to scrape. In real interviews you won't get every deep dive; the extra ones (6 and 7 especially) are there so you feel prepared. Interviewers have focused on different parts: personalization and category browsing in some, ingestion in others (see next).</li>
+      <li>A good habit: label each deep dive with the level expected to do it, and rehearse the core path first (ingestion, feed, pagination, cache).</li>
+    </ul>
+    <h5>📥 Ingestion questions that come up</h5>
+    <ul>
+      <li><b>Dropped news:</b> a publisher API returns only 25 results at a time and has rate limits. How do you make sure nothing is missed? Ask if the API takes a timestamp parameter: keep <code>last_polled_at</code> and pass it to get the next batch. That can return repeats (two articles can share a timestamp), so de-duplicate on your side, for example a hash of title + URL, and skip the insert on a match.</li>
+      <li><b>Several collectors:</b> use a unique ID per article and a UNIQUE constraint so inserts are idempotent. At-least-once processing is much easier than exactly-once.</li>
+      <li><b>Scheduling at scale:</b> scanning the whole publisher table every few minutes doesn't scale. Keep a <code>nextScrapeAt</code> per publisher and query only those due, or schedule one message per publisher in a queue (SQS caps delivery delay at 15 minutes, so longer waits need a re-enqueue) <span class="aws">☁️ AWS SQS</span>. A workflow engine such as AWS Step Functions can orchestrate retries and back-off <span class="aws">☁️ AWS Step Functions</span>.</li>
+      <li><b>Publisher failures:</b> interviewers like circuit breakers and back-off for the non-webhook path: when a publisher's API is down, do you retry now, wait for the next run, or check it's back first? Be a polite client: stay within rate limits and back off exponentially.</li>
+      <li><b>Webhook wording:</b> the endpoint is a public POST that publishers call, which is why it sits behind the API Gateway and needs authentication. Think of it as another type of client, not a call from the database.</li>
+    </ul>
+    <h5>🧬 Duplicates and "aggregation"</h5>
+    <ul>
+      <li>True aggregation groups the same story from many publishers into one entry. Duplicates only matter within a recency window, which shrinks the comparison set a lot. Pre-filter by category and location, then compare with similarity techniques such as SimHash or MinHash (unverified here), or embeddings. Interviews rarely go this deep, but knowing the options helps.</li>
+      <li>If a publisher's page is down when a user clicks, falling back to the same story from another publisher in the region is the natural answer, and it needs the duplicate grouping above.</li>
+    </ul>
+    <h5>🔖 Pagination, in more detail</h5>
+    <ul>
+      <li>Monotonic ID or composite cursor? Both are fine. A composite cursor splits one column in two (most ORMs cope) and lets ID creation scale statelessly; a monotonic ID can contend under bursts. Mention both, then pick.</li>
+      <li>If a feed can also be sorted by title or in ascending order, the cursor must carry the sort key too, not just the ID.</li>
+      <li>If ranking scores (not time) order the sorted set, cursor pagination needs the score <i>and</i> a tie-break member, since many items can share a score. Because a score is just one number, keep a stable ID as the member.</li>
+    </ul>
+    <h5>🔴 Redis details worth knowing</h5>
+    <ul>
+      <li>Sorted-set members with equal scores are ordered by member string (checked on redis.io), not by insertion order.</li>
+      <li>⚠️ <code>ZREVRANGE</code> and <code>ZREVRANGEBYSCORE</code> are deprecated since 6.2.0; <code>ZRANGE</code> with <code>REV</code>, <code>BYSCORE</code> (and <code>BYLEX</code> for string order) replaces them.</li>
+      <li>Do you need Redis at all? A fair challenge: at only ~20K database queries per second, a well-tuned relational database might cope. The case for Redis rests on 100M daily users, spikes and the 200 ms goal (unverified either way; quote numbers from your own benchmark). A plain Postgres is a good default store; Elasticsearch only pays off if search is a requirement, and Redis sorted sets give very fast sorted range reads.</li>
+      <li>If you want less Redis traffic: a small in-process cache on each app server in front of Redis (even the first ~200 articles, since most users browse about four pages) cuts load further. With only ~2,000 articles per region (a few MB), the hot data can even live entirely in each Feed Service instance, updated from the CDC stream, with Redis as the warm-up and fallback source. The trade-off is a few seconds of staleness between instances, which availability-over-consistency allows. (Interview-level idea; unverified.)</li>
+      <li>If a region's Redis cluster goes down, the answer is standard business continuity: active-active or active-passive, depending on how much downtime the business can accept.</li>
+    </ul>
+    <h5>🌐 What about a CDN for the feed itself?</h5>
+    <ul>
+      <li>CDNs work for dynamic content with short TTLs (1–5 minutes on modern CDNs). But with regional deployments you already get most of the latency win, and Redis with regional read replicas is simpler: no invalidation headaches, cheaper, and tighter control over freshness. CDNs make more sense when serving globally from one region. Worth discussing as a trade-off.</li>
+      <li>A follow-up to prepare for: what if the CDN goes down? In this design thumbnails are served only through it and nothing sits between the CDN and S3, so say how you would fall back.</li>
+    </ul>
+    <h5>🧩 Small corrections</h5>
+    <ul>
+      <li>Region isn't in the requirements, yet the API takes it: say where it comes from (IP for anonymous users, profile for signed-in ones).</li>
+      <li>"Active user" for the personalization caches: track a <code>lastActiveAt</code> timestamp, and treat someone as active if seen in the last 24 hours; otherwise build their feed on demand.</li>
+      <li>"Webhooks vs SSE": with SSE you push updates to a <i>front end</i> over a held connection; a webhook is one server calling another server's URL. That is different from the publisher webhooks here.</li>
+      <li>Click-to-open depends on the publisher's site being up; click tracking through our own redirect (card ①) gives you analytics and a place to add that fallback later.</li>
+    </ul>
+  </div>
+  <small class="art">📘 Source: hellointerview.com system design lesson, "Design a News Aggregator like Google News" · redis.io command pages for ZREVRANGE, ZREVRANGEBYSCORE and the sorted-set data type</small>
+</section>
+
 </div>
 <div id="mapview" hidden>
 <section class="card map-card" id="sd-aws-map">
@@ -8016,7 +8527,8 @@ const COURSES = {
         { n: '', id: 'common-patterns', title: 'Common Patterns', lessons: [
           ['common-patterns', 'Common Patterns']] },
         { n: '04', id: 'scaling-reads', title: 'Scaling Reads', lessons: [
-          ['review-bitly', 'Review: Bitly'], ['scaling-reads', 'Scaling Reads'], ['postgres', 'PostgreSQL'], ['redis', 'Redis']] },
+          ['review-bitly', 'Review: Bitly'], ['scaling-reads', 'Scaling Reads'], ['postgres', 'PostgreSQL'], ['redis', 'Redis'],
+          ['news-aggregator', 'News Aggregator']] },
         { n: '05', id: 'scaling-writes', title: 'Scaling Writes' },
         { n: '06', id: 'real-time-updates', title: 'Real-time Updates' },
         { n: '07', id: 'dealing-with-contention', title: 'Dealing with Contention' },
@@ -8653,6 +9165,7 @@ document.querySelectorAll('.term').forEach(t => {
     base62: /base62/i, redirect: /(?<![\d,.])30[12](?![\d,])(?: redirects?)?/, hashfn: /hash functions?/i, snowflake: /snowflake(?: IDs?)?/i, uuid: /UUIDs?/, fullscan: /full table scans?/i, iops: /\bIOPS\b/, dau: /\bDAU\b/, nines: /99\.99+%/, ctrbatch: /counter batching/i, edgefn: /edge computing|edge functions?|Lambda@Edge|Cloudflare Workers/, urlenum: /enumerat(?:ion|e|ing)/i,
     extcache: /external cach(?:e|es|ing)|Redis|Memcached/, cdn: /CDNs?/, clientcache: /client-side cach(?:e|es|ing)/i, inproc: /in-process cach(?:e|es|ing)/i,
     cacheaside: /cache-aside/i, readthrough: /read-through/i, writethrough: /write-through/i, writebehind: /write-behind|write-back/i, writearound: /write-around/i,
+    rss: /\bRSS(?: feeds?)?\b/, ulid: /\bULIDs?\b|UUID ?v7/, scrape: /web scrap(?:ing|ers?|e)/i,
     lru: /LRU/, lfu: /LFU/, ttl: /TTLs?/, stampede: /cache stampedes?|request coalescing|single flight/i, hotkey: /hot keys?/i, invalidation: /(?:cache )?invalidat(?:e|es|ed|ion|ing)/i, fanout: /fan-?out[ -]on[ -](?:write|read)/i, serial: /(?:\(de\)|de)?seriali[sz](?:ation|e[ds]?|ing)/i,
   }
   const ids = new Set(GLOSSARY.map(g => g.id))
