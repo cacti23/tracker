@@ -361,3 +361,14 @@ test('an untouched block is not kept, and a fresh tab still starts fresh', () =>
   assert.equal(C.left(s, set, t0), 25 * MIN)
   assert.deepEqual(plain(C.state({ mode: 'focus', held: { short: { leftMs: 'x' }, bogus: 1 } }, set).held), {}, 'bad saved blocks are dropped')
 })
+
+test('the lost 7 Dec block is added once, to the 7 Dec task', () => {
+  const row = { id: 'fix-7dec', type: 'focus', d: '2026-12-07', at: '18:05', min: 23, stand: false, done: true }
+  const tasks = [{ id: 'a', title: '7 Dec', act: 3 }, { id: 'b', title: 'Other', act: 1 }]
+  const out = plain(C.addLost(tasks, [], row, '7 Dec'))
+  assert.deepEqual([out.tasks[0].act, out.tasks[1].act], [4, 1])
+  assert.equal(out.log.length, 1); assert.equal(out.log[0].task, '7 Dec')
+  assert.equal(C.cleanLog(out.log).length, 1, 'the row passes the log check')
+  assert.equal(C.addLost(out.tasks, out.log, row, '7 Dec'), null, 'never twice, also after sync brings the row')
+  assert.equal(C.addLost([{ id: 'x', title: 'Other' }], [], row, '7 Dec'), null, 'no 7 Dec task, nothing added')
+})

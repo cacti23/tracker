@@ -381,3 +381,10 @@ function repairDec3() {
   if (fixed) { save(K.tasks, fixed); drawTasks() }
 }
 if (navigator.locks) navigator.locks.request('focus-timer-end', repairDec3); else repairDec3()
+// One-off (Adi, 2026-12-07): a focus block with 2:00 left was reset to 25:00 by a tab switch (fixed in v724),
+// so its 23 minutes were never logged. Adds it to "7 Dec" once. Safe to delete after December 2026.
+function repairDec7() {
+  const fixed = C.addLost(tasks(), log(), { id: 'fix-7dec', type: 'focus', d: '2026-12-07', at: '18:05', min: 23, stand: false, done: true }, '7 Dec')
+  if (fixed) { save(K.log, fixed.log); save(K.tasks, fixed.tasks); drawTasks(); draw() }
+}
+if (navigator.locks) navigator.locks.request('focus-timer-end', repairDec7); else repairDec7()

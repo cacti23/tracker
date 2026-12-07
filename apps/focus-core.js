@@ -233,6 +233,16 @@ var FocusCore = (function () {
     return tasks.map(function (t) { return t === hits[0] ? assign(t, { act: (t.act || 0) + n }, (function (o) { o[mark] = true; return o })({})) : t })
   }
 
-  return { KEYS: KEYS, pickTask: pickTask, creditUntagged: creditUntagged, DEFAULTS: DEFAULTS, settings: settings, state: state, cleanLog: cleanLog, cleanTasks: cleanTasks, dur: dur, left: left, start: start, pause: pause,
+  // Adds one lost session once: the row id is the mark, so a synced copy on another device never adds it again.
+  function addLost(tasks, log, row, title) {
+    var hits = tasks.filter(function (t) { return t.title === title })
+    if (hits.length !== 1 || log.some(function (r) { return r.id === row.id })) return null
+    return {
+      log: log.concat([assign(row, { task: title })]),
+      tasks: tasks.map(function (t) { return t === hits[0] ? assign(t, { act: (t.act || 0) + 1 }) : t }),
+    }
+  }
+
+  return { KEYS: KEYS, pickTask: pickTask, creditUntagged: creditUntagged, addLost: addLost, DEFAULTS: DEFAULTS, settings: settings, state: state, cleanLog: cleanLog, cleanTasks: cleanTasks, dur: dur, left: left, start: start, pause: pause,
     setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, report: report, clock: clock, hm: hm }
 })()
