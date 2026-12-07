@@ -1,6 +1,6 @@
 # 🧲 HelloInterview Lesson Extractor (v7, Claude in Chrome, one pass, body + comments)
 
-_v7 (2026-12-07, Adi's decision): the PDF route is retired. One pass on the live page with Claude in Chrome (Claude Sonnet, low effort works: every step is explicit). Merges v5 browser steps with the v6 honesty rules (markers, priorities, gaps report, source-issues report, real verification, honest COMPLETE/PARTIAL, continuation) and the comments rules (expand everything, Popular order, nested replies, coverage stated)._
+_v7 (2026-12-07, Adi's decision): the PDF route is retired. One pass on the live page with Claude in Chrome (Claude Sonnet, low effort works: every step is explicit). Merges v5 browser steps with the v6 honesty rules (markers, priorities, gaps report, source-issues report, real verification, honest COMPLETE/PARTIAL, continuation) and the comments rules (Popular order, top comments only, coverage stated)._
 
 _Adi keeps a copy in the System Design page's "🔒 My prompts" box (his private gist). After a change here, he pastes the new version there with ✏️ Edit._
 
@@ -15,7 +15,7 @@ Priorities, in order: 1) completeness, 2) faithfulness, 3) accuracy (never inven
 ## Step 0. Prepare the page
 1. Scroll the whole page from top to bottom, slowly, so lazy-loaded diagrams and images load. Then scroll back to the top.
 2. Do NOT use plain page-text extraction: it flattens tables, drops link URLs and loses callout types. Read the DOM / accessibility tree of the main article element. Use screenshots + zoom for diagrams and callouts.
-3. Comments: scroll to the comments, click "Show All Comments", then click every "Show more" (long comments) and every "load more replies" control until nothing else expands. Set the sort to **Popular**.
+3. Comments (token-saving, top comments only): scroll to the comments, click "Show All Comments" once, and set the sort to **Popular**. Open "Show more" only on a comment you are capturing. Do NOT click every "Show more" or "load more replies" control, and do not load comments below the cut (see section 3).
 4. Skip: left course sidebar and progress UI, "Get the app" banner, Listen / Focus / Quick ref buttons, "On This Page" list (use it only for the checklist), rating stars, "Complete & next", comment input box, footer, and the top **video (ignore it completely, don't mention it)**.
 5. Don't assume this lesson has any specific heading, callout, table, code or image. Extract what is there. If a feature is absent, skip it silently and never invent one. Zero callouts or zero tables is valid only after you checked (see Callouts).
 
@@ -59,7 +59,12 @@ Capture every meaningful figure in the article body, whatever its size (ignore l
 Steps: list every step in order. Decision flowchart: indented question → answer → result tree. Sequence diagram: participants, then message order. Chart: values, units, axes, legend. Unreadable text: `[UNREADABLE]`. Don't invent relationships you can't see. If a figure can't be opened: `[INACCESSIBLE: figure]`.
 
 ## 3. Comments
-Put them under `## Comments`, in Popular order, with **every** comment and every nested reply (no top-N cap). Read them from the DOM, not a text dump. If the page has no comments: `Comments: [NOT PRESENT]`.
+Put them under `## Comments`, in Popular order. To save tokens, capture only the important ones:
+- the **top 10 comments by votes**, plus any `[ADMIN]` comment regardless of votes;
+- skip comments with 0 votes;
+- include a reply only if it is by an `[ADMIN]`/staff author or has votes itself; skip the other replies;
+- do not expand or load anything else.
+Read them from the DOM, not a text dump. State coverage as `Comments: top N of M captured` (M from "Comments (M)"). If the page has no comments: `Comments: [NOT PRESENT]`.
 ```
 ### <author> [ADMIN] [<badges>] · <votes> votes · <time ago> [edited]
 <every point of the comment in your own words, same meaning, lists kept; code, identifiers, numbers exact>
@@ -84,7 +89,7 @@ If there are no meaningful gaps, say so.
 Only possible typos, internal inconsistencies, unclear statements, or claims worth independent fact-checking (lesson or comments). Each: Location · Original wording · Observation · Recommended action (verify / clarify / check typo). Never silently fix; never declare something wrong without evidence from the page.
 
 ## 6. Verification pass (before the checklist)
-Go back to the live page and compare it with your output, section by section: headings and levels, every paragraph, every list item, code and output, table rows and columns, callouts (screenshot again), diagrams, qualifiers and numbers, links, every comment and reply, and nothing of yours added. Don't just reread your own output. Fix every gap first, then report `Verification: passed` / `fixed N gaps (list)` / `partially verified (why)`.
+Go back to the live page and compare it with your output, section by section: headings and levels, every paragraph, every list item, code and output, table rows and columns, callouts (screenshot again), diagrams, qualifiers and numbers, links, every captured comment and reply (not the skipped ones), and nothing of yours added. Don't just reread your own output. Fix every gap first, then report `Verification: passed` / `fixed N gaps (list)` / `partially verified (why)`.
 
 ## Long output
 Never trade completeness for length. If the output is too long, split at heading boundaries (comments: at comment boundaries) as `PART 1/N`, `PART 2/N`; don't skip or repeat content; no checklist until everything is done. If you are cut off, say the last finished heading and the next one to extract, and resume there when asked to continue.
@@ -92,7 +97,7 @@ Never trade completeness for length. If the output is too long, split at heading
 ## Final: Extraction checklist (last)
 - Headings: H1/H2/H3/H4 counts · Callouts: total + by type · Images/diagrams: found vs written up · Code blocks: found vs extracted · Tables: found vs rebuilt
 - H2/H3 headings match the "On This Page" list? yes / no (list any missing)
-- Comments captured: X of N shown in "Comments (N)" · anything that would not expand
+- Comments captured: top X of M in "Comments (M)" (cap rule applied: top 10 + ADMIN, 0-vote skipped) · anything that would not expand
 - Gaps found: N · Source issues: N · Verification: <result>
 - Unreadable / locked / inaccessible: <list or "none">
 - Extraction completeness: **COMPLETE** only if every in-scope element was seen and accounted for, otherwise **PARTIAL** (say why). Never invent counts. An honest PARTIAL beats a false COMPLETE.
