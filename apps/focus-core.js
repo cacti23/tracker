@@ -234,9 +234,12 @@ var FocusCore = (function () {
   }
 
   // Adds one lost session once: the row id is the mark, so a synced copy on another device never adds it again.
+  // A row already added with other minutes is corrected in place, and the task is not counted twice.
   function addLost(tasks, log, row, title) {
+    var have = log.filter(function (r) { return r.id === row.id })[0]
+    if (have) return have.min === row.min ? null : { tasks: tasks, log: log.map(function (r) { return r === have ? assign(r, { min: row.min }) : r }) }
     var hits = tasks.filter(function (t) { return t.title === title })
-    if (hits.length !== 1 || log.some(function (r) { return r.id === row.id })) return null
+    if (hits.length !== 1) return null
     return {
       log: log.concat([assign(row, { task: title })]),
       tasks: tasks.map(function (t) { return t === hits[0] ? assign(t, { act: (t.act || 0) + 1 }) : t }),
