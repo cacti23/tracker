@@ -371,4 +371,8 @@ test('the lost 7 Dec block is added once, to the 7 Dec task', () => {
   assert.equal(C.cleanLog(out.log).length, 1, 'the row passes the log check')
   assert.equal(C.addLost(out.tasks, out.log, row, '7 Dec'), null, 'never twice, also after sync brings the row')
   assert.equal(C.addLost([{ id: 'x', title: 'Other' }], [], row, '7 Dec'), null, 'no 7 Dec task, nothing added')
+  const full = plain(C.addLost(out.tasks, out.log, Object.assign({}, row, { min: 25 }), '7 Dec'))
+  assert.equal(full.log.length, 1); assert.equal(full.log[0].min, 25, 'the 23-minute row becomes 25')
+  assert.equal(full.tasks[0].act, 4, 'the task is not counted again')
+  assert.match(fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8'), /id: 'fix-7dec'[^}]*min: 25/)
 })
