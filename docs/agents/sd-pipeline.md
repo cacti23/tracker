@@ -30,8 +30,7 @@ Extract → Build notes → Validate → ┬─ Drill (⚡) ─┐
 ### Extract
 
 - Prompt: `~/sd-pipeline-inputs/extractor.md` (local, private) and the 🔒 My prompts box (gist `sd-prompts.md`).
-- Default route (two passes): the lesson body comes from a page PDF (Ctrl+P, Save as PDF) uploaded to Claude Sonnet low, ChatGPT or AI Studio with `ai-kit/prompts/hellointerview-extract-prompt-pdf.md` (v6). Comments come from Claude in Chrome with `ai-kit/prompts/hellointerview-comments-prompt.md`, because Ctrl+P drops them. Append the comments output to the PDF output.
-- Fallback: `ai-kit/prompts/hellointerview-extract-prompt.md` (v5), one Claude in Chrome pass for body and comments.
+- Single route: one Claude in Chrome pass on the live lesson page (Claude Sonnet low is enough) with `ai-kit/prompts/hellointerview-extract-prompt.md` (v7). It reads body and comments together, marks anything unreadable or locked honestly, and ends with a gaps report, a source-issues report and a COMPLETE/PARTIAL checklist. The PDF route and the separate comments prompt were retired on 2026-12-07.
 - The output is pasted into the Build notes thread and stored in `cacti23/sd-quiz-private/extractions/<lesson>.md` for the note check.
 
 ### Build notes
