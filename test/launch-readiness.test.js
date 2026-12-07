@@ -43,6 +43,29 @@ test('the owner still gets the private-repo prompts', { skip: SKIP }, async () =
   assert.match(drill, /sd-quiz-private\/sd-drill-bank\.md/)
 })
 
+test('a design-problem lesson (topic Designs) gets the article pointer, a concept lesson gets the drill', { skip: SKIP }, async () => {
+  const { server, base } = await startServer()
+  const { browser, context } = await openBrowser()
+  try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
+    const page = await context.newPage()
+    await page.goto(base + '/sysdesign/system-design.html')
+    const copyFor = async id => {
+      // The card may be filtered out of the current view, so click through the DOM
+      await page.evaluate(i => [...document.querySelectorAll('#' + i + ' button.quiz-btn')].find(b => b.textContent === '⚡ Drill this card').click(), id)
+      await page.waitForTimeout(200)
+      return page.evaluate(() => navigator.clipboard.readText())
+    }
+    const design = await copyFor('sd-bitly-setup')
+    assert.match(design, /go to the article in practice/)
+    assert.doesNotMatch(design, /Designs|walkthrough|classif/i)
+    assert.doesNotMatch(design, /📄 NOTES/)
+    const concept = await copyFor('sd-idx-core')
+    assert.doesNotMatch(concept, /go to the article in practice/)
+    assert.match(concept, /📄 NOTES/)
+  } finally { await browser.close(); server.close() }
+})
+
 test('the Interviews log speaks to visitors, not to its author', () => {
   const html = read('google/google-onsite-log.html')
   for (const own of ['to add<', 'Not added<', 'failed your Step', 'Target level for this prep', 'SDE2 → L3/L4']) {

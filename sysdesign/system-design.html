@@ -9357,6 +9357,16 @@ try { if (window.top !== window.self) window.top.renderSdTree?.() } catch (e) {}
     ? `every card of this section, in order: ${cardId.map(c => `<section id="${c}">`).join(', ')}. Cover all of them; each question belongs to the card it comes from`
     : `<section id="${cardId}">${id === cardId ? '' : ', the part under that heading'}`
   // ⚡ Drill: the fast mode. Many small questions on one part, deep scenarios cut into small chained steps
+  // Design-problem lessons (Bitly, News Aggregator, ...) are cards with data-topic="Designs". They follow the
+  // flow an interviewer expects, so Adi revises them from the notes, not by drill (Adi, 2026-12-07).
+  const isDesignLesson = cardId => [].concat(cardId).every(i => document.getElementById(i)?.dataset.topic === 'Designs')
+  const designWalkthroughPrompt = (where, cardId, id) => `⚡ SYSTEM DESIGN DRILL
+Section: ${where}
+Link: ${LIVE}#${id}
+
+Do NOT generate drill questions. Reply with exactly this, then stop:
+"For design questions like News Aggregator, Uber, Pinterest and similar, go to the article in practice: it follows the flow an interviewer expects."
+Do not ask me anything else and do not save anything.`
   const drillPrompt = (where, cardId, id) => `⚡ SYSTEM DESIGN DRILL
 🎯 The game: learn, understand, and start thinking like a senior engineer at SDE2 / SDE3 level. This drill is for learning, not testing. Every rule below serves this.
 Section: ${where}
@@ -9541,7 +9551,7 @@ ${ownerHandoff()}No score, no grade.`
   const quizBtn = (label, tip, prompt, where, cardId, id) => {
     const b = el('button', 'quiz-btn', label); b.type = 'button'
     b.title = tip
-    b.onclick = e => { e.stopPropagation(); copy(prompt(where, cardId, id) + notesBlock(where, cardId, id), b) }
+    b.onclick = e => { e.stopPropagation(); const design = isDesignLesson(cardId); copy(design ? designWalkthroughPrompt(where, cardId, id) : prompt(where, cardId, id) + notesBlock(where, cardId, id), b) }
     return b
   }
   const DRILL_TIP = 'Copies a prompt for a fast AI drill (20–50 small questions). Paste it into ChatGPT, Claude or Gemini.'
