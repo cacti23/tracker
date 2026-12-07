@@ -39,12 +39,8 @@ _Avoid_: status, result, score
 ⚡ mode: many small questions on facts and mechanics, in learning mode. Saves **Cards**.
 _Avoid_: fast quiz, quick quiz
 
-**Quiz**:
-🧠 mode: fewer, deeper interview-style questions on trade-offs and follow-ups.
-_Avoid_: normal quiz, deep quiz
-
 **Save**:
-Stage 6: the handoff that writes the questions asked in a **Drill** or **Quiz** into
+Stage 5: the handoff that writes the questions asked in a **Drill** into
 **Cards**.
 _Avoid_: sync, store
 

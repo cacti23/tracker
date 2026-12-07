@@ -7,7 +7,7 @@ const path = require('path')
 const { startServer, openBrowser, ROOT, SKIP } = require('./prod-server')
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
 
-// The 🧠 Quiz / ⚡ Drill buttons copy a prompt. Only Adi's signed-in browser gets the steps that
+// The ⚡ Drill button copies a prompt. Only Adi's signed-in browser gets the steps that
 // use his private repo; a visitor's prompt keeps its revision list in the AI chat itself.
 async function copiedPrompts(owner) {
   const { server, base } = await startServer()
@@ -20,7 +20,7 @@ async function copiedPrompts(owner) {
     page.on('pageerror', e => errors.push(e.message))
     await page.goto(base + '/sysdesign/system-design.html')
     const out = []
-    for (const label of ['⚡ Drill this card', '🧠 Quiz me on this card']) {
+    for (const label of ['⚡ Drill this card']) {
       await page.locator('button.quiz-btn', { hasText: label }).first().click()
       out.push(await page.evaluate(() => navigator.clipboard.readText()))
     }
@@ -29,7 +29,7 @@ async function copiedPrompts(owner) {
   } finally { await browser.close(); server.close() }
 }
 
-test('a visitor\'s copied quiz and drill prompts never mention the private repo', { skip: SKIP }, async () => {
+test('a visitor\'s copied drill prompt never mention the private repo', { skip: SKIP }, async () => {
   for (const text of await copiedPrompts(false)) {
     assert.ok(text.length > 5000)
     assert.doesNotMatch(text, /sd-quiz-private|Build system design notes|\$\{/)
@@ -38,10 +38,9 @@ test('a visitor\'s copied quiz and drill prompts never mention the private repo'
 })
 
 test('the owner still gets the private-repo prompts', { skip: SKIP }, async () => {
-  const [drill, quiz] = await copiedPrompts(true)
+  const [drill] = await copiedPrompts(true)
   assert.match(drill, /PICK THE FLOW FIRST/)
   assert.match(drill, /sd-quiz-private\/sd-drill-bank\.md/)
-  assert.match(quiz, /sd-quiz-private\/sd-question-bank\.md/)
 })
 
 test('the Interviews log speaks to visitors, not to its author', () => {

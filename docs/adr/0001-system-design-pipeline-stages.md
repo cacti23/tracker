@@ -20,7 +20,7 @@ data.
 Use one vocabulary and one map:
 
 - Stages: **Extract → Build notes → Drill (⚡) / Quiz (🧠) → Save → Review**.
-- **Drill** and **Quiz** are parallel modes; **Save** is the shared handoff.
+- _(Update 2026-12-07: Quiz dropped; Drill is the only mode. See `docs/agents/sd-pipeline.md`.)_ **Drill** and **Quiz** are parallel modes; **Save** is the shared handoff.
 - **Cards** are data in `drills/questions/*.md`; **Review** is the dashboard.
 - **Bank rows** (concepts/facts in `sd-drill-bank.md`) and **Cards** keep separate
   schedules. The map states both.

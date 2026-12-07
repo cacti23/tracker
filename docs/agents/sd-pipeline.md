@@ -1,19 +1,18 @@
 # System design pipeline
 
-The path a HelloInterview lesson takes from a page to notes, drill/quiz questions, saved cards, and review.
+The path a HelloInterview lesson takes from a page to notes, drill questions, saved cards, and review.
 
 This file maps **what exists today**. Proposed changes live under [Candidates](#candidates-not-built); nothing there is built. Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md).
 
 ## The flow
 
 ```text
-Extract → Build notes → Validate → ┬─ Drill (⚡) ─┐
-                                   └─ Quiz (🧠)  ─┴→ Save → Review
+Extract → Build notes → Validate → Drill (⚡) → Save → Review
 ```
 
 - **Validate** checks a built card before it is read; it is not a gate on the later stages.
-- **Drill** and **Quiz** are two modes; you pick one. Both end in **Save**.
-- Both modes save **Cards**, so both reach **Review**. **Quiz** also keeps its own concept-level bank.
+- **Drill** is the only AI mode. The normal 🧠 Quiz was dropped on 2026-12-07 (Adi): the drill carries the learning, and revision happens in **Review** (🔒 My questions → ▶ Start test).
+- **Drill** saves **Cards**, so it reaches **Review**.
 
 ## Stages
 
@@ -23,9 +22,8 @@ Extract → Build notes → Validate → ┬─ Drill (⚡) ─┐
 | 2 | **Build notes** | The "Build system design notes" thread turns the extraction into a card on the explanation page, in one PR per reading session. | Extraction → `system-design.html` card | `sysdesign/system-design.html` (public repo) |
 | 3 | **Validate** | Check the built card against the extraction and the live lesson; fix unambiguous issues and ask about the rest. | Card + extraction → verdict report | `cacti23/sd-quiz-private/notecheck/` |
 | 4 | **Drill** | ⚡ mode: 40 Rapid facts + Recall / Connect / Chains; many small questions, learning mode. | Card/section → questions in the thread | Claude thread; prompt is `drillPrompt` |
-| 5 | **Quiz** | 🧠 mode: 20 quick checks + 5 deep questions; interview-style reasoning. | Card/section → questions in the thread | Claude thread; prompt is `quizPrompt` |
-| 6 | **Save** | The thread writes each question into a card: a new question adds one, a repeat updates the same one. Both **Drill** and **Quiz** do this. | Questions → `drills/questions/<section>.md` | `cacti23/sd-quiz-private` |
-| 7 | **Review** | Open 🔒 My questions, filter, press ▶ Practise, self-grade. Grades write back to the cards. | Cards → grades | `sysdesign/my-questions.html` + `my-questions.js` |
+| 5 | **Save** | The thread writes each question into a card: a new question adds one, a repeat updates the same one. | Questions → `drills/questions/<section>.md` | `cacti23/sd-quiz-private` |
+| 6 | **Review** | Open 🔒 My questions, filter, press ▶ Practise, self-grade. Grades write back to the cards. | Cards → grades | `sysdesign/my-questions.html` + `my-questions.js` |
 
 ### Extract
 
@@ -61,20 +59,12 @@ The notes counterpart to `factcheck/`. It answers "did the card faithfully carry
 - Saves: cards, `sd-drill-bank.md`, `drills/ledger.md`, `drills/learned.md`, the drill log, the scoreboard.
 - Saves once per round (Rapid, Recall, Connect, each Chain) or on "stop"/"save", then runs `python3 scripts/tracker.py`, commits and pushes. Between saves the grades stay in the chat.
 
-### Quiz
-
-- Click 🧠; the page copies `quizPrompt` plus the same `📄 NOTES` block.
-- The thread reads `sd-question-bank.md` and the section's cards.
-- Part A: 20 quick checks in 4 batches. Part B: 5 deep questions, one at a time.
-- Saves every question as a card in `drills/questions/<section>.md` (`Quiz N · Quick N` or `Quiz N · Deep N`), then updates `sd-question-bank.md` with the concept-level notes.
-- Saves twice (after Part A, after Part B) or on "stop"/"save", then runs `python3 scripts/tracker.py`, commits and pushes.
-
 ### Save
 
 - 💾 The thread writes ONE results block (new questions + answers + grades + pile results) and runs `python3 scripts/save.py <block> --git` in `cacti23/sd-quiz-private`. The script validates the block, writes cards, Rapid rows, ledger, bank rows (streak/due maths), learned moves, scoreboard, drill log and index, runs `tracker.py`, then commits and pushes to `main`. Format: `scripts/SAVE-FORMAT.md` (private repo).
 - One card per question. A new question adds a card; a repeat updates the same card; a reworded question is a new scenario and gets its own card.
 - Card ID: `<SECTION>-Q###` (or `-R###` for Rapid rows).
-- Card shape: metadata (date, `Drill N` or `Quiz N`, round, concept ID, grade, times asked, last practised, redo/core), the question word for word, its options, and a hidden answer in `<details>`.
+- Card shape: metadata (date, `Drill N` (older cards may say `Quiz N`), round, concept ID, grade, times asked, last practised, redo/core), the question word for word, its options, and a hidden answer in `<details>`.
 - Source of truth for questions: `drills/questions/*.md`.
 
 ### Review
@@ -94,7 +84,7 @@ The notes counterpart to `factcheck/`. It answers "did the card faithfully carry
 | Question cards | `cacti23/sd-quiz-private/drills/questions/*.md` | One card per question; the dashboard reads these |
 | Personal data | `cacti23/sd-quiz-private` | Questions, answers, grades, banks, ledger, learned; never public (see ADR 0003) |
 | Drill schedule | `sd-drill-bank.md` + `drills/learned.md` | Concept/fact/keep-warm rows with Due dates |
-| Quiz notes | `sd-question-bank.md` | Concept-level mastery notes; the questions themselves are cards |
+| Old quiz notes | `sd-question-bank.md` | History only; no new rows (quiz dropped) |
 | Generated index | `TRACKER.md` | `python3 scripts/tracker.py`; do not edit |
 | Ledger | `drills/ledger.md` | One line per question asked |
 | Practice grades | `sd-quiz-practice-v1` (localStorage) | IDs and grades only; synced by the hub |
@@ -114,19 +104,12 @@ Two objects, two schedules. They can disagree; that is why the map names both.
 - The **dashboard** schedules **Cards** (questions).
 - A card belongs to a concept (its `concept` field), but the two schedules are not linked today.
 
-## Quiz and cards
+## Old quiz cards
 
-Both modes now feed the dashboard:
-
-- **Drill** saves cards and `sd-drill-bank.md`.
-- **Quiz** saves cards and `sd-question-bank.md`. The bank keeps concept-level notes; the cards keep the questions.
-
-Quiz cards use `Quiz N · Quick N` or `Quiz N · Deep N` in their metadata, so the dashboard and `TRACKER.md` can tell them apart from `Drill N` cards. The old `sd-question-bank.md` rows were written before quiz cards existed and are kept as history, not migrated.
+Cards from the dropped quiz say `Quiz N · Quick N` or `Quiz N · Deep N` in their metadata. They stay as history and still show on the dashboard; the old `sd-question-bank.md` rows are kept, not migrated.
 
 ## Future direction
 
-- Quiz will be restructured to ask **real incident questions on topics the Drill has already covered**, instead of today's broad 20 quick checks + 5 deep questions.
-- The stages above describe today's Quiz; the future shape is not built.
 - Existing notes still need **audit** passes, weakest first. That is a backlog in `notecheck/STATUS.md`, not a gate on new builds.
 
 ## Candidates (not built)
@@ -137,7 +120,6 @@ Ordered by likely value, not committed work:
 2. **Schedule unification** — one scheduler, or an explicit link between a card's concept and its bank row.
 3. **Swipe review** — a literal swipe mode on the dashboard (today it is a test mode).
 4. **Prompt single source** — keep the gist and `~/sd-pipeline-inputs/` in sync from one versioned source.
-5. **Backfill old quiz rows** — turn the pre-card `sd-question-bank.md` rows into cards if their full question text can be recovered.
 
 ## Jump to a stage
 
@@ -148,11 +130,10 @@ Ordered by likely value, not committed work:
 | See every question's grade | `cacti23/sd-quiz-private/TRACKER.md` |
 | Edit a card | `cacti23/sd-quiz-private/drills/questions/<section>.md` |
 | See the drill schedule | `cacti23/sd-quiz-private/sd-drill-bank.md` |
-| See the quiz history | `cacti23/sd-quiz-private/sd-question-bank.md` |
 | Validate a new note | `cacti23/sd-quiz-private/notecheck/WORKFLOW.md` (build mode) |
 | Audit an existing note | `cacti23/sd-quiz-private/notecheck/WORKFLOW.md` (audit mode) |
 | See what still needs a check | `cacti23/sd-quiz-private/notecheck/STATUS.md` |
-| Copy a drill/quiz prompt | the ⚡ / 🧠 button on a card, or `drillPrompt` / `quizPrompt` in `system-design.html` |
+| Copy the drill prompt | the ⚡ button on a card, or `drillPrompt` in `system-design.html` |
 | Read the prompt text | `docs/agents/sd-extract-prompt.md` (extract) or `~/sd-pipeline-inputs/` (local) |
 
 ## What this map is not
