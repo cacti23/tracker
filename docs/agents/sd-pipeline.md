@@ -71,6 +71,7 @@ The notes counterpart to `factcheck/`. It answers "did the card faithfully carry
 
 ### Save
 
+- 💾 The thread writes ONE results block (new questions + answers + grades + pile results) and runs `python3 scripts/save.py <block> --git` in `cacti23/sd-quiz-private`. The script validates the block, writes cards, Rapid rows, ledger, bank rows (streak/due maths), learned moves, scoreboard, drill log and index, runs `tracker.py`, then commits and pushes to `main`. Format: `scripts/SAVE-FORMAT.md` (private repo).
 - One card per question. A new question adds a card; a repeat updates the same card; a reworded question is a new scenario and gets its own card.
 - Card ID: `<SECTION>-Q###` (or `-R###` for Rapid rows).
 - Card shape: metadata (date, `Drill N` or `Quiz N`, round, concept ID, grade, times asked, last practised, redo/core), the question word for word, its options, and a hidden answer in `<details>`.
