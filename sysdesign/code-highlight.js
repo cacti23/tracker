@@ -6,7 +6,7 @@
   const RULES = [
     ['protobuf', t => /^\s*(message|service) \w+ \{/m.test(t) && /^(\/\/|message|service)/.test(t)],
     ['graphql', t => /^(query|mutation|type) ?\w* ?\{/.test(t)],
-    ['sql', t => /^(--|BEGIN;|(CREATE|SELECT|INSERT|UPDATE|DELETE|EXPLAIN|WITH|ALTER)\b)/.test(t)],
+    ['sql', t => /^(--|BEGIN;|(CREATE|SELECT|INSERT|UPDATE|DELETE|EXPLAIN|WITH|ALTER|WHERE)\b)/.test(t)],
     ['lua', t => /^(local |if redis\.call)/.test(t)],
     ['python', t => /^input_url = /.test(t) || /\bdef \w+\(/.test(t)],
     ['shell-session', t => /^\$ /.test(t)],

@@ -640,6 +640,17 @@ section.card, section.card h4, section.card h5, h3.lesson { scroll-margin-top: 1
 /* 🎨 Code colours (Prism tokens). The page's own pre box stays; only the text is coloured.
    Dark: Tomorrow Night hues. Light: the same darker hues the DSA sheets use (css/prism-contrast.css). */
 .card pre code { font: inherit; background: none; padding: 0; color: inherit; }
+/* 🏷️ Inline technical text (Adi, 2026-12-07: endpoints, commands and terms read like plain prose).
+   :where() keeps these at the lowest specificity, so every existing code rule on the page still wins. */
+:where(.card) :where(:not(pre)) > code { font-family: var(--font-mono); font-size: .88em; padding: 1px 5px; border-radius: 5px; background: var(--gray-bg); color: var(--gray-fg); border: 1px solid var(--line); }
+:where(.card) code.ep { background: var(--green-bg); color: var(--green-fg); font-weight: 600; }
+:where(.card) code.cmd { background: var(--purple-bg); color: var(--purple-fg); font-weight: 600; }
+:where(.card) b.tt { color: var(--teal-fg); }
+.xt { width: 100%; border-collapse: collapse; font-size: var(--t-s); margin: 6px 0 8px; }
+.xt th, .xt td { border: 1px solid var(--line); padding: 5px 7px; text-align: left; vertical-align: top; line-height: 1.45; }
+.xt th { background: var(--chip); font-weight: 700; }
+.xt td.ok { background: var(--green-bg); color: var(--green-fg); }
+.xt td.bad { background: var(--red-bg); color: var(--red-fg); }
 .token.comment, .token.prolog, .token.cdata { color: #8b97a3; font-style: italic; }
 .token.punctuation { color: #b9c2cc; }
 .token.keyword, .token.atrule, .token.attr-value { color: #c792ea; }
@@ -7915,12 +7926,13 @@ PUBSUB NUMPAT</pre>
 
   <h4>🧱 Defining the Core Entities</h4>
   <p class="bridge">Start with a short list of the main things the system stores. Columns come later, when the design needs them.</p>
-  <div class="pills"><span class="big">📰 Article</span><span>the core content: id, title, summary, thumbnail URL, publish date, publisher ID, region, media URLs</span><span class="big">🏢 Publisher</span><span>the source: id, name, URL, feed URL, region</span><span class="big">👤 User</span><span>id and region (inferred from IP or set explicitly); tracked even for anonymous users</span></div>
+  <div class="pills"><span class="big">📰 Article</span><span>the core content: id (a <b class="tt">ULID</b>, see 🆔 below), title, summary, thumbnail URL, publish date, publisher ID, region, media URLs</span><span class="big">🏢 Publisher</span><span>the source: id, name, URL, feed URL, region</span><span class="big">👤 User</span><span>id and region (inferred from IP or set explicitly); tracked even for anonymous users</span></div>
   <p class="figcap">🖼️ The whiteboard is just the list: Core Entities, Article, Publisher, User.</p>
   <div class="rem"><b>💡 Tip</b> When you explain your entities, focus on the <b>relationships</b> between them and their purpose, not on every attribute. In the real interview this can be a short list. Just talk it through so you and the interviewer are on the same page.</div>
   <ul class="lines roomy heads">
     <li><b class="hd">🔗 Two different URLs</b>The Article's <code>url</code> is the link the browser follows when someone taps a story. The Publisher's URL is its homepage (for example nytimes.com). The Publisher's <b>feed URL</b> is where we collect from.</li>
     <li><b class="hd">🌍 Region lives on the Article</b>Every later step filters by region, so each Article needs a region stored at ingestion (for example from the publisher's region or the feed's metadata). Left open: how it is assigned, and why User is listed at all, since this design never uses it again.</li>
+    <li><b class="hd">🆔 Choose the article ID now: a time-sortable <b class="tt">ULID</b></b>Decide it up front, because in deep dive 1 (card ②) the ID becomes the feed cursor, and changing a <b class="tt">Primary Key</b> later means a data migration. A ULID is 128 bits: a 48-bit millisecond timestamp, then 80 random bits, written as 26 characters, for example <code>01JEQ3V8Z9K2M4N6P8R0S2T4V6</code>. Three reasons:<br>1️⃣ Sorting ULIDs as text sorts them by creation time, so "newest first" is just "biggest ID first"<br>2️⃣ Any server makes one on its own, with no shared counter<br>3️⃣ The ID exists before the row is saved, so it can travel on a queue or retry safely</li>
   </ul>
   <p class="ana">📰 Newspaper (article), the shop that prints it (publisher), and the reader (user).</p>
 
@@ -7954,14 +7966,14 @@ GET /feed?page={page}&amp;limit={limit}&amp;region={region} -&gt; Article[]</pre
 
   <h4>♾️ 2) Users should be able to scroll through the feed "infinitely"</h4>
   <p class="bridge">Users expect to keep scrolling without clicking "next page". We build on the Feed Service with simple <b>offset-based</b> pagination: a page number and a page size.</p>
-  <p class="bridge">First load, four steps:<br>1️⃣ The client sends <code>GET /feed?region=US&amp;limit=20&amp;page=1</code><br>2️⃣ The Feed Service queries the first 20 articles in the user's region, ordered by publish date<br>3️⃣ The response has the articles plus pagination metadata (<code>total_pages</code>, <code>current_page</code>)<br>4️⃣ The client remembers the current page number</p>
+  <p class="bridge">First load, four steps:<br>1️⃣ The client sends <code class="ep">GET /feed?region=US&amp;limit=20&amp;page=1</code><br>2️⃣ The Feed Service queries the first 20 articles in the user's region, ordered by publish date<br>3️⃣ The response has the articles plus pagination metadata (<code>total_pages</code>, <code>current_page</code>)<br>4️⃣ The client remembers the current page number</p>
   <p class="bridge">As the user nears the end of what they have, four steps:<br>1️⃣ The client automatically sends <code>…&amp;page=2</code><br>2️⃣ The Feed Service works out the offset: <code>(page - 1) × limit</code><br>3️⃣ The database query uses <code>OFFSET</code> and <code>LIMIT</code><br>4️⃣ The process repeats as the user keeps scrolling</p>
   <div class="warn"><b>⚠️ Works, but fragile</b> This is a simple foundation with limits on performance and consistency. Deep dive 1 (card ②) fixes both.</div>
   <p class="ana">📰 "Give me headlines 21 to 40" works until a new paper arrives and shoves every card down by one.</p>
 
   <h4>↪️ 3) Users should be able to click on articles and be redirected to the publisher's website to read the full content</h4>
   <p class="bridge">This one is easy: the browser handles it. Clicking an article follows the URL stored in our database straight to the publisher's website. Aggregators don't host the content; they only point to it.</p>
-  <div class="info"><b>ℹ️ Note: click tracking (out of scope)</b> Real Google News tracks article clicks to understand behaviour and improve recommendations. Here is how it would work: article links point to our own tracking endpoint, <code>GET /article/{article_id}</code>, which logs the click event and answers with a <b>302 redirect</b> to the publisher's site. That click data helps train recommendation algorithms and measure engagement. (Same redirect idea as in <a href="#sd-bitly-setup">Bitly</a>.)</div>
+  <div class="info"><b>ℹ️ Note: click tracking (out of scope)</b> Real Google News tracks article clicks to understand behaviour and improve recommendations. Here is how it would work: article links point to our own tracking endpoint, <code class="ep">GET /article/{article_id}</code>, which logs the click event and answers with a <b>302 redirect</b> to the publisher's site. That click data helps train recommendation algorithms and measure engagement. (Same redirect idea as in <a href="#sd-bitly-setup">Bitly</a>.)</div>
   <p class="ana">📰 The clerk doesn't hand you the paper, just a slip with the shop's address.</p>
 
   <h4>🏗️ The design so far</h4>
@@ -8019,18 +8031,59 @@ LIMIT 20</pre>
   </ul>
 
   <h4>🟢 Great Solution: Monotonically Increasing Article IDs</h4>
-  <p class="bridge">📖 <b>Approach.</b> An even simpler way to the same result: design the IDs so they only ever go up. Use time-ordered IDs such as <b>ULIDs</b> (Universally Unique Lexicographically Sortable Identifiers) or database auto-increment IDs, instead of random UUIDs. Articles are collected over time, so newer ones get higher IDs. The ID is now the whole cursor:</p>
+  <p class="bridge">📖 <b>Approach.</b> An even simpler way to the same result: design the IDs so they only ever go up. Use time-ordered IDs such as <b class="tt">ULIDs</b> (Universally Unique Lexicographically Sortable Identifiers, the ID we chose in card ①) or database auto-increment IDs, instead of random UUIDs. Articles are collected over time, so newer ones get higher IDs. The ID is now the whole cursor:</p>
   <pre>WHERE article_id &lt; cursor_id
 ORDER BY article_id DESC
 LIMIT 20</pre>
   <p class="bridge">No composite cursors, no timestamps, no tuple comparisons. Timestamp ties disappear because every article has a unique, ordered ID. The index is just on <code>article_id</code>, so the queries are as simple and fast as they can be.</p>
   <p class="bridge">⚖️ <b>Trade-off.</b> Two issues:</p>
   <ul class="lines roomy heads">
-    <li><b class="hd">⚠️ Issue 1: you must plan the ID strategy up front</b>If you already use random UUIDs or timestamps as primary keys, moving to monotonic IDs needs a careful data migration. Your ID generator must also handle high throughput without becoming a bottleneck.</li>
-    <li><b class="hd">⚠️ Issue 2: many servers must still agree on the order</b>In a distributed system, ID generation across instances has to keep the ordering. ULID generation or a centralized ID service handle this. Despite that, this is often the simplest and fastest option for chronological data like news.</li>
+    <li><b class="hd">⚠️ Issue 1: you must plan the ID strategy up front</b>If you already use random UUIDs or timestamps as primary keys, moving to monotonic IDs needs a careful data migration. That is why card ① picks the ULID on day one.</li>
+    <li><b class="hd">⚠️ Issue 2: many servers must still agree on the order</b>In a distributed system, ID generation across instances has to keep the ordering. 🌐 below shows how.</li>
+    <li><b class="hd">⚠️ Issue 3: the generator must not become a bottleneck</b>Every new article needs an ID. 🚀 below shows how each choice scales.</li>
   </ul>
+
+  <h5>🌐 Many servers, one order: how uniqueness works</h5>
+  <p class="bridge">Picture five ingestion workers saving articles at the same moment. Each needs an ID that is <b>unique</b> and <b>roughly in time order</b>. Three ways to get there:</p>
+  <div class="tscroll"><table class="xt">
+    <tr><th>Generator</th><th>Why two servers never clash</th><th>Coordination needed</th><th>Order across servers</th></tr>
+    <tr><td><b>🔢 Database auto-increment</b></td><td>One counter inside one database hands out 101, 102, 103…</td><td class="bad">Every insert goes through that one database</td><td>Strict</td></tr>
+    <tr><td><b>❄️ Snowflake-style (64-bit)</b></td><td>41-bit ms timestamp + 10-bit machine ID + 12-bit counter per ms</td><td>Once: each server gets its own machine ID at startup (config or ZooKeeper)</td><td>By millisecond; same-ms ties by machine ID</td></tr>
+    <tr><td><b>🎲 <b class="tt">ULID</b> (128-bit)</b></td><td>48-bit ms timestamp + 80 random bits: two servers picking the same 80 bits in the same ms is practically impossible</td><td class="ok">None</td><td>By millisecond; same-ms order between servers is random</td></tr>
+  </table></div>
   <ul class="lines roomy heads">
-    <li><b class="hd">⭐ ID order is ingestion order, not publish order</b>The ID reflects when <b>we</b> collected the article. An article published at 10:00 but collected at 11:00 gets a newer ID than one published at 10:45 and collected at 10:46. That is a business decision: fine with webhooks, where we hear about news almost immediately, but it can matter with polling and scraping. Sorting by the publisher's time can also be gamed, because you'd trust the publisher's clock, which may suit a big outlet but not a small, less trusted one.</li>
+    <li><b class="hd">⏰ Clocks drift, so cross-server order is "nearly" right</b>Snowflake and ULID trust each server's clock. Kept in sync by NTP, servers differ by a few milliseconds. Two articles saved 2 ms apart on two servers may swap places. For a news feed, nobody notices.</li>
+    <li><b class="hd">🔁 Inside one server, order is strict</b>A ULID library in "monotonic" mode adds 1 to the random part when two IDs fall in the same ms, so one worker's IDs always go up.</li>
+  </ul>
+  <p class="ana">🎟️ A bakery. Auto-increment is one ticket machine at the door: perfect order, but everyone queues at it. Snowflake gives each counter its own numbered roll stamped with the time and the counter's number. ULID lets each counter stamp the time plus a random code: no rolls to hand out, and two codes never match.</p>
+
+  <h5>🚀 Throughput: does the generator keep up?</h5>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🔢 Auto-increment: one network round trip to one database per ID</b>Fine for a single database. It breaks when you <a href="#sd-shard-what">shard</a> (each shard counts on its own, so two shards both hand out 101) and when you need the ID before the insert.</li>
+    <li><b class="hd">❄️🎲 Snowflake and ULID: made in memory, no network call</b>Each worker makes its own IDs, so adding workers adds capacity in a straight line. One Snowflake machine can make 4,096 IDs per millisecond (the 12-bit counter).</li>
+    <li><b class="hd">📏 Our real load is small</b>Rough assumption: 10,000 publishers × ~20 articles a day ≈ 200,000 articles a day ≈ <b>2–3 per second</b>. Any of the three keeps up. So say it in the interview: we pick ULID for <b>no single point of failure</b> and <b>IDs before insert</b>, not for raw speed.</li>
+  </ul>
+
+  <h5>🕰️ ID order vs publish order, with an example</h5>
+  <p class="bridge">An auto-increment ID (or a ULID) records when <b>we saved</b> the article, not when the publisher <b>published</b> it. Two articles, collected by polling:</p>
+  <div class="tscroll"><table class="xt">
+    <tr><th>Article</th><th>Published</th><th>Saved by us (ingested)</th><th>Auto-increment ID</th></tr>
+    <tr><td><b>B</b></td><td>10:02 AM</td><td>10:03 AM</td><td>101</td></tr>
+    <tr><td><b>A</b></td><td>10:00 AM</td><td>10:05 AM</td><td>102</td></tr>
+  </table></div>
+  <p class="bridge">Step by step:<br>1️⃣ B's publisher is polled at 10:03, so B is saved first and gets 101<br>2️⃣ A's publisher is polled at 10:05, so A gets 102, although A is the older story<br>3️⃣ Feed sorted by ID, newest first: <b>A, then B</b><br>4️⃣ Feed sorted by <code>published_at</code>: <b>B, then A</b></p>
+  <p class="bridge">⭐ So insertion order is <b>not</b> publication order. Which one is "right" depends on what the reader should see first:</p>
+  <div class="tscroll"><table class="xt">
+    <tr><th>Approach</th><th>✅ Choose it when</th><th>⚠️ What it costs</th></tr>
+    <tr><td><b>🕰️ <code>published_at</code> + unique ID as tie-breaker</b></td><td>Readers must see stories in the order they happened. Publisher clocks are trusted (big outlets). Arrivals are often late (polling, scraping).</td><td>Two-part cursor and a composite index. A late arrival lands in the <b>middle</b> of the feed, so a user who already scrolled past it never sees it. A publisher can fake its time to stay on top.</td></tr>
+    <tr><td><b>🔢 Monotonic auto-increment ID</b></td><td>One database does all inserts. "Newest to us" is good enough, for example with webhooks, where saved time ≈ published time.</td><td>One counter = one writer. Breaks with sharding. IDs are guessable (101, 102…).</td></tr>
+    <tr><td><b>🎲 <b class="tt">ULID</b> (or Snowflake)</b></td><td>Many workers or shards save at once. You want the ID before the insert (queues, safe retries). "Newest to us" is good enough.</td><td>16 bytes instead of 8. Same-millisecond order across servers isn't strict. Needs roughly synced clocks.</td></tr>
+  </table></div>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🎯 Our pick: ULID, and why ingestion order is fine here</b>With the webhooks from deep dive 3 (card ③), most stories are saved seconds after they are published, so the two orders almost match. And a late story still shows up at the <b>top</b> on the next refresh, instead of hiding in the middle.</li>
+  </ul>
+  <div class="rem"><b>💡 Rule of thumb</b> Sort by what the reader should see first. Story time → <code>published_at</code> + ID. Arrival time → the ID alone. Many writers → ULID or Snowflake, not auto-increment.</div>
+  <ul class="lines roomy heads">
     <li><b class="hd">⭐ A cursor only walks toward older news</b>New articles reach the user when they <b>refresh</b>: the first page is requested with no cursor and returns the newest stories. Scrolling then goes back in time from there, like an Instagram-style feed. That is intended: a feed that jumps under your finger is the problem we set out to fix.</li>
   </ul>
   <div class="grid3">
@@ -8052,10 +8105,22 @@ LIMIT 20</pre>
   <p class="bridge">📖 <b>Approach.</b> When you hear "low latency", think caching first. Cache the recent articles by region in Redis (or any in-memory cache) <span class="aws">☁️ AWS ElastiCache</span> with a <b>time-to-live (TTL)</b>. One key per region, such as <code>feed:US</code> and <code>feed:UK</code>, each a <b>sorted set</b> ordered by timestamp. On a request, check Redis first; only on a cache miss go to the database.</p>
   <pre>feed:US  → sorted set of recent US articles, score = timestamp
 TTL = 30 minutes on the whole key</pre>
+  <h5>🧰 The Redis commands this design uses, explained</h5>
+  <p class="bridge">A <b class="tt">Redis Sorted Set</b> is a set of unique members, each with a number called a <b>score</b>, kept sorted by score. Here the member is the article ID and the score is its publish time as a Unix timestamp, so "highest score" means "newest". Rank 0 is the lowest score (the oldest article).</p>
+  <div class="tscroll"><table class="xt">
+    <tr><th>Command, with an example</th><th>What it does</th><th>Returns</th><th>Why the news aggregator uses it</th></tr>
+    <tr><td><code class="cmd">ZADD feed:US 1733568000 a123</code></td><td>Adds member <code>a123</code> with that score. If it is already there, only its score changes.</td><td>Integer: how many <b>new</b> members were added (1 here, 0 if it only updated)</td><td>Put a new article into its region's feed</td></tr>
+    <tr><td><code class="cmd">ZRANGE feed:US 0 19 REV</code></td><td>Reads ranks 0 to 19 counting from the <b>highest</b> score (<code>REV</code>)</td><td>Up to 20 members, newest first (add <code>WITHSCORES</code> to get the scores too)</td><td>First page of the feed: the 20 newest articles</td></tr>
+    <tr><td><code class="cmd">ZRANGE feed:US (1733567000 -inf BYSCORE REV LIMIT 0 20</code></td><td>Reads by <b>score</b>, not rank: below 1733567000 (<code>(</code> means "strictly below"), down to minus infinity. With <code>REV</code>, the high bound comes first.</td><td>Up to 20 members older than the cursor, newest first</td><td>Next page: the cursor is the score of the last article the user saw</td></tr>
+    <tr><td><code class="cmd">ZREMRANGEBYRANK feed:US 0 -2001</code></td><td>Deletes ranks 0 up to the 2,001st from the top (negative ranks count from the highest score)</td><td>Integer: how many members were removed</td><td>Keep only the newest 2,000 articles, so the feed never grows</td></tr>
+    <tr><td><code class="cmd">EXPIRE feed:US 1800</code></td><td>Works on any key: delete the whole key after 1,800 seconds (30 minutes)</td><td>1 if the timeout was set, 0 if the key doesn't exist</td><td>The TTL in this Good solution</td></tr>
+  </table></div>
+  <p class="figcap">📘 Older names you'll see in articles: <code class="cmd">ZREVRANGE</code> = <code class="cmd">ZRANGE … REV</code>, and <code class="cmd">ZREVRANGEBYSCORE</code> = <code class="cmd">ZRANGE … BYSCORE REV</code>. Redis marked both deprecated in 6.2.0 (checked on redis.io).</p>
+  <p class="ana">🗂️ A sorted set is a stack of index cards, each with a number in the corner. <code class="cmd">ZADD</code> slips a card in at the right place, <code class="cmd">ZRANGE … REV</code> reads from the top of the pile, and <code class="cmd">ZREMRANGEBYRANK</code> throws away cards from the bottom.</p>
   <ul class="lines roomy heads">
     <li><b class="hd">🧩 The TTL sits on the whole feed, not on single articles</b>A sorted set's members can't each have their own TTL (the usual claim; unverified here, because the Redis sorted-set docs say nothing about member expiry). So the entire regional feed expires together.</li>
     <li><b class="hd">🔁 This is the classic cache-aside pattern</b>On a miss: query the database for the regional feed, store the result in Redis with the TTL, return it. Later requests for that region hit the cache until it expires.</li>
-    <li><b class="hd">📑 Pagination keeps working</b>Ask the sorted set for the next N articles after the cursor value. The command usually shown is <code>ZREVRANGEBYSCORE</code>. ⚠️ Redis has marked it (and <code>ZREVRANGE</code>) <b>deprecated since 6.2.0</b>; for new code use <code>ZRANGE</code> with the <code>REV</code> and <code>BYSCORE</code> options. The same idea, newer name (checked on redis.io).</li>
+    <li><b class="hd">📑 Pagination keeps working</b>Ask the sorted set for the next N articles after the cursor value, with <code class="cmd">ZRANGE … BYSCORE REV LIMIT</code> from the table above. Articles often show the older <code class="cmd">ZREVRANGEBYSCORE</code>: the same idea, deprecated since Redis 6.2.0.</li>
   </ul>
   <p class="bridge">⚖️ <b>Trade-off.</b> Cuts database load a lot, but causes three issues:</p>
   <ul class="lines roomy heads">
@@ -8071,8 +8136,8 @@ TTL = 30 minutes on the whole key</pre>
   <p class="figcap">🖼️ The picture: the Feed Service reads Redis ("Read Cache") and the Database sends changes to Redis ("CDC"). <b>Feed Generation Workers</b> sit between them; drawings often leave them out.</p>
   <p class="bridge">How it works, in order:<br>1️⃣ The Data Collection Service stores a new article in the database<br>2️⃣ That triggers a CDC event<br>3️⃣ A Feed Generation Worker consumes it and decides which regional feeds need the article, from its region and relevance<br>4️⃣ It adds the article to the right Redis sorted set with its timestamp as the score, keeping chronological order automatically</p>
   <ul class="lines roomy heads">
-    <li><b class="hd">🧹 Without a TTL, we cap the size instead: keep only the latest N articles (typically 1,000–2,000) per regional feed</b>On each insert, <code>ZADD</code> adds the article, then <code>ZREMRANGEBYRANK</code> with negative indices removes the oldest beyond the limit. Each cache stays small but holds enough for several pages of scrolling.</li>
-    <li><b class="hd">⚡ Reading is a plain sorted-set read: <code>ZREVRANGE</code> in under 5 ms</b>If you need full article metadata, store it in the cache or look it up from a second cache by ID. That gives sub-200 ms responses consistently, with immediate freshness.</li>
+    <li><b class="hd">🧹 Without a TTL, we cap the size instead: keep only the latest N articles (typically 1,000–2,000) per regional feed</b>On each insert, <code class="cmd">ZADD</code> adds the article, then <code class="cmd">ZREMRANGEBYRANK feed:US 0 -2001</code> removes everything below the newest 2,000 (both in the 🧰 table above). Each cache stays small but holds enough for several pages of scrolling.</li>
+    <li><b class="hd">⚡ Reading is a plain sorted-set read: <code class="cmd">ZRANGE feed:US 0 19 REV</code> in under 5 ms</b>If you need full article metadata, store it in the cache or look it up from a second cache by ID. That gives sub-200 ms responses consistently, with immediate freshness.</li>
   </ul>
   <p class="bridge">⚖️ <b>Trade-off.</b> The best balance of speed and freshness, but three issues:</p>
   <ul class="lines roomy heads">
@@ -8118,6 +8183,9 @@ TTL = 30 minutes on the whole key</pre>
   <h4>🟡 Good Solution: Intelligent Web Scraping</h4>
   <p class="bridge">📖 <b>Approach.</b> For publishers with no RSS (or one they rarely update), <b>scrape</b> their websites: a program visits the pages and extracts new articles from the HTML. We keep a database of site patterns and CSS selectors per major site. This is very similar to a <b>web crawler</b> design, so we abstract most of it away.</p>
   <p class="bridge">How it works, three steps:<br>1️⃣ A crawler visits publisher homepages and category pages, looking for new article links with elements like <code>article-headline</code>, <code>story-link</code> or <code>news-item</code>, and extracts URLs, titles and publication times<br>2️⃣ For each site it keeps a <b>fingerprint database</b> of already-seen articles (URL hashes or content checksums) to spot what's new<br>3️⃣ For a new article it follows the URL, extracts headline, body, author and date, normalizes it into our standard format, and feeds it into the <b>same pipeline</b> as RSS articles</p>
+  <div class="vflow" role="img" aria-label="Two collection paths into one database: publishers with an RSS feed are polled over RSS, publishers with only a website are read by the web scraper.">
+    <div class="bx">📰 Publishers with an RSS feed<small>arrow labelled RSS</small></div><div class="ar">⬇️ RSS poll</div><div class="bx">🌐 Publishers with only a website<small>arrow labelled Web Scraper</small></div><div class="ar">⬇️ scrape HTML</div><div class="bx">🤖 Data Collection Service<small>RSS reader + web scraper</small></div><div class="ar">⬇️ save</div><div class="bx">🗄️ Database<small>Article + hash · Publisher + scrapeType: RSS | Web</small></div>
+  </div>
   <p class="figcap">🖼️ The picture: publishers split into "External Publishers RSS Feed" (arrow labelled RSS) and "External Publishers Website" (arrow labelled Web Scraper). Article gains a <code>hash</code>; Publisher gains <code>scrapeType: RSS | Web</code>.</p>
   <p class="bridge">Scheduling is tiered again: high-traffic news sites are scraped every 10–15 minutes, smaller ones about hourly. RSS gives freshness, scraping gives coverage: the best of both.</p>
   <p class="bridge">⚖️ <b>Trade-off.</b> Two issues:</p>
@@ -8138,6 +8206,9 @@ TTL = 30 minutes on the whole key</pre>
     <li><b class="hd">⚡ Seconds, not minutes</b>The payload carries the URL, title, publication timestamp and optionally the full content. We update the relevant regional feed caches right away, so the article appears in feeds within <b>30 seconds</b> of publication.</li>
     <li><b class="hd">🧰 Keep the fallbacks</b>RSS polling and scraping stay for publishers that don't support webhooks. The result is a hybrid: real-time where possible, regular polling elsewhere.</li>
   </ul>
+  <div class="vflow" role="img" aria-label="Publisher calls our webhook endpoint through the API Gateway; the Webhook Service validates and queues the article; it is saved to the database and the regional feed caches update.">
+    <div class="bx">📰 Publisher<small>just published an article</small></div><div class="ar">⬇️ <code class="ep">POST /webhooks/article-published</code></div><div class="bx">🚪 API Gateway<small>auth: shared secret or API key</small></div><div class="ar">⬇️</div><div class="bx">🔔 Webhook Service<small>validate payload · queue it</small></div><div class="ar">⬇️ ingestion pipeline</div><div class="bx">🗄️ Database<small>Publisher + scrapeType: RSS | Web | Webhook</small></div><div class="ar">⬇️ CDC</div><div class="bx">⚡ Regional feed caches<small>article in feeds within ~30 s</small></div>
+  </div>
   <p class="figcap">🖼️ The picture adds a <b>Webhook Service</b> below the Feed Service, joined to the API Gateway both ways, with a one-way arrow into the Database. Publisher gains <code>scrapeType: RSS | Web | Webhook</code>. The text says the content is <b>queued</b> into the ingestion pipeline, while the drawing goes straight to the database. A queue or the collection service in between is the safer answer.</p>
   <p class="bridge">⚖️ <b>Trade-off.</b> One issue:</p>
   <ul class="lines roomy heads">
@@ -8175,6 +8246,9 @@ TTL = 30 minutes on the whole key</pre>
     <div class="k-blue"><b>📱 Mobile</b><div class="chk">150×100</div></div>
     <div class="k-blue"><b>🖥️ Desktop</b><div class="chk">300×200</div></div>
     <div class="k-blue"><b>🔍 Retina</b><div class="chk">600×400</div></div>
+  </div>
+  <div class="vflow" role="img" aria-label="Thumbnails go from S3 to the CloudFront CDN to the client; the client no longer loads from S3 directly.">
+    <div class="bx">🪣 S3<small>thumbnails in 3 sizes</small></div><div class="ar">⬇️ first request only</div><div class="bx">🌍 CloudFront CDN<small>cached at edge locations</small></div><div class="ar">⬇️ Thumbnails (nearest edge)</div><div class="bx">📱 Client<small>picks a size with srcset</small></div>
   </div>
   <p class="figcap">🖼️ The picture: S3 → CDN → Client, labelled "Thumbnails". The direct S3-to-client curve is gone.</p>
   <p class="bridge">CloudFront caches thumbnails at edge locations worldwide, which keeps load times under 200 ms globally.</p>
@@ -8231,7 +8305,7 @@ TTL = 30 minutes on the whole key</pre>
   <p class="bridge">❌ <b>Problem first.</b> Today we only have regional feeds like <code>feed:US</code> and <code>feed:UK</code>. Real platforms organize stories into categories (Sports, Politics, Technology, Business, Entertainment), and users expect to browse by topic. Google News shows 25+ categories with hundreds of articles each a day. With 100M daily users, there might be up to <b>10M requests</b> for specific categories at peak: Sports in game season, Politics in elections, Tech at a big launch. If 10M users ask for Sports at once, the system would query the database, filter, and build each response separately, hitting the database millions of times for the same content, even with regional caching.</p>
 
   <h4>❌ Bad Solution: Database Query Filtering with Category Column</h4>
-  <p class="bridge">📖 <b>Approach.</b> Add a <code>category</code> column to Article and filter in real time. A request for <code>/feed?region=US&amp;category=sports</code> becomes:</p>
+  <p class="bridge">📖 <b>Approach.</b> Add a <code>category</code> column to Article and filter in real time. A request for <code class="ep">GET /feed?region=US&amp;category=sports</code> becomes:</p>
   <pre>WHERE region = 'US' AND category = 'sports'
 ORDER BY published_at DESC
 LIMIT 20</pre>
@@ -8259,7 +8333,7 @@ LIMIT 20</pre>
 "region": "US",
 "published_at": "2024-06-21T22:30:00Z"
 }</pre>
-  <p class="bridge">For <code>/feed?region=US&amp;category=sports</code> the Feed Service reads the regional window, <code>ZREVRANGE feed:US 0 999</code> (the latest 1,000 articles), filters it in application memory for <code>category === "sports"</code>, and returns the requested page size.</p>
+  <p class="bridge">For <code class="ep">GET /feed?region=US&amp;category=sports</code> the Feed Service reads the regional window, <code class="cmd">ZRANGE feed:US 0 999 REV</code> (the latest 1,000 articles; older name <code class="cmd">ZREVRANGE</code>), filters it in application memory for <code>category === "sports"</code>, and returns the requested page size.</p>
   <ul class="lines roomy heads">
     <li><b class="hd">✅ Benefit: fast and simple</b>Reading 1,000 cached articles from Redis takes under 10 ms and filtering adds 1–2 ms. A category with decent representation easily yields 20–50 articles from the regional cache, with no database hit.</li>
     <li><b class="hd">✅ Benefit: almost no change</b>The CDC pipeline already fills the regional caches; only the cached format gains the category. The Feed Service gets simple filtering before pagination.</li>
@@ -8394,7 +8468,7 @@ LIMIT 20</pre>
       <li>Click-to-open depends on the publisher's site being up; click tracking through our own redirect (card ①) gives you analytics and a place to add that fallback later.</li>
     </ul>
   </div>
-  <small class="art">📘 Source: hellointerview.com system design lesson, "Design a News Aggregator like Google News" · redis.io command pages for ZREVRANGE, ZREVRANGEBYSCORE and the sorted-set data type</small>
+  <small class="art">📘 Source: hellointerview.com system design lesson, "Design a News Aggregator like Google News" · redis.io command pages for ZADD, ZRANGE, ZREMRANGEBYRANK, EXPIRE, ZREVRANGE, ZREVRANGEBYSCORE and the sorted-set data type · github.com/ulid/spec</small>
 </section>
 
 </div>
