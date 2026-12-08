@@ -357,7 +357,7 @@ form.addEventListener('change', e => {
   draw()
 })
 $('btn-settings').addEventListener('click', () => { fillSettings(); $('settings').showModal() })
-$('btn-test-sound').addEventListener('click', () => alarm(1))
+$('btn-test-sound').addEventListener('click', () => { alarm(1); askNotify(); notify('🔔 Test', 'Pop-ups work.') })
 // The hub's corner panel opens settings through the URL hash.
 if (location.hash === '#settings') { fillSettings(); $('settings').showModal() }
 window.addEventListener('message', e => { if (e.origin === location.origin && e.data === 'focus-settings' && !$('settings').open) { fillSettings(); $('settings').showModal() } })

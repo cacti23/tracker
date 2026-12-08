@@ -363,6 +363,19 @@ test('a block left for another tab also resumes when the other block ends on its
   assert.equal(next.round, 0, 'the unfinished block is still block 1')
 })
 
+// Adi, 2026-12-08: a break showed 4:59 at its start: a break parked by a tab click came back after the next focus block.
+test('a break after a finished focus block is always fresh, never a parked one', () => {
+  const set = C.settings(), t0 = Date.UTC(2026, 11, 8, 10)
+  let s = C.start(C.state({}, set, t0), set, t0)
+  s = C.start(C.state(C.setMode(s, 'short', set, t0 + MIN), set), set, t0 + MIN)
+  s = C.state(plain(C.setMode(s, 'focus', set, t0 + MIN + 1000)), set, t0 + MIN + 1000)
+  assert.ok(s.held.short, 'the 4:59 break was parked')
+  const next = C.state(plain(C.advance(C.start(s, set, t0 + 2 * MIN), set, t0 + 26 * MIN, true).state), set)
+  assert.equal(next.mode, 'short')
+  assert.equal(C.left(next, set, t0 + 26 * MIN), 5 * MIN, 'the new break has its full 5 minutes')
+  assert.deepEqual(plain(next.held), {})
+})
+
 test('an untouched block is not kept, and a fresh tab still starts fresh', () => {
   const set = C.settings(), t0 = Date.UTC(2026, 11, 7, 12)
   let s = C.setMode(C.state({}, set, t0), 'short', set, t0)

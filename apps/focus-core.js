@@ -148,6 +148,9 @@ var FocusCore = (function () {
       next = { mode: 'focus', round: ended ? 0 : s.round, stand: !!(s.walk && set.standAfterWalk) }
     }
     var held = assign(s.held); delete held[s.mode]
+    // A break after a focus block is always a fresh one: a break parked by a tab click earlier came back
+    // with its old time (4:59) and walk flag. Only a parked focus block resumes after its break.
+    if (s.mode === 'focus') { delete held.short; delete held.long }
     var fresh = resume(assign(IDLE, next, { day: LocalDate.key(new Date(now)), held: held }))
     var auto = next.mode === 'focus' ? set.autoFocus : set.autoBreaks
     return { state: auto ? start(fresh, set, now) : fresh, rows: rows }
