@@ -146,6 +146,16 @@ details.toc ol ol a { color: var(--muted); }
 .hld .box small { display: block; color: var(--muted); font-size: var(--t-xs); margin-top: 2px; }
 .hld i { font-style: normal; color: var(--muted); text-align: center; }
 .hld .row.dim { opacity: .3; }
+/* 🖼️ Static architecture diagrams (always visible, no Play needed) */
+/* ✅ Verified mark: add the data-verified attribute to a lesson card (Adi, 2026-12-08). A pseudo-element, so search and the map rail never see it as title text. */
+.card[data-verified] > h2.cap::after { content: "✅ Verified"; display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: var(--t-xs); font-weight: 700; vertical-align: middle; background: var(--green-bg); color: var(--green-fg); }
+.sa { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 6px 0 10px; background: var(--bg); }
+.sa .sr { display: grid; grid-template-columns: 1fr 22px 1fr; gap: 4px; align-items: center; margin: 6px 0; font-size: var(--t-xs); }
+.sa .sb { padding: 6px; border-radius: 8px; border: 1.5px solid var(--line); text-align: center; background: var(--card); }
+.sa .sb.db { border-radius: 18px; }
+.sa .sb small { display: block; color: var(--muted); font-size: var(--t-xs); margin-top: 2px; }
+.sa .sa-i { font-style: normal; color: var(--muted); text-align: center; }
+.sa .sa-t { font-size: var(--t-xs); font-weight: 700; color: var(--muted); margin: 8px 0 2px; }
 .hld .row.on .box { border-color: var(--accent); }
 .hld .row[hidden] { display: none; }
 .hld-cap { margin: 8px 0 0; font-size: var(--t-m); }
@@ -5814,7 +5824,7 @@ function owner(key) {
   </div>
 </section>
 
-<section class="card" id="sd-bitly-setup" data-topic="Designs" data-course="hi-sd" data-lesson="review-bitly">
+<section class="card" id="sd-bitly-setup" data-verified data-topic="Designs" data-course="hi-sd" data-lesson="review-bitly">
   <h2 class="cap"><b>🔗 Review: Bitly ①: Understanding the Problem · The Set Up · High-Level Design</b></h2>
   <p class="hook">Bit.ly turns long URLs into short, manageable links, and gives analytics on them. A URL shortener is a very common beginner system design question, often called entry-level. That doesn't make it trivial. This breakdown goes slower than the others and teaches what they take for granted. Asked at Amazon, Microsoft and 23 more.</p>
   <p class="tldr">💡 Two features: make a short link, and open it. The twist is the numbers: about <b>1,000 clicks for every 1 new link</b>, 1 billion links, 100 million daily users. So the design is built for reading. Step by step, the way the Delivery Framework runs:<br>1️⃣ Requirements<br>2️⃣ Entities<br>3️⃣ API<br>4️⃣ A simple design that works (this card)<br>5️⃣ Three deep dives that make it good (cards ②–④)<br>Think of a theatre cloakroom: hand in a long coat, get a tiny ticket; show the ticket, get the coat. Explained below 👇</p>
@@ -5896,7 +5906,7 @@ GET /{short_code}
   <p class="bridge">🔚 A working system: one server, one database, two endpoints. It meets the functional requirements but not yet the non-functional ones. Next:<br>② Make the short codes unique<br>③ Make the redirects fast<br>④ Make the whole thing scale</p>
 </section>
 
-<section class="card" id="sd-bitly-unique" data-topic="Designs" data-course="hi-sd" data-lesson="review-bitly">
+<section class="card" id="sd-bitly-unique" data-verified data-topic="Designs" data-course="hi-sd" data-lesson="review-bitly">
   <h2 class="cap"><b>🔗 Review: Bitly ②: Deep Dive 1 · How can we ensure short urls are unique?</b></h2>
   <p class="hook">The basic design works, but it hid the hardest part behind a "magic function". The deep dives go back to the non-functional requirements and fix what isn't met yet. First: where do short codes come from?</p>
   <p class="tldr">💡 A code must be unique, as short as possible, and cheap to make. ❌ Cutting the first letters of the URL repeats codes. ✅ Hashing the URL gives random-looking codes, but they can collide, so you check and retry. ✅ A shared counter (1, 2, 3 … written in base62) never collides, but every server must share it. Explained below 👇</p>
@@ -5925,6 +5935,14 @@ short_code = short_code_encoded[:8] # 8 characters</pre>
     <div class="k-green"><b>🔤 Why base62</b><div class="chk">a–z, A–Z, 0–9 = 62 characters, all safe in a URL</div><div class="chk">8 characters → 62⁸ ≈ <b>218 trillion</b> codes</div></div>
     <div class="k-red"><b>🚫 Why not base64</b><div class="chk">It adds <code>+</code> and <code>/</code></div><div class="chk"><code>/</code> splits URL paths; <code>+</code> can be read as a space in query strings</div></div>
   </div>
+  <h5>🔤 Why turn the hash into Base64-style letters and keep 8 characters?</h5>
+  <p class="bridge">A hash is just a big number. We write it with an alphabet that has many symbols, so a few characters carry a lot of information:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🧮 Base64: 64 symbols, so each character carries 6 bits</b>2⁶ = 64. Eight characters carry 8 × 6 = <b>48 bits</b>, which is 64⁸ = 281,474,976,710,656 ≈ <b>281 trillion</b> combinations.</li>
+    <li><b class="hd">🔢 Hex: 16 symbols, so each character carries only 4 bits</b>Eight hex characters give 16⁸ = 4,294,967,296 ≈ <b>4.3 billion</b> combinations: about 65,000 times fewer for the same length.</li>
+    <li><b class="hd">🎯 Why it matters: more possibilities per character means shorter codes</b>To get 281 trillion combinations in hex you would need 12 characters, not 8.</li>
+  </ul>
+  <div class="warn"><b>⚠️ Use URL-safe Base64 (Base64URL) if the characters go straight into a URL</b> Plain Base64 uses <code>+</code> and <code>/</code>; Base64URL swaps them for <code>-</code> and <code>_</code>. Our snippet goes one step further and uses <b>base62</b> (letters and digits only), which is why its count is 62⁸ ≈ 218 trillion, a bit below Base64's 281 trillion. Base64 and base62 are different alphabets; the "more symbols, shorter code" idea is the same.</div>
   <p class="figcap">🖼️ The picture: a "Hash Function" box inside the Primary Server.  base64url swaps those two for - and _; base62 keeps codes to letters and digits.</p>
   <ul class="lines roomy heads">
     <li><b class="hd">🔁 Deterministic: the same long URL always gets the same code, with no database lookup</b>Good if you want deduplication. If you need several codes per URL, or want codes nobody can predict, add a secret salt or nonce (HMAC).</li>
@@ -5939,6 +5957,9 @@ short_code = short_code_encoded[:8] # 8 characters</pre>
     <li><b class="hd">⚖️ Unique, short, efficient: hard to get all three at once</b>Fewer collisions need longer codes, which defeats a shortener. Catching collisions needs a database check on each insert: more latency, more complexity.</li>
     <li><b class="hd">🛡️ The fix: a UNIQUE constraint on short_code, then retry a few times</b>1️⃣ The database rejects the duplicate insert<br>2️⃣ Add a random salt, hash again, and retry (at most 3–5 times)<br>3️⃣ Still clashing? Fall back to another strategy, or return an error</li>
   </ul>
+  <h5>🔁 Collision handling, step by step</h5>
+  <p class="bridge">Two different URLs can produce the same short code. Before we save one, we check:<br>1️⃣ Hash the canonical URL and cut the first 8 characters: that is the candidate code<br>2️⃣ Look the code up in the database (the UNIQUE constraint on <code>short_code</code> makes the insert fail if it already exists)<br>3️⃣ Free? Save it and return the short URL<br>4️⃣ Taken by a <b>different</b> long URL? Hash again with a salt or nonce added to the input (<code>url + "#1"</code>, then <code>"#2"</code>…) and go back to step 2<br>5️⃣ Retry a <b>bounded</b> number of times, say 3–5<br>6️⃣ Still no free code? Stop and return <b>HTTP 500 Internal Server Error</b></p>
+  <div class="rem"><b>💡 Why bounded?</b> Without a limit, a run of repeated collisions would loop forever and hold the request open. A cap keeps latency predictable and turns the (very rare) failure into a clear error that can be logged and alerted on. With 8 characters and 1B links, one collision is about 1 in 218,000 inserts, so even 3 collisions in a row is practically impossible.</div>
   <div class="info"><b>🧠 Live Insight</b> A common claim is that a random generator "doesn't give enough entropy". In fact a good random code collides exactly as often as a hash of the same length (the same n ÷ |S|). The real difference: a hash is deterministic, so the same URL gives the same code.</div>
   <p class="ana">🧥 The ticket number comes from the coat's fingerprint. Two different coats rarely get the same number, but with a billion coats in the ledger it happens, so the attendant checks the ledger and re-rolls. </p>
 
@@ -5946,6 +5967,23 @@ short_code = short_code_encoded[:8] # 8 characters</pre>
   <p class="bridge">The way to guarantee no collisions: count. Each new URL takes the next number, written in base62 to keep it short. Redis fits the counter: it runs one command at a time on a single thread, and <code>INCR</code> adds 1 and returns the new value in one atomic step. ▶️</p>
   <div class="seq" data-seq="bitly-incr"></div>
   <p class="figcap">🖼️ The picture: a "Counter" box inside the Primary Server.</p>
+  <h5>🔤 Why Base62 for the counter?</h5>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🔢 Decimal uses 10 symbols (0–9); Base62 uses 62 (0–9, a–z, A–Z)</b>More symbols per position means the same number needs fewer positions.</li>
+    <li><b class="hd">✍️ Example: decimal 1000 is <code>g8</code> in Base62</b>1000 = 16 × 62 + 8. Digit 16 is <code>g</code> (0–9, then a = 10, b = 11 … g = 16), digit 8 is <code>8</code>. Four characters became two (with the usual 0–9, a–z, A–Z order).</li>
+    <li><b class="hd">🎯 Why Bitly uses it: short codes for a huge number of links</b>62⁶ ≈ 56.8 billion, so 6 characters already cover a billion links.</li>
+  </ul>
+  <div class="rem"><b>🧠 Key intuition</b> More characters available per position means we can represent larger numbers using fewer positions.</div>
+  <div class="info"><b>↔️ Keep the two apart</b> The hash approach above works with <b>Base64</b> (6 bits per character; URL-safe form Base64URL) on a big random-looking number. The counter approach uses <b>Base62</b> on a small, growing number, and its letters-and-digits alphabet is URL-safe by itself.</div>
+  <h5>🖼️ The same design as one static picture</h5>
+  <div class="sa" role="img" aria-label="Client talks to the Primary Server, which holds the counter and talks to the Database. Write: POST /urls, counter, Base62, save mapping. Read: GET short code, look up, 302.">
+    <div class="sr"><span class="sb">📱 Client</span><i class="sa-i">⇄</i><span class="sb">🖥️ Primary Server<small>with 🔢 Counter</small></span></div>
+    <div class="sr"><span class="sb">🖥️ Primary Server</span><i class="sa-i">⇄</i><span class="sb db">🗄️ Database<small>short URL code (or custom alias) · original URL · creation time · expiration time (optional) · created by</small></span></div>
+    <div class="sa-t">✏️ Write flow</div>
+    <div class="chk">1️⃣ Client sends <code class="ep">POST /urls</code><br>2️⃣ Primary Server gets a unique counter ID<br>3️⃣ It encodes the counter ID in Base62 to make the short URL code<br>4️⃣ It saves short code → original URL in the database</div>
+    <div class="sa-t">↪️ Read flow</div>
+    <div class="chk">1️⃣ Client sends <code class="ep">GET /{short_code}</code><br>2️⃣ Primary Server looks up the original URL in the database<br>3️⃣ It answers with an <b>HTTP 302</b> redirect</div>
+  </div>
   <ul class="lines roomy heads">
     <li><b class="hd">✅ Every number is unique, so collisions are impossible without any extra check</b>Incrementing and encoding are cheap, so throughput is high. A code can also be decoded back to its number if needed.</li>
     <li><b class="hd">⚠️ Challenge 1: one global counter is hard to share across many servers</b>Every Primary Server must agree on the next value. Solved in ④ when we scale.</li>
@@ -5965,7 +6003,7 @@ short_code = short_code_encoded[:8] # 8 characters</pre>
   <p class="ana">🧥 A ticket roll printed 1, 2, 3: two guests can never get the same ticket. But if your ticket is 42, you know 41 exists. </p>
 </section>
 
-<section class="card" id="sd-bitly-fast" data-topic="Designs" data-course="hi-sd" data-lesson="review-bitly">
+<section class="card" id="sd-bitly-fast" data-verified data-topic="Designs" data-course="hi-sd" data-lesson="review-bitly">
   <h2 class="cap"><b>🔗 Review: Bitly ③: Deep Dive 2 · How can we ensure that redirects are fast?</b></h2>
   <p class="hook">With no help, the database checks every row to find one short code: a <b>full table scan</b>. With millions or billions of links, that is far too slow for a 100 ms redirect.</p>
   <p class="tldr">💡 Three steps, cheapest first. 🟡 An index finds one code in a few steps instead of scanning everything; but at peak we expect ~600,000 clicks a second, too many for one database. ✅ An in-memory cache (Redis) answers popular codes from RAM, about 1,000× faster than an SSD. ✅ A CDN with edge functions answers popular codes in a city near the user, so the click never reaches our servers. Explained below 👇</p>
@@ -5979,6 +6017,13 @@ short_code = short_code_encoded[:8] # 8 characters</pre>
   </div>
   <p class="figcap">🖼️ More on how indexes work: <a href="#sd-idx-core">Database Indexing ①</a>.</p>
   <p class="bridge">Now the database finds the row almost instantly. SSDs aren't slow either: a typical SSD handles about 100,000 IOPS. The real problem is the <b>volume</b> of reads:</p>
+  <h5>💽 IOPS: another way one database runs out of room</h5>
+  <ul class="lines roomy heads">
+    <li><b class="hd">📖 IOPS = Input/Output Operations Per Second</b>How many disk reads and writes a storage device can do each second. Say an SSD supports 100K IOPS.</li>
+    <li><b class="hd">⚠️ But one query can need several disk operations</b>Walk the index (a few page reads), then fetch the row, so a single query may cost 5 I/Os. Then <b>QPS = 100,000 ÷ 5 = 20,000 queries per second</b>, far below our ~600,000 reads/s.</li>
+    <li><b class="hd">🧪 This is a simplified calculation</b>Real throughput also depends on cache hit ratio (pages already in memory need no disk read), CPU, memory, network bandwidth and query complexity.</li>
+  </ul>
+  <div class="rem"><b>🎯 Key takeaway</b> IOPS ≠ QPS. A database can become a bottleneck not only from query volume, but also from the I/O capacity of the storage underneath it.</div>
   <div class="flow"><span>👥 100M DAU × 5 redirects</span><i>=</i><span>500M redirects/day</span><i>÷ 86,400 s ≈</i><span><b>5,787 /s</b> on average</span><i>× 100 for peaks ≈</i><span><b>~600k reads/s</b></span></div>
   <ul class="lines roomy heads">
     <li><b class="hd">📈 Traffic isn't spread evenly over the day: design for the peaks</b>The example uses a 100× multiplier for spikes. </li>
@@ -6031,7 +6076,7 @@ short_code = short_code_encoded[:8] # 8 characters</pre>
   </ul>
 </section>
 
-<section class="card" id="sd-bitly-scale" data-topic="Designs" data-course="hi-sd" data-lesson="review-bitly">
+<section class="card" id="sd-bitly-scale" data-verified data-topic="Designs" data-course="hi-sd" data-lesson="review-bitly">
   <h2 class="cap"><b>🔗 Review: Bitly ④: Deep Dive 3 · Scale to 1B URLs and 100M DAU · Final Design · Levels</b></h2>
   <p class="hook">The cache already scales the reads. What's left: is one database big enough, what if it dies, and how do many servers share one counter?</p>
   <p class="tldr">💡 💾 1B links × 500 bytes = 500 GB: one Postgres holds it, and writes are only ~1 per second. 🔀 Split the server into a Read Service and a Write Service, each scaled on its own. 🔢 All write servers share one Redis counter, and take numbers in batches of 1,000 so they rarely call it. Then the final picture, and what each level is expected to say. Explained below 👇</p>
@@ -6090,6 +6135,16 @@ short_code = short_code_encoded[:8] # 8 characters</pre>
     <div class="row" data-at="5" data-use="5"><span class="box">✏️ Write Service</span><i>→</i><span class="box db">🗄️ Database<small>Urls table</small></span></div>
     <div class="row" data-at="5" data-use="6"><span class="box">👀 Read Service</span><i>→</i><span class="box db">⚡ Cache (redis)<small>miss → 🗄️ Database → 302</small></span></div>
     <p class="hld-cap"></p>
+  </div>
+  <h5>🖼️ The final architecture as one static picture</h5>
+  <div class="sa" role="img" aria-label="Final architecture: Client to API Gateway. API Gateway to Write Service and Read Service. Write Service to Global Counter and Database. Read Service to Database and Redis Cache.">
+    <div class="sr"><span class="sb">📱 Client<small>create and redirect requests</small></span><i class="sa-i">⇄</i><span class="sb">🚪 API Gateway<small>routes to the right microservice</small></span></div>
+    <div class="sr"><span class="sb">🚪 API Gateway</span><i class="sa-i">⇄</i><span class="sb">✏️ Write Service<small>gets the latest count · Base62-encodes it · saves the mapping</small></span></div>
+    <div class="sr"><span class="sb">✏️ Write Service</span><i class="sa-i">⇄</i><span class="sb">🔢 Global Counter<small>gives the latest count</small></span></div>
+    <div class="sr"><span class="sb">✏️ Write Service</span><i class="sa-i">⇄</i><span class="sb db">🗄️ Database<small>URL mappings + metadata</small></span></div>
+    <div class="sr"><span class="sb">🚪 API Gateway</span><i class="sa-i">⇄</i><span class="sb">👀 Read Service<small>looks up the original URL · answers 302</small></span></div>
+    <div class="sr"><span class="sb">👀 Read Service</span><i class="sa-i">⇄</i><span class="sb db">🗄️ Database</span></div>
+    <div class="sr"><span class="sb">👀 Read Service</span><i class="sa-i">⇄</i><span class="sb db">⚡ Redis Cache<small>key: short_code · value: original_url</small></span></div>
   </div>
   <p class="figcap">🖼️ Steps 5–6 are the final picture: Client ⇄ API Gateway ⇄ Write Service (⇄ Global Counter, → Database) and Read Service (⇄ Cache, ⇄ Database). <span class="aws">☁️ AWS API Gateway</span></p>
   <p class="ana">🧥 The finished cloakroom: a greeter at the door (gateway), a drop-off counter with ticket rolls, a pick-up counter with popular coats behind it, and one ledger in the back. </p>
@@ -8619,6 +8674,8 @@ const COURSES = {
 }
 
 // Flatten a course into its index order: one node per lesson, or per section that has no lessons listed
+// A lesson is verified once all its cards carry data-verified (Adi, 2026-12-08): the index and the hub sidebar show a tick.
+const lessonVerified = (course, id) => { const cs = [...document.querySelectorAll('section.card')].filter(c => c.dataset.course === course && c.dataset.lesson === id); return cs.length > 0 && cs.every(c => 'verified' in c.dataset) }
 function courseNodes(course) {
   const out = []
   COURSES[course].parts.forEach(part => part.sections.forEach(sec => {
@@ -8704,7 +8761,7 @@ function showCourse(course = Object.keys(COURSES)[0]) {
     }
     // Lesson (or lesson-less section) row: a link once it has notes, grey until then
     const target = ul ? el('li') : indexBody.lastChild
-    if (notes.length) { target.appendChild(link('#L-' + node.id, (ul ? '✅ ' : '') + node.title)); target.appendChild(el('span', 'cnt', ` · ${notes.length}`)) }
+    if (notes.length) { target.appendChild(link('#L-' + node.id, (ul ? '✅ ' : '') + node.title)); target.appendChild(el('span', 'cnt', ` · ${notes.length}`)); if (lessonVerified(course, node.id)) target.appendChild(el('span', 'cnt', ' · ✔️ Verified')) }
     else target.appendChild(el('span', 'todo', node.title))
     if (ul) ul.appendChild(target)
     // Body: a heading per lesson that has notes, then its notes in page order
@@ -8748,7 +8805,7 @@ window.SDNAV = {
       .map(t => ({ key: t, title: t, cards: cards.filter(c => c.dataset.topic === t).map(entry) }))
     const course = Object.keys(COURSES)[0]
     const lessons = courseNodes(course)
-      .map(n => ({ key: n.id, title: (n.sec.n ? n.sec.n + ' · ' : '') + n.title, cards: cards.filter(c => c.dataset.course === course && c.dataset.lesson === n.id).map(entry) }))
+      .map(n => ({ key: n.id, title: (n.sec.n ? n.sec.n + ' · ' : '') + n.title + (lessonVerified(course, n.id) ? ' ✔️' : ''), cards: cards.filter(c => c.dataset.course === course && c.dataset.lesson === n.id).map(entry) }))
       .filter(n => n.cards.length)
     return { topics, lessons }
   },
