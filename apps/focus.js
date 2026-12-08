@@ -45,6 +45,13 @@ function alarm(times) {
   if (!play) return
   for (let i = 0; i < (times || s.repeat); i++) play(i * 1.6, s.volume / 100)
 }
+// Chrome keeps a page's sound off until you click in it. The copy that ends a block may be one you never
+// clicked (the hub's corner panel, or this tab after Chrome reloaded it), so it stayed silent. It now asks
+// the other open copies to ring, and one that can, does.
+const bell = 'BroadcastChannel' in window ? new BroadcastChannel('focus-alarm') : null
+const canPlay = () => !!ctx && ctx.state === 'running'
+function ring() { if (canPlay()) alarm(); else if (bell) bell.postMessage('ring') }
+if (bell) bell.onmessage = e => { if (e.data === 'ring' && canPlay()) alarm() }
 // A brief, quiet electronic click for switching between timer modes.
 function modeClick() {
   const v = set().volume / 100
@@ -56,7 +63,11 @@ function tick() { tone(1800, 0, 0.03, 'square', set().volume / 100 * 0.15) }
 // ─── Notifications ──────────────────────────────────────────────────────────
 function notify(title, body) {
   if (!set().notify || !('Notification' in window) || Notification.permission !== 'granted') return
-  try { new Notification(title, { body, icon: '../icons/icon-192.png', tag: 'focus-timer' }) } catch (e) {}
+  try { new Notification(title, { body, icon: '../icons/icon-192.png', tag: 'focus-timer', renotify: true, requireInteraction: true }) } catch (e) {}
+}
+// Start is a click, so Chrome lets it ask for pop-up permission once (the box is ticked by default, so ticking never asked).
+function askNotify() {
+  if (set().notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(notifyNote).catch(() => {})
 }
 function endText(next) {
   if (next.mode === 'focus') return next.stand ? ['🧍 Standing block', 'Stand at the desk for this one.'] : ['🍅 Focus block', 'Break is over.']
@@ -77,6 +88,7 @@ function toggle() {
     if (pick && pick !== load(K.active, null)) { save(K.active, pick); drawTasks() }
   }
   click(starting)
+  if (starting) askNotify()
   write(starting ? C.start(s, set(), now) : C.pause(s, set(), now))
 }
 function finish(complete) {
@@ -94,7 +106,7 @@ function finish(complete) {
   write(out.state)
   // The normal end-of-block alarm already marks automatic transitions. For a skipped block,
   // play one cue when the mode actually changes, using the user's selected sound and volume.
-  if (complete) { alarm(); const [title, body] = endText(out.state); notify(title, body) }
+  if (complete) { ring(); const [title, body] = endText(out.state); notify(title, body) }
   else if (out.state.mode !== s.mode) modeClick()
   drawTasks()
 }
@@ -371,7 +383,8 @@ function onTick() {
 }
 try { beats = new Worker('focus-tick.js'); beats.onmessage = onTick } catch (e) { setInterval(onTick, 1000) }
 window.addEventListener('storage', e => { if (e.key && e.key.startsWith('focus-')) { draw(); if (e.key !== K.state) drawTasks() } })
-document.addEventListener('pointerdown', audio, { once: true })
+document.addEventListener('pointerdown', () => audio())
+document.addEventListener('keydown', () => audio())
 draw()
 drawTasks()
 // One-off (Adi, 2026-12-03): that day's first blocks ran with no task picked, so "3 Dec" showed 0.
