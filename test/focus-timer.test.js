@@ -221,7 +221,17 @@ test('sounds: a click on start and pause (on by default), the alarm when a block
   assert.equal(C.settings().alarm, 'bell')
   const page = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
   assert.match(page, /click\(starting\)/)
-  assert.match(page, /if \(complete\) \{ alarm\(\)/)
+  assert.match(page, /if \(complete\) \{ ring\(\)/)
+})
+
+// Adi, 2026-12-08: the block ended with no sound. Chrome mutes a copy you never clicked (the hub panel, or
+// a reloaded tab), so that copy asks the other open copies to ring; Start asks for pop-up permission.
+test('a copy that cannot play asks the other copies to ring; Start asks for notifications', () => {
+  const page = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
+  assert.match(page, /function ring\(\) \{ if \(canPlay\(\)\) alarm\(\); else if \(bell\) bell\.postMessage\('ring'\) \}/)
+  assert.match(page, /e\.data === 'ring' && canPlay\(\)\) alarm\(\)/)
+  assert.match(page, /if \(starting\) askNotify\(\)/)
+  assert.doesNotMatch(page, /\{ once: true \}/, 'every click can wake the sound, not just the first')
 })
 
 // Adi, 2026-11-30: the timer lives pinned in its own tab; the hub only says whether it runs, never the time left.
