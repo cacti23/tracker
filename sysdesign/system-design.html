@@ -8674,6 +8674,8 @@ const COURSES = {
 }
 
 // Flatten a course into its index order: one node per lesson, or per section that has no lessons listed
+// A lesson is verified once all its cards carry data-verified (Adi, 2026-12-08): the index and the hub sidebar show a tick.
+const lessonVerified = (course, id) => { const cs = [...document.querySelectorAll('section.card')].filter(c => c.dataset.course === course && c.dataset.lesson === id); return cs.length > 0 && cs.every(c => 'verified' in c.dataset) }
 function courseNodes(course) {
   const out = []
   COURSES[course].parts.forEach(part => part.sections.forEach(sec => {
@@ -8759,7 +8761,7 @@ function showCourse(course = Object.keys(COURSES)[0]) {
     }
     // Lesson (or lesson-less section) row: a link once it has notes, grey until then
     const target = ul ? el('li') : indexBody.lastChild
-    if (notes.length) { target.appendChild(link('#L-' + node.id, (ul ? '✅ ' : '') + node.title)); target.appendChild(el('span', 'cnt', ` · ${notes.length}`)) }
+    if (notes.length) { target.appendChild(link('#L-' + node.id, (ul ? '✅ ' : '') + node.title)); target.appendChild(el('span', 'cnt', ` · ${notes.length}`)); if (lessonVerified(course, node.id)) target.appendChild(el('span', 'cnt', ' · ✔️ Verified')) }
     else target.appendChild(el('span', 'todo', node.title))
     if (ul) ul.appendChild(target)
     // Body: a heading per lesson that has notes, then its notes in page order
@@ -8803,7 +8805,7 @@ window.SDNAV = {
       .map(t => ({ key: t, title: t, cards: cards.filter(c => c.dataset.topic === t).map(entry) }))
     const course = Object.keys(COURSES)[0]
     const lessons = courseNodes(course)
-      .map(n => ({ key: n.id, title: (n.sec.n ? n.sec.n + ' · ' : '') + n.title, cards: cards.filter(c => c.dataset.course === course && c.dataset.lesson === n.id).map(entry) }))
+      .map(n => ({ key: n.id, title: (n.sec.n ? n.sec.n + ' · ' : '') + n.title + (lessonVerified(course, n.id) ? ' ✔️' : ''), cards: cards.filter(c => c.dataset.course === course && c.dataset.lesson === n.id).map(entry) }))
       .filter(n => n.cards.length)
     return { topics, lessons }
   },
