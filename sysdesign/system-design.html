@@ -5714,6 +5714,7 @@ function owner(key) {
   <p class="tldr">💡 ✍️ Too many writes → split them across machines with a key that spreads load evenly, and absorb bursts with queues, batching and load shedding. 🎞️ Big files → the client uploads straight to blob storage with a presigned URL; downloads come from a CDN. 🔗 Multi-step workflows → events or a workflow engine (Temporal) that remembers every step. 📍 Location search → a geospatial index, but only past ~100k items. 🧭 Then combine, starting simple. Explained below 👇</p>
 
   <h4>✍️ Scaling Writes</h4>
+  <p class="bridge">📘 The full lesson is in <a href="#sd-writes-core">Scaling Writes ①</a>, <a href="#sd-writes-bursts">②</a> and <a href="#sd-writes-deep">③</a>. The short version:</p>
   <p class="bridge">As an app grows to millions of writes per second, one database server hits hard limits. The core strategies:</p>
   <div class="grid3">
     <div class="k-blue"><b>🧩 Horizontal sharding</b><div class="chk">Spread the rows across several servers (<a href="#sd-shard-what">Sharding ①</a>)</div></div>
@@ -8526,6 +8527,357 @@ LIMIT 20</pre>
   <small class="art">📘 Source: hellointerview.com system design lesson, "Design a News Aggregator like Google News" · redis.io command pages for ZADD, ZRANGE, ZREMRANGEBYRANK, EXPIRE, ZREVRANGE, ZREVRANGEBYSCORE and the sorted-set data type · github.com/ulid/spec</small>
 </section>
 
+<section class="card" id="sd-writes-core" data-topic="Scaling Writes" data-course="hi-sd" data-lesson="scaling-writes">
+  <h2 class="cap"><b>✍️ Scaling Writes ①: The Challenge · Vertical Scaling and Database Choices · Sharding and Partitioning</b></h2>
+  <p class="hook">Reads are the easy half of scaling: replicas and caches are well known. Writes are harder, because every write must really land on disk, and traffic arrives in bursts. Interviewers love to start small and then ask "and how does it scale?", so you need a calm, ordered answer for the write side.</p>
+  <p class="tldr">💡 Scaling writes means handling write volume once one database or server is the bottleneck: disk I/O, CPU and network all hit hard limits somewhere between hundreds and millions of writes a second. Four moves combine, cheapest first: <b>1️⃣ use the one machine better</b> (bigger hardware, the right database), <b>2️⃣ split the data across machines</b> (sharding, partitioning), <b>3️⃣ survive bursts</b> (queues, load shedding), <b>4️⃣ send fewer, bigger writes</b> (batching, aggregation). 🛒 Like a supermarket with one till: first make that till faster, then open more tills, then add a waiting area for rush hour, then let shoppers pay for many items at once. Moves 1 and 2 are on this card, 3 and 4 on the next, interview follow-ups on the third. Explained below 👇</p>
+
+  <h4>🧱 The Challenge</h4>
+  <p class="bridge">Interviews often start at modest scale, then the interviewer escalates. You already know the read-side tools. The write side is harder: bursty, high-contention writes are difficult to design around, and interviewers probe how you react to runaway growth.</p>
+  <div class="rw" role="img" aria-label="Write throughput over time: it spikes, then dips sharply in a Problems zone, then climbs again.">
+    <span>⏱️ Time 1: climbing</span><span class="t w"><i style="width:45%"></i></span><b>✅</b>
+    <span>⏱️ Time 2: spike</span><span class="t r"><i style="width:95%"></i></span><b>⚠️ Problems</b>
+    <span>⏱️ Time 3: sharp dip</span><span class="t r"><i style="width:15%"></i></span><b>⚠️ Problems</b>
+    <span>⏱️ Time 4: climbing again</span><span class="t w"><i style="width:70%"></i></span><b>✅</b>
+  </div>
+  <p class="figcap">🖼️ The picture: write throughput (the y-axis) over time (the x-axis) climbs unevenly; the "Problems" are the spike and the sharp dip, where the system struggles.</p>
+  <div class="flow"><span>🧩 Breakdowns that use this pattern:</span><span>YouTube Top K</span><span>Strava</span><span>Rate Limiter</span><span>Job Scheduler</span><span>Ad Click Aggregator</span><span>FB Post Search</span><span>Metrics Monitoring</span><span>Notification System</span><span>Flash Sale</span></div>
+  <p class="ana">🛒 A supermarket that was fine on a quiet Tuesday. On Black Friday the tills jam, then half the shoppers leave, then the queue returns. The interviewer is asking: what's your plan for the rush?</p>
+
+  <h4>🪜 The Solution</h4>
+  <p class="bridge">Write scaling isn't only about more hardware; architectural choices matter too. Four strategies combine to scale beyond a single unoptimized database or server:</p>
+  <div class="grid2">
+    <div class="k-blue"><b>1️⃣ Vertical scaling and database choices</b><div class="chk">Use one machine as well as it can be used</div></div>
+    <div class="k-purple"><b>2️⃣ Sharding and partitioning</b><div class="chk">Split the writes across machines</div></div>
+    <div class="k-amber"><b>3️⃣ Handling bursts with queues and load shedding</b><div class="chk">Absorb or drop the spikes</div></div>
+    <div class="k-green"><b>4️⃣ Batching and hierarchical aggregation</b><div class="chk">Make each write carry more</div></div>
+  </div>
+  <p class="figcap">🖼️ Start by staying inside a single-server, single-database design, and exhaust that before adding machines.</p>
+  <p class="ana">🛒 Faster till → more tills → a waiting area → "scan 20 items at once". Always try the cheapest first.</p>
+
+  <h4>🖥️ Vertical Scaling and Write Optimization</h4>
+  <p class="bridge">First exhaust the hardware you already have. This shows the interviewer you aren't over-engineering too early.</p>
+
+  <h5>⬆️ Vertical Scaling</h5>
+  <p class="bridge">Writes are bottlenecked by disk I/O, CPU or network bandwidth. Before adding machines, confirm you're really hitting one of those limits with back-of-envelope math.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🧮 Two questions to answer first: what write throughput do you actually need, and does it fit your current hardware?</b>Numbers for both are in <a href="#sd-num-hw">Numbers to Know</a>.</li>
+    <li><b class="hd">💪 Candidates often underestimate modern hardware</b>Machines with 200+ cores and 10-gigabit network cards are common.</li>
+  </ul>
+  <div class="rem"><b>💡 Tip</b> Staff+ candidates often point out that modern hardware alone solves part of the scaling challenge. But many interviewers deliberately test non-vertical scaling and will keep raising the bar: make the hardware case, but don't argue with an unreceptive interviewer.</div>
+  <p class="ana">🛒 Before opening a second shop, check the first one is using all its tills, staff and floor space.</p>
+
+  <h5>🗄️ Database Choices</h5>
+  <p class="bridge">Check that your data store fits your actual read/write mix. A write-heavy system can drop read-oriented features.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🐘 Example: Cassandra writes at 10,000+ writes per second on modest hardware, against about 1,000 for a comparable relational database</b>Why: Cassandra appends to a commit log instead of updating data in place, so it skips in-place updates and expensive disk seeks (<button type="button" class="gl-link" data-g="lsm">LSM tree</button>). <span class="aws">☁️ AWS Keyspaces</span></li>
+    <li><b class="hd">⚖️ The price: reads get slower</b>A read may have to look in several files and merge them.</li>
+  </ul>
+  <div class="warn"><b>⚠️ Write vs. Read Tension</b> Optimizing writes usually degrades reads, and the other way round. Find your actual bottleneck and optimize for that. Different parts of the system may need different approaches.</div>
+  <p class="bridge">Three more database families to name, each built for a write shape:</p>
+  <div class="grid3">
+    <div class="k-blue"><b>⏱️ Time-series databases</b><div class="chk">InfluxDB, TimescaleDB</div><div class="chk">Built for high-volume, sequential, timestamped writes</div><div class="chk">Delta encoding for storage efficiency</div></div>
+    <div class="k-purple"><b>📜 Log-structured databases</b><div class="chk">LevelDB</div><div class="chk">Append, rather than update in place</div></div>
+    <div class="k-green"><b>📊 Column stores</b><div class="chk">ClickHouse</div><div class="chk">Efficient batched writes for analytics</div></div>
+  </div>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🎯 Key insight: only architect around a specific database if the write volume is genuinely significant</b>"A big if": below that volume, your usual database is fine.</li>
+    <li><b class="hd">🔧 Other write optimizations: switch off expensive features, tune the log, trim indexes</b>
+      <br>1️⃣ Disable foreign-key constraints, complex triggers and full-text indexing during high-write periods.
+      <br>2️⃣ Tune the <button type="button" class="gl-link" data-g="wal">write-ahead log</button>, for example Postgres batching transactions before it flushes.
+      <br>3️⃣ Reduce index overhead: fewer indexes means faster writes and slower reads.</li>
+  </ul>
+  <div class="rem"><b>💡 Tip</b> Name specific database choices and their trade-offs, not just "use a faster database". For example: Cassandra's append-only model versus MySQL's B-tree updates, or when a time-series database fits metrics collection. Explaining <i>why</i> a choice helps is what shows real understanding.</div>
+  <p class="ana">🛒 A till built only for scanning (writes) versus one built for answering questions (reads). A shop that mostly scans buys the scanning till and accepts slower answers.</p>
+
+  <h4>↔️ Sharding and Partitioning</h4>
+  <p class="bridge">When hardware and database tuning are used up, go horizontal. If one server handles 1,000 writes per second, ten servers <b>should</b> handle 10,000 (a big "should", as the next parts show). The extra servers are <b>shards</b>, and the application often sees them as one logical database. Details of the technique are in <a href="#sd-shard-what">Sharding ①</a>.</p>
+
+  <h5>🧩 Horizontal Sharding</h5>
+  <p class="bridge">Redis Cluster is the example: each key is hashed (a simple CRC function) to a <b>slot number</b>, and slots are assigned to cluster nodes. Clients track which server owns which slot and route each write there. <span class="aws">☁️ AWS ElastiCache</span> For hash slots see <button type="button" class="gl-link" data-g="hashslot">hash slots</button>.</p>
+  <div class="vflow" role="img" aria-label="Write to X goes to a hash function that turns the key into a slot number, then to the slot map (slot 0 to server B, slot 1 to C, slot 2 to F, slot 3 to A), then to the owning server in the Redis cluster. The slot map and cluster sync periodically.">
+    <div class="bx">✍️ Write to X</div><div class="ar">⬇️ ① the client hashes the key</div>
+    <div class="bx">🔢 Hash function<small>turns the input key into a slot number</small></div><div class="ar">⬇️ ② look the slot up</div>
+    <div class="bx">🗺️ Slot map<small>slot 0 → B · slot 1 → C · slot 2 → F · slot 3 → A · …</small></div><div class="ar">⬇️ ③ send the write to that server</div>
+    <div class="bx">🧰 Redis Cluster: 🖥️ node · 🖥️ node · 🖥️ node · …</div><div class="ar">🔄 "Period sync": the slot map and the cluster are synced regularly</div>
+  </div>
+  <div class="info"><b>ℹ️ Note</b> Read the cluster's nodes as different servers: the slot map above hands slots to B, C, F and A. The same idea works with <a href="#sd-ch-ring">consistent hashing</a> choosing the target server instead of a slot map.</div>
+  <p class="ana">📮 A sorting office. The postcode (hash) gives a pigeonhole number (slot); a chart tells you which clerk owns that pigeonhole. Clerks can change, pigeonholes never do.</p>
+
+  <h5>🔑 Selecting a Good Partitioning Key</h5>
+  <p class="bridge">Interviewers expect more than the word "sharding": say how you pick the partitioning key. A good key, such as a hash of the user ID, spreads data evenly and gives you the full multiplier from adding shards.</p>
+  <div class="rem"><b>💡 Tip</b> A good key gives clients a straightforward routing path, but interviewers often probe the mechanics. Be comfortable with <a href="#sd-ch-ring">consistent hashing</a>, virtual nodes and slot assignment.</div>
+  <p class="bridge">❌ A bad key: partition by country instead of hashing the user ID, and the China shard is overloaded while the New Zealand shard sits idle.</p>
+  <div class="pkc" role="img" aria-label="Partitioning by state. Good key, hash of user ID: three user ranges all below the server capacity line. Bad key, country: China far above capacity, New Zealand far below.">
+    <div><b class="h pk-okh">✅ Good key: hash(user_id)</b>
+      <div class="pk-r pk-g"><span>👥 users 1xx–2xx</span><span class="pk-t"><i style="width:52%"></i></span></div>
+      <div class="pk-r pk-g"><span>👥 users 3xx–4xx</span><span class="pk-t"><i style="width:56%"></i></span></div>
+      <div class="pk-r pk-g"><span>👥 users 5xx–6xx</span><span class="pk-t"><i style="width:50%"></i></span></div></div>
+    <div><b class="h pk-noh">❌ Bad key: country</b>
+      <div class="pk-r pk-x"><span>🇨🇳 China</span><span class="pk-t"><i style="width:100%"></i></span></div>
+      <div class="pk-r pk-s"><span>🇳🇿 New Zealand</span><span class="pk-t"><i style="width:3%"></i></span></div>
+      <div class="pk-cap">┆ = server capacity · China runs far past it</div></div>
+  </div>
+  <p class="figcap">🖼️ Writes per shard against server capacity. "Flat is good": a good key minimizes the variance in writes per shard.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⭐ Principle: minimize the variance in writes per shard</b>Hash a primary identifier such as <code>userId</code> or <code>postId</code>. There are only a few good candidate keys.</li>
+    <li><b class="hd">📖 Also consider your read patterns</b>Spreading writes evenly is no win if every read has to hit every shard: that creates its own overhead (fan-out reads).</li>
+    <li><b class="hd">🎤 For your busiest data, talk the physical layout through with the interviewer</b>Ask "how many shards does this request hit?" and "how often does this happen?" to spot bottlenecks.</li>
+  </ul>
+  <p class="ana">🛒 Five tills: send shoppers by the hash of their loyalty-card number and every line is short. Send them by city and the whole capital queues at one till.</p>
+
+  <h5>🗂️ Vertical Partitioning</h5>
+  <p class="bridge">📖 <b>What it is.</b> Horizontal sharding splits rows; vertical partitioning splits <b>columns</b>: separate the data by access pattern and scaling needs instead of keeping one monolithic table.</p>
+  <p class="bridge">❌ <b>Problem first.</b> A social media post in one table: content writes, constant engagement-metric updates and heavy analytics scans all interfere with each other.</p>
+<pre>TABLE posts (
+    id BIGINT PRIMARY KEY,
+    user_id BIGINT,
+    content TEXT,
+    media_urls TEXT[],
+    created_at TIMESTAMP,
+    like_count INTEGER,
+    comment_count INTEGER,
+    share_count INTEGER,
+    view_count INTEGER,
+    last_updated TIMESTAMP
+);</pre>
+  <p class="bridge">✅ <b>The fix:</b> split it into three specialized tables.</p>
+<pre>-- Core post content (write-once, read-many)
+TABLE post_content (
+    post_id BIGINT PRIMARY KEY,
+    user_id BIGINT,
+    content TEXT,
+    media_urls TEXT[],
+    created_at TIMESTAMP
+);
+
+-- Engagement metrics (high-frequency writes)
+TABLE post_metrics (
+    post_id BIGINT PRIMARY KEY,
+    like_count INTEGER DEFAULT 0,
+    comment_count INTEGER DEFAULT 0,
+    share_count INTEGER DEFAULT 0,
+    view_count INTEGER DEFAULT 0,
+    last_updated TIMESTAMP
+);
+
+-- Analytics data (append-only, time-series)
+TABLE post_analytics (
+    post_id BIGINT,
+    event_type VARCHAR(50),
+    timestamp TIMESTAMP,
+    user_id BIGINT,
+    metadata JSONB
+);</pre>
+  <p class="bridge">Three tables, so each can move to a database instance optimized for its pattern:</p>
+  <div class="grid3">
+    <div class="k-blue"><b>📄 post_content</b><div class="chk">B-tree indexes, optimized for reads</div></div>
+    <div class="k-red"><b>🔥 post_metrics</b><div class="chk">In-memory storage or specialized counters for high-frequency updates</div></div>
+    <div class="k-amber"><b>📈 post_analytics</b><div class="chk">Time-series storage or column-oriented compression</div></div>
+  </div>
+  <div class="rem"><b>⭐ Takeaway</b> The data-modeling challenge is as much logical thinking as physical placement.</div>
+  <p class="ana">🛒 One giant notebook for the shop's recipes, till counts and CCTV logs. Split it into three notebooks, and each can sit in the place that suits it: shelf, till drawer, filing cabinet.</p>
+  <p class="bridge">🔚 One machine used well, then data split by rows (shards) and by columns (vertical partitions). The next card is for when the traffic is spiky even so.</p>
+</section>
+
+<section class="card" id="sd-writes-bursts" data-topic="Scaling Writes" data-course="hi-sd" data-lesson="scaling-writes">
+  <h2 class="cap"><b>✍️ Scaling Writes ②: Handling Bursts with Queues and Load Shedding · Batching and Hierarchical Aggregation</b></h2>
+  <p class="hook">Sharding gets you most of the way, but real traffic comes in waves: Black Friday, New Year's Eve, a viral post. A system sized for the peak sits idle the rest of the year; one sized for the average falls over at the peak. This card is about surviving the wave without paying for it all year.</p>
+  <p class="tldr">💡 Two ways to take a burst: <b>buffer</b> the writes in a queue so the database works at a steady pace, or <b>shed</b> the least useful writes so the important ones still succeed. Then make each write cheaper: <b>batch</b> many writes into one, and <b>aggregate</b> in stages (many events → a few counts) so the database sees far fewer, bigger writes. 🚰 Like a bathtub: the queue is a bigger tub, shedding is the overflow pipe, batching is a bigger bucket, aggregation is merging streams before they reach the tap. Explained below 👇</p>
+
+  <h4>🌊 Handling Bursts with Queues and Load Shedding</h4>
+  <p class="bridge">Sharding and partitioning get you about 80% of the way, but real traffic bursts. If your peak needs <b>4×</b> the capacity of normal traffic, you sit at <b>25% utilization</b> the rest of the time. Autoscaling helps, but it isn't instant, and rescaling a database can cause downtime or reduced throughput. So two options: <b>(a) buffer</b> the writes, or <b>(b) shed</b> writes in an acceptable way.</p>
+
+  <h5>📬 Write Queues for Burst Handling</h5>
+  <p class="bridge">📖 <b>What it is.</b> Put a queue (Kafka or SQS) between the app server and the database, so <b>accepting</b> a write is separate from <b>processing</b> it. <span class="aws">☁️ AWS SQS</span> <span class="aws">☁️ AWS MSK</span> Step through it ▶️</p>
+  <div class="seq" data-seq="write-queue"></div>
+  <p class="figcap">🖼️ The picture: App Server → Write Queue → Worker → Database, with a dashed "Check Completion" path from the app server to the database.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">✅ Benefit: the queue absorbs the spike and the database works at a steady rate</b>A burst becomes a short line instead of an outage.</li>
+    <li><b class="hd">⚠️ Risk: queues are temporary</b>If writes arrive faster than the worker drains them, the backlog grows without limit, and delays keep compounding even after you scale the database. Until the backlog drains, users are still waiting on their writes.</li>
+    <li><b class="hd">🧭 Decide upfront how much delay and inconsistency the system can accept</b>Queues suit systems where some delay is fine. Used where it isn't, they break functional or non-functional requirements.</li>
+  </ul>
+  <div class="warn"><b>⚠️ Watch out</b> Queues are powerful but often mask an underlying capacity problem. Use them for genuinely short-lived bursts, not to patch a database that can't handle the steady-state load.</div>
+  <p class="ana">🚰 A bathtub with the tap running faster than the drain. A big tub saves you for a short burst. If the tap stays faster than the drain, the tub overflows however big it is.</p>
+
+  <h5>🪫 Load Shedding Strategies</h5>
+  <p class="bridge">📖 <b>What it is.</b> When overwhelmed, selectively reject the less important writes instead of failing everything (<button type="button" class="gl-link" data-g="loadshed">load shedding</button>). The example: Strava or Uber location updates. If you're overloaded, drop one, because a fresher one arrives in a few seconds anyway.</p>
+  <div class="seq" data-seq="load-shed"></div>
+  <p class="figcap">🖼️ The picture: User → Report Location → "Load Shed?" decision. More than 15 s since the last update → save it in the location database. Less than 15 s → dropped (✖).</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🎯 The general pattern: drop the least useful writes under overload</b>Uber drops near-duplicate location pings. An analytics system might drop impressions to protect click processing.</li>
+    <li><b class="hd">🎤 In interviews, call them "release valves"</b>They turn a bad situation (overload) into managed degradation instead of full system failure.</li>
+  </ul>
+  <p class="ana">🚰 The overflow pipe on the bath: some water is lost, but the bathroom stays dry.</p>
+
+  <h4>📦 Batching and Hierarchical Aggregation</h4>
+  <p class="bridge">Another angle: instead of accepting writes as they come, restructure them to cut per-write overhead (network round trips, transaction setup, index updates). Most databases process a batch more efficiently than the same number of single writes.</p>
+
+  <h5>🧺 Batching</h5>
+  <p class="bridge">📖 <b>What it is.</b> Group several writes together so the overhead is paid once (<button type="button" class="gl-link" data-g="writebatch">write batching</button>). It can happen at three layers: the application, an intermediate process, or the database.</p>
+  <div class="grid3">
+    <div class="k-blue"><b>1️⃣ Application layer</b><div class="chk">Clients batch before sending to the database</div></div>
+    <div class="k-purple"><b>2️⃣ Intermediate processing</b><div class="chk">A batcher in the middle turns many events into few writes</div></div>
+    <div class="k-red"><b>3️⃣ Database layer</b><div class="chk">Tune how often the database flushes to disk</div></div>
+  </div>
+
+  <p class="bridge"><b>1️⃣ Application layer.</b> Two cases:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">✅ Safe when the application is not the system of record</b>Example: the app reads from Kafka and batches before the database write. A crash just means re-reading Kafka, so no data is lost.</li>
+    <li><b class="hd">⚠️ Risky when the application is the source of truth</b>If it crashes before a batch is confirmed committed, the data is lost. Not every application can tolerate that.</li>
+  </ul>
+
+  <p class="bridge"><b>2️⃣ Intermediate processing.</b> 💻 <b>Example.</b> A "Like" counter with a batcher in the middle:</p>
+  <div class="vflow" role="img" aria-label="Kafka Like events (UserA liked Post4, UserB liked Post5, UserC liked Post4) go to a Like Batcher, which emits Kafka Like Count events (Post4 plus 2 likes, Post5 plus 1 like) to the Likes database.">
+    <div class="bx">📨 Kafka "Like" events<small>UserA liked Post4 · UserB liked Post5 · UserC liked Post4</small></div><div class="ar">⬇️</div>
+    <div class="bx">🧺 Like Batcher<small>tallies per-post deltas</small></div><div class="ar">⬇️</div>
+    <div class="bx">📨 Kafka "Like Count" events<small>Post4 +2 likes · Post5 +1 likes</small></div><div class="ar">⬇️</div>
+    <div class="bx">🗄️ Likes DB</div>
+  </div>
+  <p class="figcap">🖼️ 100 individual like events in a 1-minute window can collapse into a <b>single</b> database write per post.</p>
+  <div class="rem"><b>💡 Tip</b> Staff-level candidates should question whether batching actually helps. If most posts get only about 1 like per hour, a 1-minute batch window gives no real benefit. Check that batching is paying off.</div>
+
+  <p class="bridge"><b>3️⃣ Database layer.</b></p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚙️ Most databases let you tune how often they flush to disk</b>Redis, for instance, flushes every 100 ms by default, so 1,000 writes in a window may only reach disk 100 ms after the last one.</li>
+  </ul>
+  <div class="warn"><b>⚠️ Watch out</b> Tuning flush behaviour has some elegance, but it's a "big hammer" solution. Reserve it for extreme cases.</div>
+  <p class="ana">🚰 Instead of carrying water one cup at a time, carry a bucket. The walk to the tap costs the same; the bucket carries more.</p>
+
+  <h5>🏗️ Hierarchical Aggregation</h5>
+  <p class="bridge">📖 <b>What it is.</b> For very high-volume data (analytics, streaming), store <b>aggregated views</b> instead of individual events, built step by step in stages that cut the volume at every step (<button type="button" class="gl-link" data-g="hieragg">hierarchical aggregation</button>).</p>
+  <p class="bridge">❌ <b>Problem first.</b> Live video comments and likes: every viewer's event has to reach every other viewer, so it's all-to-all, and it all runs through one overwhelmed app.</p>
+  <div class="vflow" role="img" aria-label="Fan-in and fan-out: users A to D send Like and Comment into one App, the last 1 second of likes and comments flows into the App, a red Help me arrow points at the App, and the App fans out to users A to D.">
+    <div class="bx">👥 Users A · B · C · D · … <small>fan-in: every viewer writes Like / Comment</small></div><div class="ar">⬇️</div>
+    <div class="bx">🖥️ One App <small>🆘 "Help me!"</small></div><div class="ar">⬇️ "last 1 second of likes and comments"</div>
+    <div class="bx">👥 Users A · B · C · D · … <small>fan-out: every viewer needs the update</small></div>
+  </div>
+  <p class="figcap">🖼️ Millions of viewers writing, all needing updates, through one node.</p>
+  <p class="bridge">✅ <b>Step 1: fan out through broadcast nodes.</b> Viewers only need the same, eventually consistent view, so don't write to each one. Assign viewers to <b>broadcast nodes</b> with consistent hashing (<a href="#sd-ch-ring">Consistent Hashing</a>). Writes go from N viewers down to M broadcast nodes.</p>
+  <div class="vflow" role="img" aria-label="Users A to D send Like and Comment to a Root Processor, which feeds Broadcast Node 1 and Broadcast Node 2, each serving its own subset of users.">
+    <div class="bx">👥 Users: Like / Comment</div><div class="ar">⬇️</div>
+    <div class="bx">🌳 Root Processor</div><div class="ar">⬇️ "last 1 second of likes and comments"</div>
+    <div class="bx">📡 Broadcast Node 1 · 📡 Broadcast Node 2 <small>each serves its own subset of users</small></div>
+  </div>
+  <p class="bridge">🧩 <b>Step 2: the root still receives everything.</b> Solve that the same way, with <b>write processors</b> in front of it. Step through the whole pipeline ▶️</p>
+  <div class="seq" data-seq="hier-agg"></div>
+  <p class="figcap">🖼️ The picture: Users → Write Processors 1/2/3 (chosen by comment ID) → Root Processor → Broadcast Nodes 1/2 → Users.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">✅ Benefit: aggregate upstream and fan out downstream, and each node's write load drops a lot</b>Write processors collapse events over a window; broadcast nodes spread the delivery.</li>
+    <li><b class="hd">⚠️ Issue: more hops mean more latency</b>Every extra stage adds delay. Only add stages the volume forces on you.</li>
+  </ul>
+  <p class="ana">🚰 A river system. Streams merge into bigger streams on the way to the sea (aggregation), then a delta splits the water out to many channels (fan-out). Nothing tries to pour a whole river through one tap.</p>
+  <p class="bridge">🔚 Queues and shedding handle the wave; batching and aggregation make each write carry more. The next card is how to bring all this into an interview, and the follow-ups to expect.</p>
+</section>
+
+<section class="card" id="sd-writes-deep" data-topic="Scaling Writes" data-course="hi-sd" data-lesson="scaling-writes">
+  <h2 class="cap"><b>✍️ Scaling Writes ③: When to Use in Interviews · Common Deep Dives · Conclusion</b></h2>
+  <p class="hook">Knowing the four moves is half the job. The other half is when to bring them up, when to leave them out, and the two follow-up questions interviewers ask almost every time: "how do you add shards without downtime?" and "what if one key is too hot for a single shard?"</p>
+  <p class="tldr">💡 Spot the write bottleneck early with quick math, flag it for a deep dive, and fix it with the cheapest move that works. Don't invent a scaling problem that isn't there. Two deep dives: <b>resharding</b> (copy gradually, writing to both old and new places meanwhile) and <b>hot keys</b> (split one key into many sub-keys, always or only when it turns hot). 🛒 Like opening more tills: do it gradually while shoppers keep paying, and give the one celebrity shopper several tills of their own. Explained below 👇</p>
+
+  <h4>🎤 When to Use in Interviews</h4>
+  <p class="bridge">Be proactive: identify write bottlenecks yourself, check them with back-of-envelope math, and propose solutions as deep dives instead of waiting to be asked.</p>
+  <div class="rem"><b>🎤 Say it</b> Two lines of a strong candidate:
+    <br>1️⃣ "Quick math says writes will be the bottleneck here. I'll flag it and come back to it in a deep dive."
+    <br>2️⃣ "I'd partition the database by user ID to spread load evenly. A single heavy-posting user would still need queueing or rate limiting."</div>
+  <p class="bridge">📋 <b>Common interview scenarios</b> (four):</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">📷 Instagram / social media</b>Shard by user ID for posts, vertically partition by data type (profiles, posts, analytics), and use hierarchical storage for older posts.</li>
+    <li><b class="hd">📰 News feeds</b>Balance the write volume of celebrity posts (fan-out to millions of followers) against the feed read volume.</li>
+    <li><b class="hd">🔎 Search applications</b>Write-heavy with a lot of preprocessing: partitioning and batching are key.</li>
+    <li><b class="hd">💬 Live comments</b>Hierarchical aggregation avoids the all-to-all fan problem among millions of viewers.</li>
+  </ul>
+  <p class="ana">🛒 A good shop manager checks the till counts before buying a second shop, and says so out loud.</p>
+
+  <h4>🚫 When NOT to Use in Interviews</h4>
+  <p class="bridge">Don't apply write-scaling strategies where there's no real scaling need. Validate with quick math first.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Every strategy has a cost; show you know it before you propose it</b>
+      <br>⚠️ Queues add eventual consistency and delay.
+      <br>⚠️ Partitioning can compromise the read path.
+      <br>⚠️ Batching adds latency and moving parts.</li>
+    <li><b class="hd">❌ The worst case is inventing a problem that didn't exist</b>A design with a queue, shards and aggregation for 50 writes per second looks like you can't size a system.</li>
+  </ul>
+  <p class="ana">🛒 Hiring ten extra cashiers for a shop with three customers a day.</p>
+
+  <h4>🔄 "How do you handle resharding when you need to add more shards?"</h4>
+  <p class="bridge">The classic operational challenge: going from 8 to 16 shards without downtime.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">❌ Naive approach: take the system offline and rehash everything</b>For a large dataset that means hours of downtime.</li>
+    <li><b class="hd">✅ Production approach: migrate gradually, with dual writes</b>During the migration, write to both the old and the new shard location (<button type="button" class="gl-link" data-g="dualwrite">dual writes</button>), and read preferring the new shard.</li>
+  </ul>
+  <div class="seq" data-seq="reshard"></div>
+  <div class="warn"><b>⚠️ Watch out</b> The dual-write phase is what prevents data loss during migration: write to both old and new shards, but read with preference for the new one. That lets you migrate gradually while the system stays available.</div>
+  <p class="ana">🛒 Moving the shop's stock to a new warehouse while selling: put each new delivery on both shelves, move the old stock in the quiet hours, and check the new shelf first when a customer asks.</p>
+
+  <h4>🔥 "What happens when you have a hot key that's too popular for even a single shard?"</h4>
+  <p class="bridge">❌ <b>Problem first.</b> Even with a good key, one shard can get disproportionate traffic: a viral tweet at <b>100,000 likes per second</b> is too much even for a dedicated shard. Two main approaches (<button type="button" class="gl-link" data-g="hotkey">hot key</button>):</p>
+
+  <h5>1️⃣ Split All Keys</h5>
+  <p class="bridge">📖 <b>What it is.</b> Split <b>every</b> key into a fixed number <code>k</code> of sub-keys: a blunt but simple fix. <code>post1Likes</code> becomes <code>post1Likes-0</code>, <code>post1Likes-1</code>, <code>post1Likes-2</code>, … <code>post1Likes-(k-1)</code>. Per-shard write volume drops by <code>k</code>×.</p>
+  <div class="vflow" role="img" aria-label="Key split: Post1Likes is split into Post1Likes-0, Post1Likes-1 and Post1Likes-2.">
+    <div class="bx">🔑 Post1Likes</div><div class="ar">⬇️ split</div>
+    <div class="bx">🔑 Post1Likes-0 · 🔑 Post1Likes-1 · 🔑 Post1Likes-2 · …</div>
+  </div>
+  <p class="bridge">⚖️ <b>Trade-off.</b> If you propose splitting, name its issues too: it fixes the hot shard, but causes three things to watch.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: <code>k</code> times as many stored values</b>One logical counter becomes <code>k</code> separate sub-counters. That is not <code>k</code> copies of the same data; it's <code>k</code> distinct values that have to be summed later, which is where the "<code>k</code>× more" comes from.</li>
+    <li><b class="hd">⚠️ Issue 2: reads multiply by <code>k</code></b>To get a total you read <code>postId-0</code> through <code>postId-(k-1)</code> and add them up.</li>
+    <li><b class="hd">✅ Still worth it when a small <code>k</code> brings the load back within capacity</b></li>
+  </ul>
+  <p class="ana">🛒 One celebrity shopper with a trolley of 100,000 items. Split the trolley across k tills, but now the receipt has k parts that you add up at the end.</p>
+
+  <h5>2️⃣ Split Hot Keys Dynamically</h5>
+  <p class="bridge">📖 <b>What it is.</b> Split only the keys that are detected as hot, when they turn hot. A viral tweet might go into 100 sub-keys at about 1,000 likes per second each, and you aggregate on read.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🧮 Works only for metrics you can aggregate</b>Likes, views, counts, balances. Not for data that must stay atomic (user profiles), which rarely sees this write pressure anyway.</li>
+    <li><b class="hd">🤝 Readers and writers must agree on which keys are currently split</b>Otherwise reads miss data in sub-keys nobody checked. Two solutions:
+      <br>1️⃣ <b>Readers always check all sub-keys.</b> The same read amplification as "split all keys", but simple. Writers can detect hotness locally and conditionally write to sub-keys.
+      <br>2️⃣ <b>Writers announce the split to readers before doing it.</b> More efficient (no wasted reads on splits that don't exist), but more complex: all readers must acknowledge first.</li>
+  </ul>
+  <div class="rem"><b>💡 Tip</b> Most production systems favour "readers always check all sub-keys": it's simpler, and the overhead is small next to the gain from handling hot keys properly. Don't over-engineer this in an interview.</div>
+  <p class="ana">🛒 The celebrity shopper is only given extra tills when they arrive. Everyone at the exit just checks all of that shopper's tills, instead of waiting for an announcement.</p>
+
+  <h4>🏁 Conclusion</h4>
+  <p class="bridge">Write scaling rests on four strategies working together. Good interviews apply them where genuinely needed rather than overcomplicating.</p>
+  <div class="grid2">
+    <div class="k-blue"><b>1️⃣ Vertical scaling and database choice</b></div>
+    <div class="k-purple"><b>2️⃣ Sharding and partitioning</b></div>
+    <div class="k-amber"><b>3️⃣ Queues and load shedding</b></div>
+    <div class="k-green"><b>4️⃣ Batching and hierarchical aggregation</b></div>
+  </div>
+  <p class="bridge">Five things to take away:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🧮 Validate the scaling need with quick math before applying any strategy</b></li>
+    <li><b class="hd">⭐ Sharding and partitioning is usually the best starting point</b>High leverage, and broadly expected.</li>
+    <li><b class="hd">📈 For high-volume analytics or numeric data, batching plus hierarchical aggregation can give 5–10× gains</b></li>
+    <li><b class="hd">📬 Queues and load shedding fit when the requirements tolerate async processing or dropped requests</b></li>
+    <li><b class="hd">🎯 Core principle: reduce the throughput per component</b>Whether by shards, queue smoothing, or batching into bulk operations.</li>
+  </ul>
+  <div class="rem"><b>🎤 Say it</b> "I'll estimate the write rate first and check whether one primary can take it. If not, I'd shard by user ID so load spreads evenly, and use a queue to absorb the New Year's spike. For counters like likes I'd batch and aggregate, and I'd split a hot key into sub-keys if one post goes viral. Each of these adds delay or read cost, so I'd only add them where the numbers force me."</div>
+  <p class="bridge">🔚 Check the numbers, split the data, smooth the spikes, send fewer bigger writes, and always say what each move costs.</p>
+  <div class="learned">
+    <h4>🧠 Live Insights</h4>
+    <h5>🗄️ Choosing the database</h5>
+    <ul><li>Interviewers sometimes still default to "NoSQL for scale" or push back on a specific database choice. Candidates report being marked down for confidently proposing one without discussing the trade-offs, so lead with the trade-off, not the product name. The site's own team agrees that this outdated mindset predates 2020.</li>
+    <li>Redis should be treated as volatile. Persistence isn't something to rely on at real scale; rebuild the data reliably from something like Kafka events. The team agrees, and says they've made the mistake of relying on Redis persistence.</li></ul>
+    <h5>🔑 Splitting keys in practice</h5>
+    <ul><li>Key splitting is usually done in application code, because it's system-specific; there's no generic off-the-shelf solution. One approach is an external service or config that tracks shard-key ranges and routes data.</li>
+    <li>Announcing splits: the team favours readers checking several keys directly, so writers can track local statistics and infer hotness. A dedicated "split keys" lookup table that readers cache adds its own load and race conditions. An election protocol (for example via ZooKeeper) is more efficient but generally overkill. Hot keys are necessarily rare.</li>
+    <li>Why storage grows <code>k</code>×: one logical value (one counter) becomes <code>k</code> distinct stored values, for example 3 integers on 3 shards, which you must aggregate later. Writing to <code>k</code> keys for one logical input also means reading <code>k</code> keys on every lookup.</li></ul>
+    <h5>📬 Queues, autoscaling and buffering</h5>
+    <ul><li>Autoscaled workers behind a queue (scale consumers by queue size) are a good pattern and help with the unbounded-backlog problem. Scaling the database itself is riskier, because it means reshuffling data, which can make things worse for a while.</li>
+    <li>Before sharding, buffering writes through a queue to a single database (if eventual consistency is acceptable) can avoid the cross-shard query overhead entirely.</li>
+    <li>Predictable big events (Black Friday, a Super Bowl) call for capacity planning: pre-provision ahead of time. Some companies also over-provision one region to absorb a disaster failover from another.</li></ul>
+    <h5>🪫 When to start shedding load</h5>
+    <ul><li>Watch the database's own backpressure signals: write latency (p95/p99), lock waits, replication lag, write-ahead-log and checkpoint pressure, dirty-page backlog, disk I/O saturation, connection-pool saturation, slow-query counts.</li>
+    <li>One concrete example rule: flip an "overload" flag when commit latency reaches 2× its baseline, replication lag exceeds the target, and I/O utilization stays above 85% for a minute. Use hysteresis (a longer, calmer period) before clearing the flag, so it doesn't flap.</li></ul>
+    <h5>🧩 CQRS and write scaling</h5>
+    <ul><li><button type="button" class="gl-link" data-g="cqrs">CQRS</button> is an architectural separation, not itself a scaling strategy. It lets the read and write models scale independently (for example Cassandra for writes, a cache or read replica for reads), but sharding, queues and batching are still needed on each side. Mention it only if the system clearly warrants it.</li></ul>
+  </div>
+</section>
+
+
 </div>
 <div id="mapview" hidden>
 <section class="card map-card" id="sd-aws-map">
@@ -8658,7 +9010,7 @@ const COURSES = {
         { n: '04', id: 'scaling-reads', title: 'Scaling Reads', lessons: [
           ['review-bitly', 'Review: Bitly'], ['scaling-reads', 'Scaling Reads'], ['postgres', 'PostgreSQL'], ['redis', 'Redis'],
           ['news-aggregator', 'News Aggregator']] },
-        { n: '05', id: 'scaling-writes', title: 'Scaling Writes' },
+        { n: '05', id: 'scaling-writes', title: 'Scaling Writes', lessons: [['scaling-writes', 'Scaling Writes']] },
         { n: '06', id: 'real-time-updates', title: 'Real-time Updates' },
         { n: '07', id: 'dealing-with-contention', title: 'Dealing with Contention' },
         { n: '08', id: 'multi-step-processes', title: 'Multi-step Processes' },
@@ -9298,6 +9650,7 @@ document.querySelectorAll('.term').forEach(t => {
     cacheaside: /cache-aside/i, readthrough: /read-through/i, writethrough: /write-through/i, writebehind: /write-behind|write-back/i, writearound: /write-around/i,
     rss: /\bRSS(?: feeds?)?\b/, ulid: /\bULIDs?\b|UUID ?v7/, scrape: /web scrap(?:ing|ers?|e)/i,
     lru: /LRU/, lfu: /LFU/, ttl: /TTLs?/, stampede: /cache stampedes?|request coalescing|single flight/i, hotkey: /hot keys?/i, invalidation: /(?:cache )?invalidat(?:e|es|ed|ion|ing)/i, fanout: /fan-?out[ -]on[ -](?:write|read)/i, serial: /(?:\(de\)|de)?seriali[sz](?:ation|e[ds]?|ing)/i,
+    resharding: /resharding/i, dualwrite: /dual[- ]writes?/i, writebatch: /write batching|batching writes/i, hieragg: /hierarchical aggregation/i
   }
   const ids = new Set(GLOSSARY.map(g => g.id))
   const RX = Object.entries(WORDS).filter(([id]) => ids.has(id))
