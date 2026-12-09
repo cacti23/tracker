@@ -8563,6 +8563,7 @@ LIMIT 20</pre>
   <ul class="lines roomy heads">
     <li><b class="hd">🧮 Two questions to answer first: what write throughput do you actually need, and does it fit your current hardware?</b>Numbers for both are in <a href="#sd-num-hw">Numbers to Know</a>.</li>
     <li><b class="hd">💪 Candidates often underestimate modern hardware</b>Machines with 200+ cores and 10-gigabit network cards are common.</li>
+    <li><b class="hd">📏 A few baselines to keep in your head, so you needn't look them up</b>High-end cloud instances reach 100 Gbps of network bandwidth or more; an SSD does a random read in about 0.1 ms against about 10 ms for a spinning disk. Disk IOPS and network limits depend on the instance size, so name the instance class when you quote them. Full tables: <a href="#sd-num-hw">Numbers to Know</a>.</li>
   </ul>
   <div class="rem"><b>💡 Tip</b> Staff+ candidates often point out that modern hardware alone solves part of the scaling challenge. But many interviewers deliberately test non-vertical scaling and will keep raising the bar: make the hardware case, but don't argue with an unreceptive interviewer.</div>
   <p class="ana">🛒 Before opening a second shop, check the first one is using all its tills, staff and floor space.</p>
@@ -8582,6 +8583,7 @@ LIMIT 20</pre>
   </div>
   <ul class="lines roomy heads">
     <li><b class="hd">🎯 Key insight: only architect around a specific database if the write volume is genuinely significant</b>"A big if": below that volume, your usual database is fine.</li>
+    <li><b class="hd">🧮 What "significant" means: your measured need is near what one tuned primary can sustain</b>There is no universal threshold. A well-provisioned PostgreSQL primary may handle about 5,000 simple inserts a second, but that depends on schema, indexes, transaction size and durability settings, so say "I'd benchmark it". Sustained tens of thousands of writes a second all day is where a write-optimized store or sharding becomes the honest answer. More in <a href="#sd-num-use">Numbers to Know ②</a>.</li>
     <li><b class="hd">🔧 Other write optimizations: switch off expensive features, tune the log, trim indexes</b>
       <br>1️⃣ Disable foreign-key constraints, complex triggers and full-text indexing during high-write periods.
       <br>2️⃣ Tune the <button type="button" class="gl-link" data-g="wal">write-ahead log</button>, for example Postgres batching transactions before it flushes.
@@ -8601,6 +8603,7 @@ LIMIT 20</pre>
     <div class="bx">🗺️ Slot map<small>slot 0 → B · slot 1 → C · slot 2 → F · slot 3 → A · …</small></div><div class="ar">⬇️ ③ send the write to that server</div>
     <div class="bx">🧰 Redis Cluster: 🖥️ node · 🖥️ node · 🖥️ node · …</div><div class="ar">🔄 "Period sync": the slot map and the cluster are synced regularly</div>
   </div>
+  <p class="bridge">🔢 <b>How a key becomes a slot.</b> Redis Cluster computes <code>slot = CRC16(key) mod 16,384</code>: there are exactly 16,384 slots, and each node owns a range of them. The slot of a key never changes, so adding a node means moving whole slots, never rehashing keys. CRC is chosen because it's cheap to compute and spreads keys evenly, not because it's secure.</p>
   <div class="info"><b>ℹ️ Note</b> Read the cluster's nodes as different servers: the slot map above hands slots to B, C, F and A. The same idea works with <a href="#sd-ch-ring">consistent hashing</a> choosing the target server instead of a slot map.</div>
   <p class="ana">📮 A sorting office. The postcode (hash) gives a pigeonhole number (slot); a chart tells you which clerk owns that pigeonhole. Clerks can change, pigeonholes never do.</p>
 
@@ -8676,6 +8679,7 @@ TABLE post_analytics (
     <div class="k-amber"><b>📈 post_analytics</b><div class="chk">Time-series storage or column-oriented compression</div></div>
   </div>
   <div class="rem"><b>⭐ Takeaway</b> The data-modeling challenge is as much logical thinking as physical placement.</div>
+  <div class="warn"><b>⚠️ Watch out: the three tables can now disagree</b> Once they live in different databases, one transaction can't cover all three. Deleting a post must remove its content, its metrics and its analytics. Usual answer: delete in the main store first, then publish an event (the outbox pattern or a change-data-capture feed) that the other stores consume, and accept a short window of eventual consistency. Say this out loud in an interview.</div>
   <p class="ana">🛒 One giant notebook for the shop's recipes, till counts and CCTV logs. Split it into three notebooks, and each can sit in the place that suits it: shelf, till drawer, filing cabinet.</p>
   <p class="bridge">🔚 One machine used well, then data split by rows (shards) and by columns (vertical partitions). The next card is for when the traffic is spiky even so.</p>
 </section>
@@ -8695,6 +8699,7 @@ TABLE post_analytics (
   <ul class="lines roomy heads">
     <li><b class="hd">✅ Benefit: the queue absorbs the spike and the database works at a steady rate</b>A burst becomes a short line instead of an outage.</li>
     <li><b class="hd">⚠️ Risk: queues are temporary</b>If writes arrive faster than the worker drains them, the backlog grows without limit, and delays keep compounding even after you scale the database. Until the backlog drains, users are still waiting on their writes.</li>
+    <li><b class="hd">🧯 Recovering from a backlog: add consumers, slow the producers, and keep poison messages out</b>Scale workers out (autoscale on queue depth) as far as the database can take. If it still grows, rate-limit or shed at the producer. Move messages that keep failing to a dead-letter queue so they don't block the rest.</li>
     <li><b class="hd">🧭 Decide upfront how much delay and inconsistency the system can accept</b>Queues suit systems where some delay is fine. Used where it isn't, they break functional or non-functional requirements.</li>
   </ul>
   <div class="warn"><b>⚠️ Watch out</b> Queues are powerful but often mask an underlying capacity problem. Use them for genuinely short-lived bursts, not to patch a database that can't handle the steady-state load.</div>
@@ -8706,6 +8711,7 @@ TABLE post_analytics (
   <p class="figcap">🖼️ The picture: User → Report Location → "Load Shed?" decision. More than 15 s since the last update → save it in the location database. Less than 15 s → dropped (✖).</p>
   <ul class="lines roomy heads">
     <li><b class="hd">🎯 The general pattern: drop the least useful writes under overload</b>Uber drops near-duplicate location pings. An analytics system might drop impressions to protect click processing.</li>
+    <li><b class="hd">🧠 How to decide "least useful": ask what is lost if this write disappears</b>Drop what a fresher write replaces (location pings), what is a duplicate, or what is cheap to recompute (impressions). Never drop what can't be recreated (payments, orders). Say which tier each write belongs to, and shed from the bottom tier first.</li>
     <li><b class="hd">🎤 In interviews, call them "release valves"</b>They turn a bad situation (overload) into managed degradation instead of full system failure.</li>
   </ul>
   <p class="ana">🚰 The overflow pipe on the bath: some water is lost, but the bathroom stays dry.</p>
@@ -8753,7 +8759,7 @@ TABLE post_analytics (
     <div class="bx">👥 Users A · B · C · D · … <small>fan-out: every viewer needs the update</small></div>
   </div>
   <p class="figcap">🖼️ Millions of viewers writing, all needing updates, through one node.</p>
-  <p class="bridge">✅ <b>Step 1: fan out through broadcast nodes.</b> Viewers only need the same, eventually consistent view, so don't write to each one. Assign viewers to <b>broadcast nodes</b> with consistent hashing (<a href="#sd-ch-ring">Consistent Hashing</a>). Writes go from N viewers down to M broadcast nodes.</p>
+  <p class="bridge">✅ <b>Step 1: fan out through broadcast nodes.</b> Viewers only need the same, eventually consistent view, so don't write to each one. Assign viewers to <b>broadcast nodes</b> with consistent hashing (<a href="#sd-ch-ring">Consistent Hashing</a>). Writes go from N viewers down to M broadcast nodes. Consistent hashing is the right tool here because when a broadcast node is added or removed, only a small share of viewers move to a different node, not everyone.</p>
   <div class="vflow" role="img" aria-label="Users A to D send Like and Comment to a Root Processor, which feeds Broadcast Node 1 and Broadcast Node 2, each serving its own subset of users.">
     <div class="bx">👥 Users: Like / Comment</div><div class="ar">⬇️</div>
     <div class="bx">🌳 Root Processor</div><div class="ar">⬇️ "last 1 second of likes and comments"</div>
@@ -8807,6 +8813,10 @@ TABLE post_analytics (
     <li><b class="hd">✅ Production approach: migrate gradually, with dual writes</b>During the migration, write to both the old and the new shard location (<button type="button" class="gl-link" data-g="dualwrite">dual writes</button>), and read preferring the new shard.</li>
   </ul>
   <div class="seq" data-seq="reshard"></div>
+  <p class="bridge">🏁 <b>When is the move finished?</b> Three checks before you cut over:
+    <br>1️⃣ The background copy has reached every key.
+    <br>2️⃣ A verification pass (row counts or checksums per shard) shows old and new agree.
+    <br>3️⃣ Then switch reads to the new shards only, stop writing to the old ones, and keep the old data for a rollback window before deleting it.</p>
   <div class="warn"><b>⚠️ Watch out</b> The dual-write phase is what prevents data loss during migration: write to both old and new shards, but read with preference for the new one. That lets you migrate gradually while the system stays available.</div>
   <p class="ana">🛒 Moving the shop's stock to a new warehouse while selling: put each new delivery on both shelves, move the old stock in the quiet hours, and check the new shelf first when a customer asks.</p>
 
@@ -8835,6 +8845,7 @@ TABLE post_analytics (
       <br>1️⃣ <b>Readers always check all sub-keys.</b> The same read amplification as "split all keys", but simple. Writers can detect hotness locally and conditionally write to sub-keys.
       <br>2️⃣ <b>Writers announce the split to readers before doing it.</b> More efficient (no wasted reads on splits that don't exist), but more complex: all readers must acknowledge first.</li>
   </ul>
+  <div class="info"><b>ℹ️ Note</b> The read cost of "readers always check all sub-keys" is the number of split keys times <code>k</code> sub-keys each. It stays small because hot keys are rare. If many keys turn hot at once, cap <code>k</code> and the number of split keys, and fall back to shedding or batching the least important counters.</div>
   <div class="rem"><b>💡 Tip</b> Most production systems favour "readers always check all sub-keys": it's simpler, and the overhead is small next to the gain from handling hot keys properly. Don't over-engineer this in an interview.</div>
   <p class="ana">🛒 The celebrity shopper is only given extra tills when they arrive. Everyone at the exit just checks all of that shopper's tills, instead of waiting for an announcement.</p>
 
