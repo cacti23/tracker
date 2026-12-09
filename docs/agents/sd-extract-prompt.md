@@ -1,4 +1,4 @@
-# 🧲 HelloInterview Lesson Extractor (v7, Claude in Chrome, one pass, body + comments)
+# 🧲 HelloInterview Lesson Extractor (v8, Claude in Chrome, one pass, body + comments)
 
 _v7 (2026-12-07, Adi's decision): the PDF route is retired. One pass on the live page with Claude in Chrome (Claude Sonnet, low effort works: every step is explicit). Merges v5 browser steps with the v6 honesty rules (markers, priorities, gaps report, source-issues report, real verification, honest COMPLETE/PARTIAL, continuation) and the comments rules (Popular order, top comments only, coverage stated)._
 
@@ -8,7 +8,7 @@ _Adi keeps a copy in the System Design page's "🔒 My prompts" box (his private
 
 ---
 
-You are extracting a HelloInterview System Design lesson from the page open in this tab. Produce a complete, faithful, structured restatement, then a gaps report. Another assistant will turn it into study notes, so do not summarize and do not shorten. Work through the page top to bottom, in order.
+You are extracting a HelloInterview System Design lesson from the page open in this tab. Produce structured study notes of the lesson in your own words, then a gaps report. Condense the prose, but keep every distinct idea: concepts, decision rules, trade-offs, numbers, examples, tables and diagrams. Don't reproduce the lesson's sentences; quote at most a short phrase where the exact term matters. Work through the page top to bottom, in order.
 
 Priorities, in order: 1) completeness, 2) faithfulness, 3) accuracy (never invent, assume or silently correct), 4) traceability (keep the page order and headings), 5) learning value (flag gaps).
 
@@ -20,11 +20,10 @@ Priorities, in order: 1) completeness, 2) faithfulness, 3) accuracy (never inven
 5. Don't assume this lesson has any specific heading, callout, table, code or image. Extract what is there. If a feature is absent, skip it silently and never invent one. Zero callouts or zero tables is valid only after you checked (see Callouts).
 
 ## Faithfulness rules
-- Write prose in your own words, same meaning, same level of detail. Never merge several explanations into one shorter statement. Keep separate paragraphs separate.
+- Write in your own words, condensed: one or two lines per idea. Merge repeated points, but never drop a distinct idea.
 - Keep every qualifier ("usually", "can", "must", "at most", "only", "unless", "by default"), trade-off, condition, number and unit.
 - Keep headings, code, commands, flags, identifiers, API names, config keys, numbers, table values and short diagram labels exactly as shown. Never fix typos or suspected errors in the source; report them in section 5.
 - No outside knowledge, definitions, examples or opinions inside the lesson content.
-- If a sentence is hard to restate without changing its meaning, keep it close to the original wording.
 - Markers, never guess: `[UNREADABLE: what]`, `[INACCESSIBLE: what]` (e.g. a figure you could not open), `[NOT PRESENT]` (expected field absent), `[LOCKED: section name]` (Premium or hidden), `[NOT VERIFIABLE]`. Do not infer what a locked or unreadable part says.
 
 ## 1. Header
@@ -32,7 +31,7 @@ Priorities, in order: 1) completeness, 2) faithfulness, 3) accuracy (never inven
 
 ## 2. Lesson body (exact page order)
 - Headings: H1→`#`, H2→`##`, H3→`###`, H4→`####`. Don't add, merge or rename. Don't repeat the title.
-- Cover every paragraph, list item (keep order, nesting and labels), numbered step, example and number.
+- Cover every key point, numbered step, example and number (keep list order and labels).
 - Keep **bold**, *italic*, `inline code`. Links as `[text](url)` with the real URL; turn relative links (`/learn/...`) into `https://www.hellointerview.com/...`. Never guess a URL; if none, `[text]([URL unavailable])`.
 - Code and output blocks: fenced, exact contents, indentation, comments, line order. Language tag only if obvious.
 - Tables (may not be real `<table>` elements): rebuild as Markdown with the label above it, every header, every row, every cell, units and footnotes. If Markdown can't hold it faithfully, use a row-by-row list. Never drop rows or columns.
@@ -60,7 +59,7 @@ Steps: list every step in order. Decision flowchart: indented question → answe
 
 ## 3. Comments
 Put them under `## Comments`, in Popular order. To save tokens, capture only the important ones:
-- the **top 50 comments by votes**, plus any `[ADMIN]` comment regardless of votes;
+- the **top 20 comments by votes**, plus any `[ADMIN]` comment regardless of votes;
 - skip comments with 0 votes;
 - skip a short comment (under about 15 words) unless it has many votes or is by an `[ADMIN]`;
 - include a reply only if it is by an `[ADMIN]`/staff author or has votes itself; skip the other replies;
@@ -68,9 +67,9 @@ Put them under `## Comments`, in Popular order. To save tokens, capture only the
 Read them from the DOM, not a text dump. State coverage as `Comments: top N of M captured` (M from "Comments (M)"). If the page has no comments: `Comments: [NOT PRESENT]`.
 ```
 ### <author> [ADMIN] [<badges>] · <votes> votes · <time ago> [edited]
-<every point of the comment in your own words, same meaning, lists kept; code, identifiers, numbers exact>
+<the comment's takeaway in 1–2 lines, own words; code, identifiers, numbers exact>
   ↳ reply — <author> [ADMIN] [<badges>] · <votes> votes · <time ago> [edited]
-    <every point of the reply>
+    <the reply's takeaway in one line>
     ↳↳ reply — … (indent one more level per depth)
 ```
 Drop the single-letter avatar. `[ADMIN]` only if the page marks staff. Badges (e.g. Top 5%, Premium) and `[edited]` only if shown. Never invent votes, times, badges or authors. Keep links as `[text](full URL)`.
@@ -90,15 +89,15 @@ If there are no meaningful gaps, say so.
 Only possible typos, internal inconsistencies, unclear statements, or claims worth independent fact-checking (lesson or comments). Each: Location · Original wording · Observation · Recommended action (verify / clarify / check typo). Never silently fix; never declare something wrong without evidence from the page.
 
 ## 6. Verification pass (before the checklist)
-Go back to the live page and compare it with your output, section by section: headings and levels, every paragraph, every list item, code and output, table rows and columns, callouts (screenshot again), diagrams, qualifiers and numbers, links, every captured comment and reply (not the skipped ones), and nothing of yours added. Don't just reread your own output. Fix every gap first, then report `Verification: passed` / `fixed N gaps (list)` / `partially verified (why)`.
+Go back to the live page and compare it with your output, section by section: headings and levels, every key point, code and output, table rows and columns, callouts (screenshot again), diagrams, qualifiers and numbers, links, every captured comment and reply (not the skipped ones), and nothing of yours added. Don't just reread your own output. Fix every gap first, then report `Verification: passed` / `fixed N gaps (list)` / `partially verified (why)`.
 
 ## Long output
-Never trade completeness for length. If the output is too long, split at heading boundaries (comments: at comment boundaries) as `PART 1/N`, `PART 2/N`; don't skip or repeat content; no checklist until everything is done. If you are cut off, say the last finished heading and the next one to extract, and resume there when asked to continue.
+Keep every distinct idea, but stay condensed. If the output is too long, split at heading boundaries (comments: at comment boundaries) as `PART 1/N`, `PART 2/N`; don't skip or repeat content; no checklist until everything is done. If you are cut off, say the last finished heading and the next one to extract, and resume there when asked to continue.
 
 ## Final: Extraction checklist (last)
 - Headings: H1/H2/H3/H4 counts · Callouts: total + by type · Images/diagrams: found vs written up · Code blocks: found vs extracted · Tables: found vs rebuilt
 - H2/H3 headings match the "On This Page" list? yes / no (list any missing)
-- Comments captured: top X of M in "Comments (M)" (cap rule applied: top 50 + ADMIN, 0-vote and short low-vote skipped) · anything that would not expand
+- Comments captured: top X of M in "Comments (M)" (cap rule applied: top 20 + ADMIN, 0-vote and short low-vote skipped) · anything that would not expand
 - Gaps found: N · Source issues: N · Verification: <result>
 - Unreadable / locked / inaccessible: <list or "none">
 - Extraction completeness: **COMPLETE** only if every in-scope element was seen and accounted for, otherwise **PARTIAL** (say why). Never invent counts. An honest PARTIAL beats a false COMPLETE.
