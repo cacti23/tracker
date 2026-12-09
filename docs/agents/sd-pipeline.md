@@ -19,7 +19,7 @@ Extract → Build notes → Verify (optional) → Validate → Drill (⚡) → S
 
 | # | Stage | What happens | Input → output | Where it lives |
 |---|---|---|---|---|
-| 1 | **Extract** | Claude in Chrome reads the lesson and restates it completely in markdown. | Lesson page → extraction markdown | `extractions/<lesson>.md` (private) |
+| 1 | **Extract** | Claude in Chrome reads the lesson and writes condensed study notes in its own words (every idea, number, table, diagram; top 20 comments). | Lesson page → extraction markdown | `extractions/<lesson>.md` (private) |
 | 2 | **Build notes** | The "Build system design notes" thread turns the extraction into a card on the explanation page, in one PR per reading session. | Extraction → `system-design.html` card | `sysdesign/system-design.html` (public repo) |
 | 2b | **Verify** | Any AI (Claude Code, ChatGPT, Gemini) compares the notes' plain text with the extraction and lists what is missing, wrong or weak, each with ready-to-paste wording. | Notes text + extraction → short gap list | `docs/agents/sd-verify-prompt.md` |
 | 3 | **Validate** | Check the built card against the extraction and the live lesson; fix unambiguous issues and ask about the rest. | Card + extraction → verdict report | `cacti23/sd-quiz-private/notecheck/` |
@@ -29,7 +29,7 @@ Extract → Build notes → Verify (optional) → Validate → Drill (⚡) → S
 
 ### Extract
 
-- Prompt: [`sd-extract-prompt.md`](sd-extract-prompt.md) in this folder (v7, the one source; ask Claude to "give me the extract prompt" and it pastes from there). There is no 🔒 My prompts box any more.
+- Prompt: [`sd-extract-prompt.md`](sd-extract-prompt.md) in this folder (v8, the one source; ask Claude to "give me the extract prompt" and it pastes from there). There is no 🔒 My prompts box any more.
 - Single route: one Claude in Chrome pass on the live lesson page (Claude Sonnet low is enough) with that prompt. It reads body and comments together, marks anything unreadable or locked honestly, and ends with a gaps report, a source-issues report and a COMPLETE/PARTIAL checklist. The PDF route and the separate comments prompt were retired on 2026-12-07.
 - The output is pasted into the Build notes thread and stored in `cacti23/sd-quiz-private/extractions/<lesson>.md` for the note check.
 
