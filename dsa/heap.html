@@ -349,16 +349,16 @@ function dijkstra(
 
 <h3 id="p-lazy">4.7 · Lazy deletion — sliding window median</h3>
 <p class="tldr">“Mark removed values; physically pop them only when they reach a heap root.”</p>
-<p>Binary heaps efficiently remove only the root. If an item expires from the middle (for example, the value leaving a sliding window), keep a <code>delayed: Map&lt;number, number&gt;</code> count. When a delayed value reaches a root, decrement its count and pop it. Prune before reading a root and after every pop that may expose a stale value.</p>
+<p>Binary heaps efficiently remove only the root. For Sliding Window Median, keep delayed counts for each heap (<code>delayedLo</code> and <code>delayedHi</code>). Before classifying an outgoing value, prune the lower root; assign the value to the lower heap when <code>x ≤ lower.peek()</code> (ties may be assigned to lower), otherwise to upper. Increment that heap's delayed count and decrement its <i>logical</i> size. Prune that same heap when its root matches a delayed value.</p>
 <div class="box key"><b class="tag">🔑 Two-heap invariants still apply</b> Keep the logical sizes (physical size minus delayed entries) balanced: <code>smallSize === largeSize</code> or <code>smallSize === largeSize + 1</code>, and every live value in the lower half is ≤ every live value in the upper half. Prune stale roots before comparing or returning medians. Duplicate values require counts, not a boolean set.</div>
 <table>
 <tr><th>Operation</th><th>What to do</th></tr>
-<tr><td>Expire outgoing value</td><td>Increment <code>delayed[value]</code>; decrement the logical size of the heap that owns it.</td></tr>
-<tr><td>Prune a root</td><td>While <code>delayed[top] &gt; 0</code>, decrement / delete that count and pop.</td></tr>
-<tr><td>Rebalance</td><td>Move a live root between heaps; prune the source after pop and destination before relying on its root.</td></tr>
+<tr><td>Expire outgoing value</td><td>Prune lower first; classify with <code>x ≤ lower.peek()</code>; increment that heap's delayed count and decrement its logical size.</td></tr>
+<tr><td>Prune a root</td><td>For that heap, while its own delayed count for <code>top</code> is positive, decrement / delete the count and pop.</td></tr>
+<tr><td>Rebalance</td><td>Move a live root between heaps; update both logical sizes and prune the affected roots before relying on them.</td></tr>
 <tr><td>Read median</td><td>Prune both roots first; use logical sizes to choose one root or average both.</td></tr>
 </table>
-<div class="box warn"><b class="tag">⚠️ Complexity nuance</b> Lazy deletion can let the physical heaps grow beyond the window size if stale entries remain buried. State the bound for the exact implementation; periodically rebuilding / compacting can bound memory to <code>O(k)</code>. For interview implementations that use a delayed-count map, explain logical vs physical heap sizes.</div>
+<div class="box warn"><b class="tag">⚠️ Complexity nuance</b> Lazy deletion can let physical heaps grow beyond the window size while stale entries remain buried. State the bound for the exact implementation; periodically rebuilding / compacting keeps memory bounded to <code>O(k)</code>. Explain logical vs physical sizes, and keep delayed counts separate per heap (or carefully coordinate a shared map) so duplicate values are not pruned from the wrong partition.</div>
 <div class="box iv"><b class="tag">🎤 Interview lens</b> Sliding Window Median (480) is the classic case. Do not confuse this delayed-count map with Dijkstra: Dijkstra usually skips an entry when its popped distance no longer equals <code>dist[node]</code>.</div>
 
 <!-- ───────────────────────── 5 ───────────────────────── -->
@@ -425,11 +425,20 @@ function rearrangeString(s: string, k: number): string {
   for (const ch of s) cnt.set(ch, (cnt.get(ch) ?? 0) + 1);
   const heap = new BinaryHeap&lt;[number, string]&gt;((a, b) =&gt; a[0] &gt; b[0] || (a[0] === b[0] &amp;&amp; a[1] &lt; b[1]));   // most frequent first
   for (const [ch, c] of cnt) heap.push([c, ch]);
-  const wait: [number, string][] = []; let res = '';
+  const capacity = Math.min(k, s.length);
+  const wait: Array&lt;[number, string] | undefined&gt; = new Array(capacity);
+  let head = 0, waitSize = 0, res = '';
   while (heap.size()) {
     const [c, ch] = heap.pop(); res += ch;
-    wait.push([c - 1, ch]);
-    if (wait.length &gt;= k) { const [c2, ch2] = wait.shift()!; if (c2 &gt; 0) heap.push([c2, ch2]); }   // usable again after k placements
+    wait[(head + waitSize) % capacity] = [c - 1, ch];
+    waitSize++;
+    if (waitSize === k) {
+      const entry = wait[head];
+      wait[head] = undefined;
+      head = (head + 1) % capacity;
+      waitSize--;
+      if (entry && entry[0] &gt; 0) heap.push(entry); // usable again after k placements
+    }
   }
   return res.length === s.length ? res : '';
 }
@@ -461,7 +470,7 @@ function mincostToHireWorkers(quality: number[], wage: number[], k: number): num
   }
   return best;
 }</code></pre>
-<div class="box warn"><b class="tag">⚠️ Traps</b> <b>2402:</b> a delayed meeting keeps its duration; break end-time ties by room index. <b>358:</b> release a character only after <code>k</code> placements. <b>1353:</b> drop expired events <i>before</i> attending; jump <code>day</code> when the heap is empty. <b>857:</b> compute the cost only when the heap holds exactly <code>k</code>; the current ratio is valid only because you sorted ascending.</div>
+<div class="box warn"><b class="tag">⚠️ Traps</b> <b>2402:</b> a delayed meeting keeps its duration; break end-time ties by room index. <b>358:</b> release a character only after <code>k</code> placements; use a deque / ring buffer rather than repeated <code>Array.shift()</code> in performance-sensitive code. <b>1353:</b> drop expired events <i>before</i> attending; jump <code>day</code> when the heap is empty. <b>857:</b> compute the cost only when the heap holds exactly <code>k</code>; the current ratio is valid only because you sorted ascending.</div>
 </details>
 
 <h2 id="coverage">📊 Coverage — pattern → LeetCode (medium &amp; hard)</h2>
