@@ -71,6 +71,7 @@ const EMBEDS = {
   visuals:    { view: 'view-visuals', frame: 'visuals-frame', title: '🖼️ DSA Visuals',  src: 'visuals/visuals.html' },
   thoughts:   { view: 'view-page',    frame: 'page-frame',    title: '🧠 DSA Thoughts', src: 'dsa/dsa-thoughts.html' },
   jsbuiltins: { view: 'view-page',    frame: 'page-frame',    title: '📋 JS Built-ins', src: 'dsa/js-builtins.html' },
+  gocheat:    { view: 'view-page',    frame: 'page-frame',    title: '🐹 Go Cheat Sheet', src: 'dsa/go-cheatsheet.html' },
   sites:      { view: 'view-page',    frame: 'page-frame',    title: '🔖 Study Sites',  src: 'dsa/study-sites.html' },
   privacy:    { view: 'view-page',    frame: 'page-frame',    title: '🔒 Privacy & data', src: 'dsa/privacy.html' },
   postmortems: { view: 'view-page',  frame: 'page-frame',    title: '🔥 Postmortems', src: 'papers/postmortems.html' },
@@ -88,7 +89,7 @@ const EMBEDS = {
   inventory:  { view: 'view-jobs',    frame: 'jobs-frame',    title: '🏢 Company Directory', src: 'jobs/companies.html', hub: 'jobs' },
   sysdesign:  { view: 'view-sysdesign', frame: 'sysdesign-frame', title: '🏛️ System Design', src: 'sysdesign/system-design.html', hub: 'sd' },
 }
-for (const k of ['visuals', 'thoughts', 'jsbuiltins', 'howto']) EMBEDS[k].hub = 'dsa'
+for (const k of ['visuals', 'thoughts', 'jsbuiltins', 'gocheat', 'howto']) EMBEDS[k].hub = 'dsa'
 for (const k of ['papers', 'postmortems', 'myquestions']) EMBEDS[k].hub = 'sd'   // sites and privacy are shared
 
 // ─── NOTEBOOK SWITCH (DSA | System Design) ────────────────────────────────────
