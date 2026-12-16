@@ -1,13 +1,21 @@
-# 📡 Jobs feed: every 3 hours, read the watched companies' open roles straight from their hiring
+# 📡 Jobs feed: about every 3 hours, read the watched companies' open roles straight from their hiring
 # systems (scripts/fetch-jobs.js) and commit jobs/feed.json + jobs/feed.xml when they changed.
 # Vercel redeploys on the push, so the Jobs tab's "Fresh feed" page and the RSS feed update.
 # Run it by hand from the Actions tab (Run workflow) after adding a company to jobs/watchlist.json.
 name: jobs-feed
 
 on:
+  # GitHub drops most scheduled events: with one 3-hourly cron plus a fallback, only about
+  # 1 run a day got through (11-16 Dec 2026). So knock twice an hour and let the freshness
+  # check below skip the run while the feed is under 150 minutes old. Feed commits (and so
+  # Vercel deploys) stay at roughly one per 2.5 hours at most.
   schedule:
-    - cron: '17 */3 * * *'   # primary refresh, away from the top of the hour
-    - cron: '47 */3 * * *'   # 30-minute fallback if GitHub drops the primary event
+    - cron: '17 * * * *'
+    - cron: '47 * * * *'
+  # A new company in the watchlist shows up right away instead of waiting for a schedule.
+  push:
+    branches: [main]
+    paths: [jobs/watchlist.json]
   workflow_dispatch:
 
 permissions:
@@ -30,17 +38,17 @@ jobs:
         with:
           node-version: 22
 
-      - name: Check whether this is a redundant fallback run
+      - name: Skip if the feed is still fresh
         id: freshness
-        if: github.event_name == 'schedule' && github.event.schedule == '47 */3 * * *'
+        if: github.event_name == 'schedule'
         run: |
           decision=$(node scripts/should-refresh-jobs-feed.js)
           if [ "$decision" = "skip" ]; then
             echo "skip=true" >> $GITHUB_OUTPUT
-            echo "Feed refreshed recently; skipping the fallback trigger."
+            echo "Feed refreshed recently; skipping this scheduled run."
           else
             echo "skip=false" >> $GITHUB_OUTPUT
-            echo "Feed is stale; running the fallback refresh."
+            echo "Feed is stale; refreshing."
           fi
 
       - name: Run job feed fetcher
@@ -66,13 +74,19 @@ jobs:
           git add jobs/feed.json jobs/feed.xml
           TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
           git commit -m "jobs feed: refresh ${TIMESTAMP}"
-          git push
+          # main may have moved while the fetch ran (a merged PR); a plain push would fail then.
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Board health summary
+        if: steps.freshness.outputs.skip != 'true'
+        run: node scripts/feed-summary.js >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify on completion
         if: always()
         run: |
           if [ "${{ steps.freshness.outputs.skip }}" = "true" ]; then
-            echo "🟢 Skipped the fallback trigger; the feed was refreshed recently"
+            echo "🟢 Skipped; the feed was refreshed recently"
           elif [ "${{ steps.changes.outputs.no_change }}" = "true" ]; then
             echo "🟢 No job feed changes detected"
           elif [ "${{ steps.changes.outputs.no_change }}" = "false" ]; then

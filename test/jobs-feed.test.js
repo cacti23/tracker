@@ -129,7 +129,7 @@ test('Applications keeps the add form compact and exposes the Today filters', ()
   assert.match(js,/resumeLink/)
   assert.match(js,/Save changes/)
 })
-test('the watchlist names real systems, and the workflow refreshes every 3 hours without a vNNN commit', () => {
+test('the watchlist names real systems, and the workflow knocks twice an hour without a vNNN commit', () => {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
   assert.ok(list.length >= 35, 'expanded watchlist covers saved ATS employers')
   assert.ok(!list.some(c => ['RevenueCat','Quantinuum','Dream11','Upstox','Deno','Whatnot','LMArena','DeepMind','Hugging Face','Replicate'].includes(c.name)), 'known 404 boards are retired until re-verified')
@@ -137,7 +137,13 @@ test('the watchlist names real systems, and the workflow refreshes every 3 hours
   assert.equal(new Set(keys).size, keys.length, 'no duplicate ATS boards')
   for (const c of list) assert.ok(['greenhouse', 'lever', 'ashby'].includes(c.ats) && c.name && c.token, JSON.stringify(c))
   const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'jobs-feed.yml'), 'utf8')
-  assert.match(wf, /cron: '17 \*\/3 \* \* \*'/)
+  // GitHub drops most scheduled events, so the workflow knocks often and the freshness check skips.
+  assert.match(wf, /cron: '17 \* \* \* \*'/)
+  assert.match(wf, /cron: '47 \* \* \* \*'/)
+  assert.match(wf, /if: github\.event_name == 'schedule'\n\s+run: \|\n\s+decision=\$\(node scripts\/should-refresh-jobs-feed\.js\)/, 'every scheduled run checks freshness first')
+  assert.match(wf, /push:\n\s+branches: \[main\]\n\s+paths: \[jobs\/watchlist\.json\]/, 'a watchlist change refreshes the feed at once')
+  assert.match(wf, /git pull --rebase origin main\n\s+git push origin HEAD:main/, 'the push survives main moving during the fetch')
+  assert.match(wf, /node scripts\/feed-summary\.js >> "\$GITHUB_STEP_SUMMARY"/)
   assert.match(wf, /node scripts\/fetch-jobs\.js/)
   assert.doesNotMatch(wf, /git commit -m "v\d/, 'a vNNN bot commit would break the footer-version check')
 })
@@ -428,4 +434,23 @@ test('staff-and-above and new-grad titles are dropped; senior, lead and MTS stay
   const feed = build([{ name: 'Acme', ats: 'greenhouse', token: 'a' }], [{ data }], null, '2026-12-06T00:00:00Z')
   assert.deepEqual(feed.jobs.map(j => j.title), ['Senior Software Engineer'])
   assert.equal(feed.sources[0].notLevel, 1)
+})
+
+test('the feed summary lists role counts and failing boards for the Action run page', () => {
+  const { summary } = require('../scripts/feed-summary')
+  const md = summary({
+    updated: '2026-12-16T05:58:34Z',
+    jobs: [{ where: 'in' }, { where: 'on' }, { where: 'on' }, { where: 'ww' }],
+    sources: [
+      { company: 'GitLab', ok: true, kept: 3 },
+      { company: 'Notion', ok: true, kept: 0 },
+      { company: 'Acme', ok: false, error: 'HTTP 404', staleJobs: 0 },
+      { company: 'Beta', ok: false, error: 'timeout', staleJobs: 2 }
+    ]
+  })
+  assert.match(md, /\*\*Roles:\*\* 4 \(🇮🇳 remote India 1, 🏢 India office 2, 🌍 worldwide 1\)/)
+  assert.match(md, /\*\*Boards:\*\* 2 of 4 answered/)
+  assert.match(md, /no target role right now:\*\* 1/)
+  assert.match(md, /- Acme: HTTP 404\n/)
+  assert.match(md, /- Beta: timeout \(kept 2 last-known roles\)/)
 })
