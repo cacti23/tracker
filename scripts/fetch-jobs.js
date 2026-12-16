@@ -60,7 +60,30 @@ const WW_SLOTS = 100
 const API = {
   greenhouse: t => 'https://boards-api.greenhouse.io/v1/boards/' + encodeURIComponent(t) + '/jobs',
   lever: t => 'https://api.lever.co/v0/postings/' + encodeURIComponent(t) + '?mode=json',
-  ashby: t => 'https://api.ashbyhq.com/posting-api/job-board/' + encodeURIComponent(t)
+  ashby: t => 'https://api.ashbyhq.com/posting-api/job-board/' + encodeURIComponent(t),
+  // SmartRecruiters (Freshworks, Zomato) gives 100 postings a page; fetchBoard walks the pages.
+  smartrecruiters: t => 'https://api.smartrecruiters.com/v1/companies/' + encodeURIComponent(t) + '/postings?limit=100'
+}
+const SR_MAX_PAGES = 10
+
+// One company's raw board data. Greenhouse, Lever and Ashby send every job in one answer;
+// SmartRecruiters pages, so its pages are joined into one { content: [...] }.
+async function fetchBoard(fetchImpl, ats, token, init) {
+  if (ats !== 'smartrecruiters') {
+    const res = await fetchImpl(API[ats](token), init)
+    if (!res.ok) return { error: 'HTTP ' + res.status }
+    return { data: await res.json() }
+  }
+  const content = []
+  for (let page = 0; page < SR_MAX_PAGES; page++) {
+    const res = await fetchImpl(API.smartrecruiters(token) + '&offset=' + page * 100, init)
+    if (!res.ok) return { error: 'HTTP ' + res.status }
+    const body = await res.json()
+    const batch = (body && body.content) || []
+    content.push(...batch)
+    if (batch.length < 100 || content.length >= (body.totalFound || 0)) break
+  }
+  return { data: { content } }
 }
 
 // Each system's job → { title, location, url, posted (ISO or '') }.
@@ -78,6 +101,19 @@ function normalize(ats, data) {
   if (ats === 'ashby') return (data && data.jobs || []).filter(j => j.isListed !== false).map(j => {
     const locs = [j.location].concat((j.secondaryLocations || []).map(s => s.location)).filter(Boolean)
     return { title: j.title, location: locs.join(' · ') + (j.isRemote || j.workplaceType === 'Remote' ? ' · Remote' : ''), url: j.jobUrl, posted: j.publishedAt || '' }
+  })
+  if (ats === 'smartrecruiters') return (data && data.content || []).map(j => {
+    const l = j.location || {}
+    const country = String(l.country || '').toLowerCase() === 'in' ? 'India' : String(l.country || '').toUpperCase()
+    const place = l.fullLocation || [l.city, l.region, country].filter(Boolean).join(', ')
+    const company = j.company && j.company.identifier
+    return {
+      title: j.name,
+      location: place + (l.remote ? ' · Remote' : ''),
+      // The public job page; without the company id there is no safe link, so keep() drops the job.
+      url: company && j.id ? 'https://jobs.smartrecruiters.com/' + encodeURIComponent(company) + '/' + encodeURIComponent(j.id) : '',
+      posted: j.releasedDate || ''
+    }
   })
   throw new Error('unknown hiring system: ' + ats)
 }
@@ -178,9 +214,7 @@ async function main() {
   try { previous = JSON.parse(fs.readFileSync(prevPath, 'utf8')) } catch {}
   const results = await Promise.all(companies.map(async c => {
     try {
-      const res = await fetch(API[c.ats](c.token), { headers: { 'User-Agent': 'interview-prep-hub-jobs-feed' }, signal: AbortSignal.timeout(20000) })
-      if (!res.ok) return { error: 'HTTP ' + res.status }
-      return { data: await res.json() }
+      return await fetchBoard(fetch, c.ats, c.token, { headers: { 'User-Agent': 'interview-prep-hub-jobs-feed' }, signal: AbortSignal.timeout(20000) })
     } catch (e) { return { error: e.name === 'TimeoutError' ? 'timeout' : 'network' } }
   }))
   const feed = build(companies, results, previous, new Date().toISOString())
@@ -196,5 +230,5 @@ async function main() {
   console.log(feed.jobs.length + ' jobs from ' + feed.sources.filter(s => s.ok).length + '/' + companies.length + ' companies; feed changed')
 }
 
-module.exports = { normalize, roleFit, levelFit, globalOnly, keep, build, rss }
+module.exports = { API, fetchBoard, normalize, roleFit, levelFit, globalOnly, keep, build, rss }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1) })

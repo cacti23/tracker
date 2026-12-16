@@ -10,7 +10,7 @@ This file maps **what exists today** (audited 2026-12-06). Proposed changes live
 
 ```text
 Discover companies → Verify board → Watchlist → Fetch (~every 2.5-3 h) → Feed → Today → Save → Apply → Follow up
-   (Cline + AI Studio)   (API 200 +      (155)      (GitHub Action)     (≤500)  (daily 15 min)  (localStorage + gist)
+   (Cline + AI Studio)   (API 200 +      (157)      (GitHub Action)     (≤500)  (daily 15 min)  (localStorage + gist)
                           India role)
 ```
 
@@ -20,7 +20,7 @@ Analogy 🎣: the **watchlist** is the list of ponds, the **fetcher** is the net
 
 | # | Stage | What happens | Input → output | Where it lives |
 |---|---|---|---|---|
-| 1 | **Discover** | Find new companies that hire engineers in India on Greenhouse, Lever or Ashby. | AI Studio search → candidate rows | `.clinerules/workflows/find-companies.md` (Cline), `jobs/candidate-boards.json` |
+| 1 | **Discover** | Find new companies that hire engineers in India on Greenhouse, Lever, Ashby or SmartRecruiters. | AI Studio search → candidate rows | `.clinerules/workflows/find-companies.md` (Cline), `jobs/candidate-boards.json` |
 | 2 | **Verify board** | Call the ATS public API; keep only HTTP 200 boards with at least one India target role. | Candidate → ADD/DROP | Cline step 3, or Actions → `verify-candidate-boards` (manual) → `jobs/verified-candidates.md` |
 | 3 | **Watchlist** | Approved boards, one line each. | Verified rows → `{name, ats, token, verifiedOn}` | `jobs/watchlist.json`, review log `jobs/watchlist-review.md` |
 | 4 | **Fetch** | Read every watched board, normalise, filter by role, level and location, rank, cap. | Watchlist → `feed.json` + `feed.xml` (RSS) | `scripts/fetch-jobs.js`, `.github/workflows/jobs-feed.yml` |
@@ -64,6 +64,8 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 | verify-boards PR every 6 h | ✅ fixed 2026-12-06 (manual only) |
 | Funding signals stale unless the daily PR is merged | ✅ fixed 2026-12-06 (commits to main) |
 | Discovery ran dry on the old 537 names | ✅ 2026-12-16: 217 new names checked, 26 boards with India target roles added (watchlist 129 → 155) |
-| Many big India employers use Workday/own sites (Razorpay, Swiggy, PhonePe, Flipkart…) and can't be watched | candidate: Workday/SmartRecruiters readers, or keep them as manual links in `companies.html` |
+| Many big India employers use Workday/own sites (Razorpay, Swiggy, PhonePe, Flipkart…) and can't be watched | 🟡 2026-12-16: SmartRecruiters reader added (pages 100 at a time, up to 1,000 roles). Freshworks and Swiggy added. Zomato and the rest answered with no postings there. Workday still a candidate |
 | No weekly outcome number (saved / applied / replies) | candidate: a small counter on Today from `jobs-applications-v1` |
 | 9 jobs pages; the daily loop uses 3 (Today, Feed, Applications) | candidate: fold side pages behind one "Reference" link |
+
+SmartRecruiters note: its API answers HTTP 200 even for a company that doesn't exist, with zero postings, so the verify step only adds a board when it shows an India target role. Run verify for one system with the `ats` input (for example `smartrecruiters`).

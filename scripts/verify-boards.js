@@ -6,14 +6,18 @@ const path = require('node:path')
 const { normalize, keep } = require('./fetch-jobs')
 
 const ROOT = path.join(__dirname, '..')
-const ATS = ['greenhouse', 'lever', 'ashby']
+const ALL_ATS = ['greenhouse', 'lever', 'ashby', 'smartrecruiters']
+// ONLY_ATS=smartrecruiters checks one system only, for a quick run after adding a new one.
+const ATS = process.env.ONLY_ATS ? ALL_ATS.filter(a => process.env.ONLY_ATS.split(',').includes(a)) : ALL_ATS
 const MAX_CONCURRENT = 5
 const TIMEOUT_MS = 15000
 
 const API = {
   greenhouse: token => 'https://boards-api.greenhouse.io/v1/boards/' + encodeURIComponent(token) + '/jobs',
   lever: token => 'https://api.lever.co/v0/postings/' + encodeURIComponent(token) + '?mode=json',
-  ashby: token => 'https://api.ashbyhq.com/posting-api/job-board/' + encodeURIComponent(token)
+  ashby: token => 'https://api.ashbyhq.com/posting-api/job-board/' + encodeURIComponent(token),
+  // First page only (100 postings): enough to see whether the board is real and has India roles.
+  smartrecruiters: token => 'https://api.smartrecruiters.com/v1/companies/' + encodeURIComponent(token) + '/postings?limit=100'
 }
 
 function tokenKey(token) {

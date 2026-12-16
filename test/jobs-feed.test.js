@@ -135,7 +135,7 @@ test('the watchlist names real systems, and the workflow knocks twice an hour wi
   assert.ok(!list.some(c => ['RevenueCat','Quantinuum','Dream11','Upstox','Deno','Whatnot','LMArena','DeepMind','Hugging Face','Replicate'].includes(c.name)), 'known 404 boards are retired until re-verified')
   const keys = list.map(c => c.ats + ':' + c.token.toLowerCase())
   assert.equal(new Set(keys).size, keys.length, 'no duplicate ATS boards')
-  for (const c of list) assert.ok(['greenhouse', 'lever', 'ashby'].includes(c.ats) && c.name && c.token, JSON.stringify(c))
+  for (const c of list) assert.ok(['greenhouse', 'lever', 'ashby', 'smartrecruiters'].includes(c.ats) && c.name && c.token, JSON.stringify(c))
   const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'jobs-feed.yml'), 'utf8')
   // GitHub drops most scheduled events, so the workflow knocks often and the freshness check skips.
   assert.match(wf, /cron: '17 \* \* \* \*'/)

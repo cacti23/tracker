@@ -29,6 +29,9 @@ test('verifies supported ATS endpoints, counts India target roles and handles fa
       { text: 'Sales Engineer', categories: { location: 'Pune, India' }, hostedUrl: 'https://jobs.example.com/sales' }
     ])
     if (url.includes('/job-board/example')) return response(200, { jobs: [] })
+    if (url.includes('/companies/example/')) return response(200, { content: [], totalFound: 0 })
+    if (url.includes('/companies/missing/')) return response(404, {})
+    if (url.includes('/companies/slow/')) return response(404, {})
     if (url.includes('/missing/')) return response(404, {})
     if (url.includes('/postings/missing?')) return response(404, {})
     if (url.includes('/job-board/missing')) return response(404, {})
@@ -40,7 +43,7 @@ test('verifies supported ATS endpoints, counts India target roles and handles fa
 
   const rows = await verifyCandidates({ candidates, fetchImpl, concurrency: 5 })
   const example = rows.filter(row => row.token.toLowerCase() === 'example' && row.name === 'Example')
-  assert.equal(example.length, 3)
+  assert.equal(example.length, 4)
   assert.equal(example.find(row => row.ats === 'greenhouse').status, '200')
   assert.equal(example.find(row => row.ats === 'greenhouse').total, 3)
   assert.equal(example.find(row => row.ats === 'greenhouse').india, 2)
@@ -48,7 +51,7 @@ test('verifies supported ATS endpoints, counts India target roles and handles fa
   assert.equal(rows.filter(row => row.token === 'missing').every(row => row.status === '404'), true)
   assert.equal(rows.find(row => row.token === 'slow' && row.ats === 'greenhouse').status, 'timeout')
   assert.equal(rows.filter(row => row.name === 'Example duplicate').every(row => row.status === 'SKIPPED duplicate token'), true)
-  assert.equal(calls.length, 9)
+  assert.equal(calls.length, 12)
 })
 
 test('skips tokens already in the watchlist', async () => {
@@ -57,7 +60,7 @@ test('skips tokens already in the watchlist', async () => {
     watchlist: [{ name: 'Watched', ats: 'ashby', token: 'WATCHED' }],
     fetchImpl: async () => { throw new Error('must not call fetch') }
   })
-  assert.equal(rows.length, 3)
+  assert.equal(rows.length, 4)
   assert.ok(rows.every(row => row.status === 'SKIPPED already watched'))
 })
 
