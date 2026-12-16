@@ -1,0 +1,54 @@
+# 🧩 LeetCode problem of the day: fetch it every morning (scripts/fetch-potd.js) and commit
+# potd/today.json when it changed. Vercel redeploys on the push and the dashboard shows it.
+# LeetCode switches the problem at 00:00 UTC (5:30 AM IST).
+name: leetcode-potd
+
+on:
+  schedule:
+    # GitHub drops some scheduled runs, so knock a few times after the switch.
+    # A run that finds the same problem commits nothing.
+    - cron: '7 0 * * *'
+    - cron: '37 1 * * *'
+    - cron: '7 4 * * *'
+  # On a PR that changes the fetcher, check from GitHub that LeetCode still answers (no commit).
+  pull_request:
+    paths: [scripts/fetch-potd.js, .github/workflows/leetcode-potd.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: leetcode-potd
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check LeetCode answers from GitHub (dry run)
+        if: github.event_name == 'pull_request'
+        run: node scripts/fetch-potd.js --dry
+
+      - name: Fetch today's problem
+        if: github.event_name != 'pull_request'
+        run: node scripts/fetch-potd.js
+
+      - name: Commit and push when it changed
+        if: github.event_name != 'pull_request'
+        run: |
+          # add first: the very first run creates the file, and git diff ignores untracked files
+          git add potd/today.json
+          if git diff --cached --quiet -- potd/today.json; then echo "🟢 Same problem as before"; exit 0; fi
+          git config user.name "leetcode-potd bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "potd: $(node -p "require('./potd/today.json').date")"
+          git pull --rebase origin main
+          git push origin HEAD:main

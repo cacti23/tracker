@@ -23,6 +23,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.url.includes('api.github.com') || e.request.url.includes('gist.githubusercontent.com')) return;
   // our own serverless functions (GitHub sign-in): always live, never cached
   if (new URL(e.request.url).pathname.startsWith('/api/')) return;
+  // LeetCode problem of the day: always live, so the dashboard never shows yesterday's from the cache
+  if (new URL(e.request.url).pathname.startsWith('/potd/')) return
   // Vercel's anonymous page counts: always live, never cached
   if (new URL(e.request.url).pathname.startsWith('/_vercel/')) return;
   // HTML/JS: answer from the cache at once and refresh it in the background (stale-while-revalidate).
