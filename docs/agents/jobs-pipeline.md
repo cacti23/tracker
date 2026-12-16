@@ -32,9 +32,9 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 
 ### Fetch filters (stage 4)
 
-1. **Role** (`roleFit`): engineering titles only; manager, sales, recruiter, DevRel, intern and similar are dropped.
+1. **Role** (`roleFit`): engineering titles only. Job words (manager, designer, analyst, PM, advocate, recruiter, intern...) are always dropped; area words (sales, marketing, finance, support...) only when the title isn't clearly a software engineer's ("Software Engineer, Finance Platform" stays). AI and mobile titles also need an engineering word.
 2. **Level** (`levelFit`): Staff, Principal, Distinguished, Fellow, Architect, Head of, VP, new grad, graduate, apprentice, trainee are dropped. Senior, Lead, MTS and plain titles stay.
-3. **Location** (`readLocation` in `jobs/tools.js`): India + remote → `in`; India place → `on`; another country/region named → dropped. A worldwide lead (`ww`) must name **no place at all**, only global words (Remote, Global, Worldwide, Anywhere, APAC) — `globalOnly`.
+3. **Location** (`readLocation` in `jobs/tools.js`): India + remote → `in`; India place → `on`; another country/region named → dropped. A title ending in " - City, Country" counts as the place (`placeInTitle`: one Speechify role per city, all "Remote"). A worldwide lead (`ww`) must name **no place at all**, only global words (Remote, Global, Worldwide, Anywhere, APAC) — `globalOnly`.
 4. **Rank + cap**: India remote, then India office, then worldwide; newest first inside each; 500 max with up to 100 slots kept for worldwide leads.
 5. A transient ATS failure (timeout, 429, 5xx) keeps that company's last-known jobs for one cycle, marked ⚠.
 
