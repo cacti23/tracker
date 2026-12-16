@@ -303,6 +303,18 @@ test('REGRESSION: a newer-but-much-thinner cloud copy must not overwrite richer,
   assert.equal(cloud.data['dsa-revise-v1'], big) // cloud repaired from the richer side
 })
 
+test('a device that deletes most of its own data keeps the delete: its own last upload is not "a richer cloud"', async () => {
+  const big = JSON.stringify({ q1: { grade: 'solid' }, q2: { grade: 'shaky' }, q3: { grade: 'forgot' }, q4: { note: 'x'.repeat(500) } })
+  localStorage.setItem('dsa-revise-v1', big)
+  await reconcileOnce() // pushes; the cloud is now exactly this device's upload
+  const small = JSON.stringify({ q1: { grade: 'solid' } })
+  localStorage.setItem('dsa-revise-v1', small) // the user deletes 3 of 4 entries
+  await reconcileOnce()
+  assert.equal(localStorage.getItem('dsa-revise-v1'), small, 'the deleted entries must not come back')
+  const cloud = JSON.parse(fakeGitHub.gist.files['dsa.json'].content)
+  assert.equal(cloud.data['dsa-revise-v1'], small, 'the delete is uploaded')
+})
+
 test('INCIDENT REPLAY (2026-10-01): a device holding only 2 keys must never overwrite a 15-key cloud backup', async () => {
   // Real incident: dsa.json went 161,979 bytes/15 keys -> 123 bytes/2 keys (dsa-revise-v1 +
   // dsa-revise-migrated-v1) when a near-empty device pushed over the cloud, and every later
