@@ -240,11 +240,11 @@ function _psCreditCleanSolve(lcKey) {
   _refreshReviseOnSolve(lcKey)
   if (getStatus(lcKey) !== 'Solved') setQuestionStatus(lcKey, 'Solved')
 }
-// A question is "due" if never practiced OR last practiced > N days ago (N = per-key review interval)
+// A question is "due" if never practiced OR N calendar days have passed (N = per-key review interval)
 function isDue(lcKey) {
   const last = getLastPracticed(lcKey)
   if (!last) return true
-  return (Date.now() - new Date(last).getTime()) > getReviewInterval(lcKey) * 24 * 60 * 60 * 1000
+  return dueAfterDays(last, getReviewInterval(lcKey))
 }
 
 // CODE queue "due": you've engaged with it and it's overdue on the code ladder, OR a "forgot"
