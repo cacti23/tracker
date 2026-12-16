@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Go Cheat Sheet — Learn Go, chapters 1 to 9</title>
+<link href="../vendor/prism/themes/prism.min.css" rel="stylesheet"/><link href="../css/prism-contrast.css" rel="stylesheet"/>
+<link href="../css/notes.css" rel="stylesheet"/>
+<style>
+  :root{ --accent:#007d9c; --accent-soft:#007d9c14; --accent-line:#007d9c40; --ink:#37352f; --muted:#6b675e; --rule:#ebe9e4; --code-bg:#f6f8f8; --warn:#c2410c; --good:#007d9c; }
+  body{margin:2.2em auto;max-width:900px;padding:0 18px;color:var(--ink);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;}
+  h2{font-size:1.35rem;font-weight:700;margin:2.2em 0 .2em;letter-spacing:-.01em;
+    padding-top:.5em;border-top:1px solid var(--rule)}
+  h3{font-size:1.05rem;font-weight:700;margin:1.4em 0 .15em}
+  code:not([class*=language]){background:var(--code-bg);padding:.08em .38em;border-radius:5px;font-size:.88em;
+    font-family:"SF Mono",SFMono-Regular,Consolas,monospace}
+  .nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:1.4em 0 0}
+  .nav a{display:block;padding:9px 12px;border:1px solid var(--rule);border-left:3px solid var(--accent);
+    border-radius:7px;color:var(--ink);font-size:.86rem;background:#fff;transition:.12s}
+  .nav a b{display:block;font-size:.68rem;color:var(--muted);font-weight:600;letter-spacing:.04em}
+  .tldr{font-style:italic;color:var(--accent);font-weight:600;font-size:1.02rem;margin:.1em 0 .7em}
+  pre[class*=language]{border:1px solid var(--rule);border-radius:9px;font-size:.86rem;margin:.9em 0;line-height:1.5}
+  .pill{display:inline-block;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);
+    border-radius:20px;padding:.05em .6em;font-size:.72rem;font-weight:600;margin:0 .15em;white-space:nowrap}
+  .box ul{margin:.3em 0 0;padding-left:1.2em}
+  .box li{margin:.25em 0}
+  .recap td:first-child{white-space:nowrap;font-weight:600}
+  details{border:1px solid var(--rule);border-radius:8px;padding:.5em .9em;margin:.5em 0}
+  summary{cursor:pointer;font-weight:600}
+  details[open] summary{margin-bottom:.35em}
+  @media print{
+    .nav{display:none}
+    body{margin:0;max-width:100%;padding:0;font-size:12px;line-height:1.4}
+    h1.title{font-size:1.6rem}
+    h2{font-size:1.1rem;margin-top:1em;page-break-after:avoid}
+    h3{font-size:.98rem;page-break-after:avoid}
+    pre[class*=language]{font-size:.68rem;line-height:1.35}
+    figure,tr,.box,details{page-break-inside:avoid}
+    @page{size:A4;margin:8mm}
+  }
+</style>
+<link rel="stylesheet" href="notes-dark.css"/>
+<script src="../js/notes-theme.js"></script>
+<script src="../js/analytics.js" defer></script>
+</head>
+<body>
+
+<h1 class="title">🐹 Go Cheat Sheet</h1>
+<p class="sub">Boot.dev <b>Learn Go</b>, chapters 1 to 9, the way a senior Go engineer would want you to remember them. Each chapter: one rule, one picture, one snippet, the traps. Every snippet runs on Go 1.22+ (imports trimmed), and the outputs in the comments are real. <span class="pill">➕ beyond the lesson</span> marks the few extras that aren't in the course.</p>
+
+<h2 id="g0">⚡ The 60-second recap</h2>
+<table class="recap">
+  <tr><th>Chapter</th><th>If you remember one thing</th></tr>
+  <tr><td>1 · 📦 Variables</td><td>One type per variable, fixed before the program runs. Everything starts at its zero value.</td></tr>
+  <tr><td>2 · 🔒 Constants</td><td><code>const</code> is a value known at compile time. <code>Sprintf</code> builds a string, <code>Printf</code> prints it.</td></tr>
+  <tr><td>3 · 🚦 Conditionals</td><td>No parentheses, braces always. <code>switch</code> stops after a match by itself.</td></tr>
+  <tr><td>4 · 🛠️ Functions</td><td>Types after names, many return values, and arguments are copies.</td></tr>
+  <tr><td>5 · 🧱 Structs</td><td>A struct groups fields. A method is a function with a receiver.</td></tr>
+  <tr><td>6 · 🔌 Interfaces</td><td>A list of methods. Any type that has them fits, with no <code>implements</code>.</td></tr>
+  <tr><td>7 · 🚨 Errors</td><td>An error is a value. Return it last, check it right away.</td></tr>
+  <tr><td>8 · 🔁 Loops</td><td>There is only <code>for</code>. It does counting, while and forever.</td></tr>
+  <tr><td>9 · 🍕 Slices</td><td>A slice is a window onto an array. Always write <code>s = append(s, x)</code>.</td></tr>
+</table>
+
+<nav class="nav">
+  <a href="#g1"><b>01</b>📦 Variables</a>
+  <a href="#g2"><b>02</b>🔒 Constants &amp; fmt</a>
+  <a href="#g3"><b>03</b>🚦 Conditionals</a>
+  <a href="#g4"><b>04</b>🛠️ Functions</a>
+  <a href="#g5"><b>05</b>🧱 Structs</a>
+  <a href="#g6"><b>06</b>🔌 Interfaces</a>
+  <a href="#g7"><b>07</b>🚨 Errors</a>
+  <a href="#g8"><b>08</b>🔁 Loops</a>
+  <a href="#g9"><b>09</b>🍕 Slices</a>
+  <a href="#g10"><b>✅</b>🧠 Self-test</a>
+</nav>
+
+<!-- ───────────────────────── 1 ───────────────────────── -->
+<h2 id="g1">1 · 📦 Variables</h2>
+<p class="tldr">Every variable has one type, fixed at compile time, and starts at its zero value.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> A labelled jar. The label (the type) is printed before the program runs. You can swap what's inside, never the label.</div>
+<pre class="language-go"><code class="language-go">var version = "v1" // package level: var only
+
+func main() {
+	var count int          // zero value: 0
+	name := "Textio"       // declare + infer: string
+	rate, sent := 0.02, 50 // two at once: float64, int
+
+	cost := rate * float64(sent) // convert: Go never mixes types
+	f := 3.99
+	n := int(f) // 3: truncates, never rounds
+
+	fmt.Println(version, count, name, cost, n)
+	// v1 0 Textio 1 3
+}</code></pre>
+<table>
+  <tr><th>Type</th><th>Zero value</th><th>Use it for</th></tr>
+  <tr><td><code>int</code></td><td><code>0</code></td><td>whole numbers (the default)</td></tr>
+  <tr><td><code>float64</code></td><td><code>0</code></td><td>decimals (the default)</td></tr>
+  <tr><td><code>bool</code></td><td><code>false</code></td><td>yes / no</td></tr>
+  <tr><td><code>string</code></td><td><code>""</code></td><td>text</td></tr>
+  <tr><td><code>byte</code> = <code>uint8</code>, <code>rune</code> = <code>int32</code></td><td><code>0</code></td><td>raw bytes, one Unicode character</td></tr>
+</table>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li><code>:=</code> works only inside a function. At package level write <code>var</code>.</li>
+  <li>An unused variable doesn't compile: <code>declared and not used: x</code>.</li>
+  <li><code>int(3.99)</code> is <code>3</code> and <code>int(-3.9)</code> is <code>-3</code>. It cuts off the decimals, it never rounds.</li>
+  <li>No mixing types: <code>"n: " + 5</code> and <code>2.5 * n</code> (with <code>n</code> an <code>int</code>) don't compile. Convert first, or use <code>fmt.Sprintf</code>.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> <code>x := value</code> inside functions. <code>var x T</code> when you want the zero value. Stick to <code>int</code> and <code>float64</code> unless you need an exact size. Go compiles to one fast binary, and its garbage collector frees memory for you.</div>
+
+<!-- ───────────────────────── 2 ───────────────────────── -->
+<h2 id="g2">2 · 🔒 Constants &amp; formatting</h2>
+<p class="tldr">A constant is fixed before the program runs. <code>Sprintf</code> builds a string, <code>Printf</code> prints it.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> A constant is engraved in stone at build time. If the value needs the program running (the clock, user input), it can't be engraved.</div>
+<pre class="language-go"><code class="language-go">const secondsPerHour = 60 * 60 // computed at compile time ✅
+// const now = time.Now()      // ❌ only known at run time
+
+func main() {
+	name, rate, subbed := "Lane", 10.523, true
+	msg := fmt.Sprintf("%s rate %.1f subscribed %t (%v)", name, rate, subbed, secondsPerHour)
+	fmt.Println(msg) // Lane rate 10.5 subscribed true (3600)
+
+	bear := "🐻"
+	fmt.Println(len(bear), utf8.RuneCountInString(bear)) // 4 1
+}</code></pre>
+<table>
+  <tr><th>Verb</th><th>Prints</th><th>Example → output</th></tr>
+  <tr><td><code>%v</code></td><td>any value, default format</td><td><code>%v</code>, 3600 → <code>3600</code></td></tr>
+  <tr><td><code>%s</code></td><td>a string</td><td><code>%s</code>, "Lane" → <code>Lane</code></td></tr>
+  <tr><td><code>%d</code></td><td>an integer</td><td><code>%d</code>, 42 → <code>42</code></td></tr>
+  <tr><td><code>%f</code> · <code>%.2f</code></td><td>a float · 2 decimals</td><td><code>%.2f</code>, 10.523 → <code>10.52</code></td></tr>
+  <tr><td><code>%t</code></td><td>a bool</td><td><code>%t</code>, true → <code>true</code></td></tr>
+  <tr><td><code>%T</code> <span class="pill">➕</span></td><td>the type</td><td><code>%T</code>, 3.0 → <code>float64</code></td></tr>
+  <tr><td><code>%q</code> <span class="pill">➕</span></td><td>a quoted string</td><td><code>%q</code>, "hi" → <code>"hi"</code></td></tr>
+</table>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li><code>const x := 1</code> doesn't compile. Constants use <code>=</code>.</li>
+  <li>Only basic values (numbers, strings, bools) can be constants. No slices, maps or structs.</li>
+  <li><code>len("🐻")</code> is <code>4</code>: <code>len</code> counts bytes. Count characters with <code>utf8.RuneCountInString</code> → <code>1</code>.</li>
+  <li><code>Printf</code> adds no newline. End the format with <code>\n</code>.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Name your magic numbers as constants, and computed ones are fine (<code>60 * 60</code>). Build mixed text with <code>fmt.Sprintf</code>, not by gluing conversions together.</div>
+
+<!-- ───────────────────────── 3 ───────────────────────── -->
+<h2 id="g3">3 · 🚦 Conditionals</h2>
+<p class="tldr">No parentheses, braces always, and <code>switch</code> stops after the first match.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> A <code>switch</code> is a row of doors. You walk through the first one that matches and leave. <code>fallthrough</code> pushes you through the next door without checking its sign.</div>
+<pre class="language-go"><code class="language-go">func billingCost(plan string) float64 {
+	switch plan { // no break needed: cases never fall through
+	case "basic":
+		return 10.0
+	case "pro":
+		return 20.0
+	case "enterprise", "business": // many values, one case
+		return 50.0
+	default:
+		return 0.0
+	}
+}
+
+func main() {
+	if n := len("hi@x.io"); n &lt; 10 { // n exists only inside this if/else
+		fmt.Println("email too short:", n) // email too short: 7
+	}
+	fmt.Println(billingCost("pro")) // 20
+}</code></pre>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li>The <code>{</code> must be on the same line as <code>if</code>, <code>else</code> or <code>switch</code>, or it won't compile.</li>
+  <li>A variable made in <code>if n := …; n &lt; 10</code> exists only in that <code>if</code> and its <code>else</code>.</li>
+  <li><code>fallthrough</code> runs the next case's body even if that case doesn't match.</li>
+  <li><span class="pill">➕</span> A <code>switch</code> with no value is a tidy if/else chain: <code>switch { case hour &lt; 12: … default: … }</code>.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Handle the odd case first and <code>return</code> early, so the main path isn't buried in <code>else</code>. Prefer <code>switch</code> to a long if/else chain.</div>
+
+<!-- ───────────────────────── 4 ───────────────────────── -->
+<h2 id="g4">4 · 🛠️ Functions</h2>
+<p class="tldr">Types after names, many return values, and every argument is a copy.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> Calling a function hands it a photocopy. It can scribble on the copy; your original stays clean. (Slices are the twist: the copy still points at the same data. See chapter 9.)</div>
+<pre class="language-go"><code class="language-go">func divide(a, b int) (int, error) { // a, b share one type
+	if b == 0 {
+		return 0, errors.New("can't divide by zero") // guard clause
+	}
+	return a / b, nil
+}
+
+func adder() func(int) int { // returns a closure
+	sum := 0
+	return func(x int) int {
+		sum += x // uses the same sum every call
+		return sum
+	}
+}
+
+func main() {
+	defer fmt.Println("done") // runs last, as main returns
+
+	if _, err := divide(1, 0); err != nil { // _ drops the value we don't need
+		fmt.Println(err) // can't divide by zero
+	}
+
+	add := adder()
+	add(5)
+	fmt.Println(add(10)) // 15
+}</code></pre>
+<h3>⏳ defer: read now, run last</h3>
+<pre class="language-go"><code class="language-go">func main() {
+	x := 1
+	defer fmt.Println("deferred x =", x) // x is read NOW
+	x = 2
+	defer fmt.Println("I run first") // last in, first out
+}
+
+// I run first
+// deferred x = 1</code></pre>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li><code>defer</code> reads its arguments on the line where you write it, and deferred calls run last in, first out.</li>
+  <li>A named result like <code>func f() (n int, err error)</code> starts at its zero value. A bare <code>return</code> is fine only in very short functions.</li>
+  <li>A closure keeps its outer variables alive. Each call to <code>adder()</code> gets its own <code>sum</code>.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Guard clauses first, the happy path last and unindented. Return explicitly. Use <code>_</code> for a value you don't need. Functions are values: pass them in, return them, curry them.</div>
+
+<!-- ───────────────────────── 5 ───────────────────────── -->
+<h2 id="g5">5 · 🧱 Structs</h2>
+<p class="tldr">A struct groups related fields. A method is a function with a receiver.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> A form with named boxes. Embedding staples one form inside another, so its boxes read as if they were your own.</div>
+<pre class="language-go"><code class="language-go">type car struct {
+	brand string
+	doors int
+}
+
+type truck struct {
+	car     // embedded: car's fields move up a level
+	bedSize int
+}
+
+func (c car) label() string { // value receiver: c is a copy
+	return fmt.Sprintf("%s, %d doors", c.brand, c.doors)
+}
+
+func main() {
+	t := truck{car: car{brand: "Toyota", doors: 2}, bedSize: 10}
+	fmt.Println(t.brand)   // Toyota (no t.car.brand needed)
+	fmt.Println(t.label()) // Toyota, 2 doors
+
+	pt := struct{ X, Y int }{X: 1, Y: 2} // anonymous: a one-off shape
+	fmt.Println(pt.X)                    // 1
+
+}</code></pre>
+<table>
+  <tr><th>Kind</th><th>Looks like</th><th>You write</th></tr>
+  <tr><td>Nested</td><td><code>truck{ c car }</code></td><td><code>t.c.brand</code></td></tr>
+  <tr><td>Embedded</td><td><code>truck{ car }</code></td><td><code>t.brand</code> (promoted)</td></tr>
+  <tr><td>Anonymous</td><td><code>struct{ X, Y int }{1, 2}</code></td><td>for one-off shapes only</td></tr>
+</table>
+<h3>📏 Field order changes the size</h3>
+<pre class="language-go"><code class="language-go">type loose struct {
+	a uint8  // 1 byte + 1 byte padding
+	b uint16 // 2 bytes
+	c uint8  // 1 byte + 1 byte padding
+}
+
+type tight struct {
+	b uint16 // biggest first
+	a uint8
+	c uint8
+}
+
+func main() {
+	fmt.Println(reflect.TypeOf(loose{}).Size())    // 6
+	fmt.Println(reflect.TypeOf(tight{}).Size())    // 4
+	fmt.Println(reflect.TypeOf(struct{}{}).Size()) // 0
+}</code></pre>
+<h3>✏️ Value vs pointer receiver <span class="pill">➕</span></h3>
+<pre class="language-go"><code class="language-go">type car struct{ speed int }
+
+func (c car) boostCopy() { c.speed += 10 } // changes a copy
+func (c *car) boost()    { c.speed += 10 } // changes the original
+
+func main() {
+	c := car{speed: 50}
+	c.boostCopy()
+	fmt.Println(c.speed) // 50
+	c.boost()
+	fmt.Println(c.speed) // 60
+
+	var v any = "hi"
+	n, ok := v.(int)
+	fmt.Println(n, ok) // 0 false: safe
+	// v.(int) alone would panic
+}</code></pre>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li>A value receiver <code>func (c car)</code> works on a copy. Changes vanish when the method returns.</li>
+  <li>Go pads fields to line them up in memory. Order them biggest first only when memory really matters.</li>
+  <li>An empty <code>struct{}</code> takes 0 bytes. <span class="pill">➕</span> That makes <code>map[string]struct{}</code> the classic Go set.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Name fields in literals (<code>car{brand: "Toyota"}</code>), so adding a field later doesn't break anything. Embed to reuse fields, not to fake inheritance.</div>
+
+<!-- ───────────────────────── 6 ───────────────────────── -->
+<h2 id="g6">6 · 🔌 Interfaces</h2>
+<p class="tldr">An interface is a list of methods. Any type with those methods fits, with no <code>implements</code> keyword.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> A wall socket. Any plug with the right shape fits, and the socket never asks who made the device.</div>
+<pre class="language-go"><code class="language-go">type shape interface {
+	area() float64
+}
+
+type rect struct{ w, h float64 }
+type circle struct{ r float64 }
+
+func (r rect) area() float64   { return r.w * r.h }
+func (c circle) area() float64 { return math.Pi * c.r * c.r }
+
+var _ shape = rect{} // compile-time proof that rect is a shape
+
+func describe(s shape) string {
+	switch v := s.(type) { // type switch: v is the concrete value
+	case rect:
+		return fmt.Sprintf("rect %vx%v", v.w, v.h)
+	case circle:
+		return fmt.Sprintf("circle r=%v", v.r)
+	default:
+		return "unknown"
+	}
+}
+
+func main() {
+	shapes := []shape{rect{2, 3}, circle{1}}
+	for _, s := range shapes {
+		fmt.Println(describe(s), s.area())
+	}
+	// rect 2x3 6
+	// circle r=1 3.141592653589793
+
+	if c, ok := shapes[1].(circle); ok { // comma-ok: never panics
+		fmt.Println(c.r) // 1
+	}
+}</code></pre>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li><code>s.(circle)</code> without <code>, ok</code> panics when <code>s</code> isn't a circle. Use <code>c, ok := s.(circle)</code>.</li>
+  <li><code>any</code> is the same as <code>interface{}</code>: it accepts everything and tells you nothing.</li>
+  <li>An interface shouldn't know its implementers. A <code>vehicle</code> with <code>IsFiretruck()</code> is a smell.</li>
+  <li>Interfaces aren't classes: no constructors, no inheritance, just a list of methods.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Keep interfaces small, often one method. Build bigger ones by embedding smaller ones. Name parameters in interface methods so they explain themselves. <span class="pill">➕</span> <code>var _ shape = rect{}</code> makes the compiler prove <code>rect</code> fits.</div>
+
+<!-- ───────────────────────── 7 ───────────────────────── -->
+<h2 id="g7">7 · 🚨 Errors</h2>
+<p class="tldr">An error is just a value with an <code>Error() string</code> method. Return it last, check it right away.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> Every call comes back with a receipt. <code>nil</code> means "all good". Anything else is a note saying what went wrong, and you read it before moving on.</div>
+<pre class="language-go"><code class="language-go">type divideError struct{ dividend float64 }
+
+func (e divideError) Error() string { // has Error() string, so it IS an error
+	return fmt.Sprintf("cannot divide %v by zero", e.dividend)
+}
+
+func divide(a, b float64) (float64, error) {
+	if b == 0 {
+		return 0, divideError{dividend: a} // zero value + the error
+	}
+	return a / b, nil
+}
+
+func parseID(id string) (int, error) {
+	n, err := strconv.Atoi(id)
+	if err != nil {
+		return 0, fmt.Errorf("parse id %q: %w", id, err) // add context, keep the cause
+	}
+	return n, nil
+}
+
+func main() {
+	if _, err := divide(10, 0); err != nil {
+		fmt.Println(err) // cannot divide 10 by zero
+	}
+
+	_, err := parseID("42b")
+	fmt.Println(err)
+	// parse id "42b": strconv.Atoi: parsing "42b": invalid syntax
+	fmt.Println(errors.Is(err, strconv.ErrSyntax)) // true
+}</code></pre>
+<table>
+  <tr><th>Need</th><th>Use</th></tr>
+  <tr><td>A simple message</td><td><code>errors.New("can't divide by zero")</code></td></tr>
+  <tr><td>A message with values</td><td><code>fmt.Errorf("user %d not found", id)</code></td></tr>
+  <tr><td>Add context, keep the cause</td><td><code>fmt.Errorf("load: %w", err)</code></td></tr>
+  <tr><td>Extra fields on the error</td><td>your own type with <code>Error() string</code></td></tr>
+  <tr><td>Is it that error? <span class="pill">➕</span></td><td><code>errors.Is(err, target)</code> · <code>errors.As(err, &amp;myErr)</code></td></tr>
+</table>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li>On failure, return the zero value for everything else: <code>return 0, err</code>.</li>
+  <li><code>panic</code> and <code>recover</code> are not try/catch. Use them almost never. For a failure the program truly can't survive, <code>log.Fatal</code>.</li>
+  <li><span class="pill">➕</span> Error text starts lowercase and has no full stop, because it gets wrapped: <code>parse id "42b": strconv.Atoi: …</code>.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> <code>if err != nil { return …, err }</code> right after the call, every time. It looks repetitive; that's the point. Every failure is visible where it happens.</div>
+
+<!-- ───────────────────────── 8 ───────────────────────── -->
+<h2 id="g8">8 · 🔁 Loops</h2>
+<p class="tldr">Go has one loop, <code>for</code>. It counts, it works as a while, and it runs forever.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> One keyword, three gears: <code>for i := 0; i &lt; n; i++</code> counts, <code>for cond</code> waits, <code>for</code> spins until you <code>break</code>.</div>
+<pre class="language-go"><code class="language-go">func main() {
+	for i := 0; i &lt; 3; i++ { // classic: init; condition; after
+		fmt.Print(i, " ") // 0 1 2
+	}
+	fmt.Println()
+
+	cost := 1
+	for cost &lt; 100 { // Go's "while" loop
+		cost *= 3
+	}
+	fmt.Println(cost) // 243
+
+	for i := range 10 { // Go 1.22+: 0 to 9
+		if i%2 == 0 {
+			continue // skip to the next i
+		}
+		if i &gt; 7 {
+			break // leave the loop
+		}
+		fmt.Print(i, " ") // 1 3 5 7
+	}
+	fmt.Println()
+
+	for { // forever: needs a break or return
+		break
+	}
+}</code></pre>
+<h3>🔢 The √n trick (from the primes lesson)</h3>
+<pre class="language-go"><code class="language-go">func isPrime(n int) bool {
+	if n &lt; 2 {
+		return false
+	}
+	for i := 2; i*i &lt;= n; i++ { // stop at √n
+		if n%i == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func main() {
+	for i := range 20 {
+		if isPrime(i) {
+			fmt.Print(i, " ")
+		}
+	}
+	fmt.Println() // 2 3 5 7 11 13 17 19
+}</code></pre>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li>There is no <code>while</code> keyword. <code>for cost &lt; 100 { }</code> is the while loop.</li>
+  <li>A bare <code>for { }</code> needs a <code>break</code> or <code>return</code>, or it never ends.</li>
+  <li><span class="pill">➕</span> <code>for i := range 10</code> needs Go 1.22 or newer.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Use <code>continue</code> to skip a case early instead of nesting <code>if</code>s. Divisors only go up to √n, so loop while <code>i*i &lt;= n</code>.</div>
+
+<!-- ───────────────────────── 9 ───────────────────────── -->
+<h2 id="g9">9 · 🍕 Slices</h2>
+<p class="tldr">An array has a fixed size. A slice is a window onto an array: a pointer, a length and a capacity.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> The array is a pizza; a slice is the part of it you're looking at. Two slices can look at the same pizza, so a bite through one shows in the other.</div>
+<table>
+  <tr><th></th><th>Array <code>[3]int</code></th><th>Slice <code>[]int</code></th></tr>
+  <tr><td>Size</td><td>fixed, part of the type</td><td>grows with <code>append</code></td></tr>
+  <tr><td>Assign or pass</td><td>copies every element</td><td>copies the window, shares the data</td></tr>
+  <tr><td>Zero value</td><td><code>[0 0 0]</code></td><td><code>nil</code> (len 0, <code>append</code> still works)</td></tr>
+</table>
+<pre class="language-go"><code class="language-go">func sum(nums ...float64) float64 { // variadic: nums is a []float64
+	total := 0.0
+	for _, n := range nums {
+		total += n
+	}
+	return total
+}
+
+func main() {
+	arr := [3]int{1, 2, 3}              // array: the size is part of the type
+	s := arr[0:2]                       // slice: a window on arr, [low:high)
+	s[0] = 99                           // writes into arr itself
+	fmt.Println(arr, s, len(s), cap(s)) // [99 2 3] [99 2] 2 3
+
+	costs := make([]float64, 0, 3) // len 0, room for 3
+	for i := range 3 {
+		costs = append(costs, float64(i)) // ALWAYS assign back
+	}
+	fmt.Println(costs) // [0 1 2]
+
+	fmt.Println(sum(1, 2, 3), sum(costs...)) // 6 3
+
+	var tags []string // nil slice: len 0, append still works
+	tags = append(tags, "urgent")
+	fmt.Println(tags, len(tags)) // [urgent] 1
+
+	grid := make([][]int, 2) // 2D: make every row too
+	for i := range grid {
+		grid[i] = make([]int, 3)
+	}
+	fmt.Println(grid) // [[0 0 0] [0 0 0]]
+}</code></pre>
+<h3>😱 The append trap</h3>
+<pre class="language-go"><code class="language-go">func main() {
+	i := make([]int, 3, 8) // len 3, room for 8
+	j := append(i, 4)      // fits: writes into i's array
+	g := append(i, 5)      // same slot: overwrites the 4
+	fmt.Println(j, g)      // [0 0 0 5] [0 0 0 5] 😱
+
+	bad := make([]int, 3) // len 3 = three zeros already
+	bad = append(bad, 7)
+	fmt.Println(bad) // [0 0 0 7]
+
+	good := make([]int, 0, 3) // len 0, cap 3
+	good = append(good, 7)
+	fmt.Println(good) // [7]
+}</code></pre>
+<h3>📋 Copies, shared data and strings</h3>
+<pre class="language-go"><code class="language-go">type msg struct{ read bool }
+
+func zeroFirst(s []int) { s[0] = 0 } // writes the shared array
+
+func main() {
+	nums := []int{1, 2, 3}
+	zeroFirst(nums)
+	fmt.Println(nums) // [0 2 3]: the caller sees it
+
+	msgs := []msg{{}, {}}
+	for _, m := range msgs {
+		m.read = true // m is a COPY
+	}
+	fmt.Println(msgs[0].read) // false
+	for i := range msgs {
+		msgs[i].read = true // write through the index
+	}
+	fmt.Println(msgs[0].read) // true
+
+	s := "hé"
+	fmt.Println(len(s), s[1]) // 3 195: bytes, not letters
+	for i, r := range s {     // range gives runes
+		fmt.Println(i, string(r)) // 0 h, then 1 é
+	}
+}</code></pre>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li><code>append</code> may write into the shared array when there's room. Always assign back to the same variable: <code>s = append(s, x)</code>.</li>
+  <li><code>make([]int, 3)</code> already holds three zeros. To fill with <code>append</code>, use <code>make([]int, 0, 3)</code>.</li>
+  <li><code>for _, v := range s</code> gives a copy of each element. Change items through <code>s[i]</code>.</li>
+  <li>A function can change a slice's elements, and the caller sees it (that's how <code>Read(buf []byte)</code> fills your buffer). If it appends, return the new slice.</li>
+  <li><code>s[low:high]</code> includes <code>low</code> and stops before <code>high</code>.</li>
+  <li>A 2D slice needs a <code>make</code> for every row.</li>
+  <li>Indexing a string gives a byte. <code>range</code> over a string gives runes (characters).</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Reach for slices, almost never arrays. If you know the size, <code>make([]T, 0, n)</code> then <code>append</code>. Spread a slice into a variadic function with <code>f(s...)</code>.</div>
+
+<!-- ───────────────────────── self-test ───────────────────────── -->
+<h2 id="g10">🧠 Self-test (tap to check)</h2>
+<details><summary>1. What is <code>int(9.99)</code>?</summary><code>9</code>. Converting to <code>int</code> cuts the decimals off; it never rounds.</details>
+<details><summary>2. Can you write <code>x := 5</code> outside a function?</summary>No. At package level it has to be <code>var x = 5</code>.</details>
+<details><summary>3. What does <code>len("🐻")</code> return?</summary><code>4</code>, the number of bytes. The bear is one rune.</details>
+<details><summary>4. A <code>switch</code> matches <code>case 2</code>. Does <code>case 3</code> run too?</summary>Only if <code>case 2</code> ends with <code>fallthrough</code>, and then it runs without checking.</details>
+<details><summary>5. <code>x := 1; defer fmt.Println(x); x = 2</code>. What prints?</summary><code>1</code>. <code>defer</code> reads its arguments when the line runs.</details>
+<details><summary>6. Which is smaller: <code>{uint8, uint16, uint8}</code> or <code>{uint16, uint8, uint8}</code>?</summary>The second: 4 bytes against 6. Padding fills the gaps in the first.</details>
+<details><summary>7. Your type has a method <code>Error() string</code>. Is it an <code>error</code>?</summary>Yes. Interfaces are met automatically; nothing has to say "implements".</details>
+<details><summary>8. A function failed. What does it return besides the error?</summary>The zero values: <code>return 0, err</code>, <code>return "", err</code>, <code>return nil, err</code>.</details>
+<details><summary>9. <code>i := make([]int, 3, 8)</code>, then <code>j := append(i, 4)</code> and <code>g := append(i, 5)</code>. What is <code>j</code>?</summary><code>[0 0 0 5]</code>. Both share <code>i</code>'s array, so the second append overwrote the 4.</details>
+<details><summary>10. <code>for _, m := range msgs { m.read = true }</code>. Did <code>msgs</code> change?</summary>No. <code>m</code> is a copy. Write <code>msgs[i].read = true</code>.</details>
+
+<p class="hint">Source: Boot.dev Learn Go, chapters 1 to 9. Checked with Go 1.27.</p>
+
+<script src="../vendor/prism/components/prism-core.min.js"></script>
+<script src="../vendor/prism/components/prism-clike.min.js"></script>
+<script src="../vendor/prism/components/prism-go.min.js"></script>
+<script src="../js/back-button.js"></script>
+</body></html>
