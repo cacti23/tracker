@@ -11,19 +11,16 @@ const os = require('os')
 const path = require('path')
 
 const ROOT = path.join(__dirname, '..')
-
-// The generic example in the owner prompt text in sysdesign/system-design.html.
 const ALLOWED_IDS = new Set(['DM-Q004'])
 
-// Lines that only exist in a real card file.
 const BAD_LINES = [
-  [/^### [A-Z]{2,4}-(Q|R)\\d+$/, 'a real card heading'],
+  [/^### [A-Z]{2,4}-(Q|R)\d+$/, 'a real card heading'],
   [/^Grade: [✅⚠️❌🔧⏭️]/, 'a real grade line'],
-  [/Last practised: \\d{4}-\\d{2}-\\d{2}/, 'a real Last practised date'],
-  [/First asked: \\d{4}-\\d{2}-\\d{2}/, 'a real First asked date'],
+  [/Last practised: \d{4}-\d{2}-\d{2}/, 'a real Last practised date'],
+  [/First asked: \d{4}-\d{2}-\d{2}/, 'a real First asked date'],
 ]
-const BAD_ID = /\\b[A-Z]{2,4}-(Q|R)\\d{3}\\b/
-const SCANNABLE_FILE = /\\.(html|js|md|css|json|txt|xml|ya?ml)$/i
+const BAD_ID = /\b[A-Z]{2,4}-(Q|R)\d{3}\b/
+const SCANNABLE_FILE = /\.(html|js|md|css|json|txt|xml|ya?ml)$/i
 
 function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -38,10 +35,10 @@ function walk(dir, out) {
 function findLeaks(files) {
   const bad = []
   for (const f of files) {
-    fs.readFileSync(f, 'utf8').split('\\n').forEach((line, i) => {
-      for (const re of BAD_LINES) if (re[0].test(line)) bad.push(`${f}:${i + 1}  ${re[1]}`)
+    fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+      for (const re of BAD_LINES) if (re[0].test(line)) bad.push(f + ':' + (i + 1) + '  ' + re[1])
       const m = BAD_ID.exec(line)
-      if (m && !ALLOWED_IDS.has(m[0])) bad.push(`${f}:${i + 1}  real card id ${m[0]}`)
+      if (m && !ALLOWED_IDS.has(m[0])) bad.push(f + ':' + (i + 1) + '  real card id ' + m[0])
     })
   }
   return bad
@@ -52,7 +49,7 @@ test('boundary scanner detects private card IDs in every supported text file typ
   const extensions = ['html', 'js', 'md', 'css', 'json', 'txt', 'xml', 'yaml', 'yml']
   try {
     for (const extension of extensions) {
-      fs.writeFileSync(path.join(fixtureDir, `private-data.${extension}`), '### DM-Q999\\n')
+      fs.writeFileSync(path.join(fixtureDir, 'private-data.' + extension), '### DM-Q999\n')
     }
 
     const files = walk(fixtureDir, []).sort()
