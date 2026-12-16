@@ -119,3 +119,27 @@ test('a cached page opens at once from the cache while the network refreshes it'
   await new Promise((r) => setImmediate(r))
   assert.deepStrictEqual(put, ['https://t.example/jobs/applications.html'])
 })
+
+// Audit 2026-12-16: data files (jobs/feed.json...) were answered from the cache first, so the Jobs
+// pages showed the feed from the last visit, then stored "last visit = now", and jobs that arrived
+// in between never got a 🆕 badge. Data JSON now comes from the network, with the cache only offline.
+function jsonFetch(fetchImpl, cached) {
+  const handlers = {}
+  const self = { addEventListener: (t, fn) => { handlers[t] = fn }, skipWaiting() {}, clients: { claim() {} } }
+  const caches = { match: async (r) => (cached ? 'CACHED ' + (r.url || r) : undefined), open: async () => ({ put: async () => {} }) }
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), { self, caches, fetch: fetchImpl, URL })
+  let out
+  handlers.fetch({ request: { method: 'GET', mode: 'cors', url: 'https://t.example/jobs/feed.json' }, respondWith: (p) => { out = p }, waitUntil() {} })
+  return out
+}
+
+test('data JSON comes from the network even when a cached copy exists', async () => {
+  const fresh = { status: 200, clone: () => ({}), body: 'FRESH' }
+  const got = await jsonFetch(async () => fresh, true)
+  assert.strictEqual(got, fresh)
+})
+
+test('offline, data JSON falls back to the cached copy', async () => {
+  const got = await jsonFetch(() => Promise.reject(new TypeError('offline')), true)
+  assert.strictEqual(got, 'CACHED https://t.example/jobs/feed.json')
+})

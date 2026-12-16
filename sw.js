@@ -27,6 +27,18 @@ self.addEventListener('fetch', (e) => {
   if (new URL(e.request.url).pathname.startsWith('/potd/')) return
   // Vercel's anonymous page counts: always live, never cached
   if (new URL(e.request.url).pathname.startsWith('/_vercel/')) return;
+  // Data JSON (jobs feed, watchlist, funding leads): network first, the cache only offline. A cached
+  // feed showed the last visit's jobs, and the 🆕 badges of everything in between were lost.
+  if (new URL(e.request.url).pathname.endsWith('.json')) {
+    e.respondWith(fetch(e.request).then((res) => {
+      if (res && res.status === 200) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+      }
+      return res;
+    }).catch(() => caches.match(e.request)));
+    return;
+  }
   // HTML/JS: answer from the cache at once and refresh it in the background (stale-while-revalidate).
   // Network-first made every file wait a full trip to the server (~300 ms from India), in waves, so
   // the hub took ~2.7 s to start and each tab ~1 s (measured 2026-12-07). A new deploy now shows on
