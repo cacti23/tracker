@@ -224,3 +224,37 @@ test('save/load round-trip preserves generated results and per-session done-set'
   const done = evalIn(ctx.sandbox, `_qpDoneThisSession.has(${JSON.stringify(qs[0])})`)
   assert.equal(done, true, 'doneThisSession must survive a reload too')
 })
+
+// ── Due by calendar day, not by 24-hour periods (audit 2026-12-16) ──────────
+// A ✗ graded at 10 PM is "back tomorrow": it must be in the next morning's session, not
+// wait until 10 PM. "Yesterday at 23:59:59" is less than 24 hours ago at any time of day today.
+const yesterdayLate = `(function () { const d = LocalDate.addDays(new Date(), -1); d.setHours(23, 59, 59, 0); return d.toISOString() })()`
+
+test('a forgot graded late last night is due this morning', () => {
+  const { lcKey } = anyQuestion(ctx.sandbox)
+  grade(lcKey, 'forgot')
+  evalIn(ctx.sandbox, `
+    (function () {
+      const all = JSON.parse(localStorage.getItem('dsa-revise-v1'))
+      all[${JSON.stringify(lcKey)}].last = ${yesterdayLate}
+      localStorage.setItem('dsa-revise-v1', JSON.stringify(all))
+    })()
+  `)
+  assert.equal(isReviseDue(lcKey), true)
+})
+
+test('a forgot graded today is not due again today', () => {
+  const { lcKey } = anyQuestion(ctx.sandbox)
+  grade(lcKey, 'forgot')
+  assert.equal(isReviseDue(lcKey), false)
+})
+
+test('the code cooldown also counts calendar days', () => {
+  const { lcKey } = anyQuestion(ctx.sandbox)
+  const k = JSON.stringify(lcKey)
+  // a 2-day cooldown that started late on the day before yesterday ends today
+  evalIn(ctx.sandbox, `setReviewInterval(${k}, 2); _lastPracticed.put(${k}, () => (function () { const d = LocalDate.addDays(new Date(), -2); d.setHours(23, 59, 59, 0); return d.toISOString() })())`)
+  assert.equal(evalIn(ctx.sandbox, `isDue(${k})`), true)
+  evalIn(ctx.sandbox, `_lastPracticed.put(${k}, () => ${yesterdayLate})`)
+  assert.equal(evalIn(ctx.sandbox, `isDue(${k})`), false, 'one day into a 2-day cooldown is not due')
+})

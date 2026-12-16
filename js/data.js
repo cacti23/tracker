@@ -352,7 +352,7 @@ function getSeenState(lcKey) {
 // `base` is the question's state from before the day's FIRST grade (see gradeRevise in index.html):
 // a second grade the same day is a correction, so it rewinds to `base` instead of stacking.
 const REVISE_KEY = 'dsa-revise-v1'
-const REVISE_LADDER = [1, 2, 4, 8, 16]   // days — deliberately shorter than the code ladder (1,3,7,14,30)
+const REVISE_LADDER = [1, 2, 4, 8, 16]   // days — deliberately shorter than the code ladder (2,4,7,14)
 function _reviseAll() { try { return _readMap(REVISE_KEY) } catch { return null } }
 function getRevise(lcKey) { try { return _readMapShared(REVISE_KEY)[lcKey] || null } catch { return null } }
 // With `base`, the ladder steps from base.rev (the record before today's first grade) rather than
@@ -375,11 +375,16 @@ function markRevised(lcKey, grade, base) {
 function _isEngaged(lcKey) {
   return getSolveCount(lcKey) > 0 || getStatus(lcKey) !== 'Pending' || !!getRevise(lcKey)
 }
+// Due once `days` calendar days have passed since `lastIso`, counted in local days, not 24-hour
+// periods: a 1-day wait set at 10 PM is due the next morning, as "back tomorrow" promises.
+function dueAfterDays(lastIso, days) {
+  return LocalDate.key(LocalDate.addDays(new Date(lastIso), days)) <= LocalDate.key()
+}
 function isReviseDue(lcKey) {
   if (!_isEngaged(lcKey)) return false
   const r = getRevise(lcKey)
   if (!r || !r.last) return true                  // engaged but never graded → due for a first recall pass
-  return (Date.now() - new Date(r.last).getTime()) > (r.interval || 1) * 24 * 60 * 60 * 1000
+  return dueAfterDays(r.last, r.interval || 1)
 }
 // 'none' (not a revision candidate yet) | 'due' (needs a recall pass) | 'fresh' (recalled, not yet due)
 function getReviseState(lcKey) {
