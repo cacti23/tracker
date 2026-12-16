@@ -680,6 +680,7 @@
   //                                                   (the device may hold real offline
   //                                                   progress; it used to be replaced)
   //   3. cloud is much richer than local            → merge, cloud wins conflicts
+  //      (not when the cloud is this device's own last sync: local deleted, so 7 pushes)
   //   4. cloud changed + local unchanged            → pull (clean fast-forward)
   //   5. cloud changed + local ALSO edited          → merge: a key only one side changed
   //                                                   takes that side's value; for a key
@@ -714,7 +715,11 @@
       // substantially richer cloud copy from being recovered.
       var localSize = JSON.stringify(collect(keys)).length;
       var remoteSize = remoteHasData ? JSON.stringify(remote.data).length : 0;
-      if (remoteHasData && remoteSize > localSize * 2) {
+      // ...unless the cloud is exactly what this device last synced: then local is thinner
+      // because the user deleted things here, and merging the cloud back would undo the delete.
+      var cloudIsOurLastSync = remoteHasData && !!meta.keyHashes && remote.updatedAt === meta.lastSyncedAt &&
+        JSON.stringify(keyHashes(keys, remote.data)) === JSON.stringify(meta.keyHashes);
+      if (remoteHasData && remoteSize > localSize * 2 && !cloudIsOurLastSync) {
         return mergeAndSave(appId, keys, remote, { preferRemote: true, ancestor: null }, base, 0);
       }
       var localUnchangedSinceSync = !!meta.lastLocalHash && meta.lastLocalHash === localHash(keys);
