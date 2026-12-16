@@ -57,7 +57,7 @@
 <p><b>Priority queue vs heap:</b> a priority queue is the behaviour / abstract data type (remove the highest-priority item next); a binary heap is a common implementation. In interview questions, the terms are often used interchangeably.</p>
 <p><b>Costs:</b> peek <code>O(1)</code>; push and pop <code>O(log n)</code>, because they repair at most one root-to-leaf path.</p>
 
-<p>Because the array is implicit, the tree links are pure arithmetic: for index <code>i</code> (0-based), <b>parent</b> = <code>Math.floor((i−1)/2)</code> for <code>i &gt; 0</code>; <b>left</b> = <code>2i+1</code>; <b>right</b> = <code>2i+2</code>. Two operations maintain the property: <b>sift-up</b> (after a push, bubble the newcomer up) and <b>sift-down</b> (after replacing the root, sink it down).</p>
+<p>Because the array is implicit, the tree links are pure arithmetic: for index <code>i</code> (0-based), <b>parent</b> = <code>Math.floor((i−1)/2)</code> for <code>i &gt; 0</code>; <b>left</b> = <code>2i+1</code>; <b>right</b> = <code>2i+2</code>. Two operations maintain the property: <b>sift-up</b> (after a push, bubble the newcomer up) and <b>sift-down</b> (after replacing the root, sink it down). A comparator must define a consistent ordering; add a secondary key when the prompt requires deterministic tie-breaking (or stable insertion order).</p>
 
 <figure>
 <svg viewBox="0 0 600 185" role="img" aria-label="Min-heap as tree and array">
@@ -208,7 +208,7 @@ const maxHeap = () =&gt; new BinaryHeap&lt;number&gt;((a, b) =&gt; a &gt; b);</c
 <tr><td><b>Top k frequent</b></td><td>Min-heap by frequency, size <code>k</code></td><td>Least frequent kept candidate</td></tr>
 <tr><td><b>k closest</b> points</td><td>Max-heap by distance, size <code>k</code></td><td>Farthest kept point</td></tr>
 </table>
-<p><b>Setup:</b> keep only the best <code>k</code> candidates seen. The root is the <i>worst</i> candidate still kept — the threshold a newcomer must beat. Assume <code>1 ≤ k ≤ n</code> unless the problem specifies other behaviour.</p>
+<p><b>Setup:</b> keep only the best <code>k</code> candidates seen. The root is the <i>worst</i> candidate still kept — the threshold a newcomer must beat. Assume <code>1 ≤ k ≤ n</code> unless the problem specifies other behaviour. Clarify whether duplicates count as separate positions (usual k-th-element problems) or must be deduplicated.</p>
 
 <div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> After each step the heap contains the <code>k</code> largest elements seen so far, and its root is their minimum. Any newcomer smaller than the root cannot be among the top <code>k</code>, so popping the root when the size exceeds <code>k</code> never discards a true top-<code>k</code> element.</div>
 
@@ -344,7 +344,7 @@ function dijkstra(
   return dist;
 }</code></pre>
 <div class="box"><b class="tag">Prim in one sentence</b> Start from any node, push its outgoing edges to unvisited nodes into a min-heap, repeatedly take the cheapest edge that reaches a new node, mark that node visited, and add its outgoing candidate edges. For a disconnected graph, repeat from another unvisited node to get a minimum spanning forest.</div>
-<div class="box warn"><b class="tag">⚠️ Do not mix these up</b> Dijkstra orders <b>nodes by tentative distance from the source</b>; Prim orders <b>edges by weight</b> to grow a minimum spanning tree. Dijkstra is not valid with negative edge weights. With lazy duplicate entries, a common binary-heap bound for a simple graph is <code>O((V + E) log V)</code> time and <code>O(V + E)</code> space.</div>
+<div class="box warn"><b class="tag">⚠️ Do not mix these up</b> Dijkstra orders <b>nodes by tentative distance from the source</b>; Prim orders <b>edges by weight</b> to grow a minimum spanning tree. Dijkstra is not valid with negative edge weights. With lazy duplicate entries, a common binary-heap bound for a simple graph is <code>O((V + E) log V)</code> time and <code>O(V + E)</code> space; Prim with an adjacency list and binary heap is commonly <code>O(E log V)</code>. An <b>indexed heap</b> maintains <code>position[node]</code> through swaps, enabling <code>decreaseKey</code> / update in <code>O(log V)</code>; a plain binary heap does not.</div>
 <div class="box iv"><b class="tag">🎤 Interview lens</b> Explain why stale entries are safe to skip, why non-negative weights matter, and how this differs from Prim. Do not claim the heap supports decrease-key unless you implement an indexed heap.</div>
 
 <h3 id="p-lazy">4.7 · Lazy deletion — sliding window median</h3>
@@ -358,7 +358,7 @@ function dijkstra(
 <tr><td>Rebalance</td><td>Move a live root between heaps; update both logical sizes and prune the affected roots before relying on them.</td></tr>
 <tr><td>Read median</td><td>Prune both roots first; use logical sizes to choose one root or average both.</td></tr>
 </table>
-<div class="box warn"><b class="tag">⚠️ Complexity nuance</b> Lazy deletion can let physical heaps grow beyond the window size while stale entries remain buried. State the bound for the exact implementation; periodically rebuilding / compacting keeps memory bounded to <code>O(k)</code>. Explain logical vs physical sizes, and keep delayed counts separate per heap (or carefully coordinate a shared map) so duplicate values are not pruned from the wrong partition.</div>
+<div class="box warn"><b class="tag">⚠️ Complexity nuance</b> Without compaction, stale entries can remain buried: physical heap size can grow to <code>O(n)</code>, so operations are <code>O(log n)</code> and space can be <code>O(n)</code>. Periodically rebuild from the live window (or use an indexed heap) to keep <code>O(k)</code> space and <code>O(log k)</code> heap operations amortized. Explain logical vs physical sizes, and keep delayed counts separate per heap (or carefully coordinate a shared map) so duplicate values are not pruned from the wrong partition.</div>
 <div class="box iv"><b class="tag">🎤 Interview lens</b> Sliding Window Median (480) is the classic case. Do not confuse this delayed-count map with Dijkstra: Dijkstra usually skips an entry when its popped distance no longer equals <code>dist[node]</code>.</div>
 
 <!-- ───────────────────────── 5 ───────────────────────── -->
