@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Go Lesson Notes — Learn Go, chapters 10 to 17</title>
+<link href="../css/notes.css" rel="stylesheet"/>
+<style>
+  :root{ --accent:#007d9c; --accent-soft:#007d9c14; --accent-line:#007d9c40; --ink:#37352f; --muted:#6b675e; --rule:#ebe9e4; --code-bg:#f6f8f8; --warn:#c2410c; --good:#007d9c; }
+  body{margin:2.2em auto;max-width:900px;padding:0 18px;color:var(--ink);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;}
+  h2{font-size:1.35rem;font-weight:700;margin:2.2em 0 .2em;letter-spacing:-.01em;
+    padding-top:.5em;border-top:1px solid var(--rule)}
+  h3{font-size:1.05rem;font-weight:700;margin:1.4em 0 .15em}
+  code:not([class*=language]){background:var(--code-bg);padding:.08em .38em;border-radius:5px;font-size:.88em;
+    font-family:"SF Mono",SFMono-Regular,Consolas,monospace}
+  .nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:1.4em 0 0}
+  .nav a{display:block;padding:9px 12px;border:1px solid var(--rule);border-left:3px solid var(--accent);
+    border-radius:7px;color:var(--ink);font-size:.86rem;background:#fff;transition:.12s}
+  .nav a b{display:block;font-size:.68rem;color:var(--muted);font-weight:600;letter-spacing:.04em}
+  .tldr{font-style:italic;color:var(--accent);font-weight:600;font-size:1.02rem;margin:.1em 0 .7em}
+  pre[class*=language]{border:1px solid var(--rule);border-radius:9px;font-size:.86rem;margin:.9em 0;line-height:1.5}
+  .pill{display:inline-block;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);
+    border-radius:20px;padding:.05em .6em;font-size:.72rem;font-weight:600;margin:0 .15em;white-space:nowrap}
+  .box ul{margin:.3em 0 0;padding-left:1.2em}
+  .box li{margin:.25em 0}
+  .recap td:first-child{white-space:nowrap;font-weight:600}
+  ol.lessons{padding-left:0;list-style:none;margin:.6em 0}
+  ol.lessons li{padding:.55em 0;border-bottom:1px solid var(--rule)}
+  ol.lessons li b.n{display:inline-block;min-width:3.2em;color:var(--accent)}
+  details{border:1px solid var(--rule);border-radius:8px;padding:.5em .9em;margin:.5em 0}
+  summary{cursor:pointer;font-weight:600}
+  details[open] summary{margin-bottom:.35em}
+  @media print{
+    .nav{display:none}
+    body{margin:0;max-width:100%;padding:0;font-size:12px;line-height:1.4}
+    h1.title{font-size:1.6rem}
+    h2{font-size:1.1rem;margin-top:1em;page-break-after:avoid}
+    h3{font-size:.98rem;page-break-after:avoid}
+    pre[class*=language]{font-size:.68rem;line-height:1.35}
+    figure,tr,.box,details{page-break-inside:avoid}
+    @page{size:A4;margin:8mm}
+  }
+</style>
+<link rel="stylesheet" href="notes-dark.css"/>
+<script src="../js/notes-theme.js"></script>
+<script src="../js/analytics.js" defer></script>
+</head>
+<body>
+<h1 class="title">📚 Go Lesson Notes</h1>
+<p class="sub">Boot.dev <b>Learn Go</b>, chapters 10 to 17: all 57 lessons, one short note each, in my own words. 🛠️ marks what the exercise asks you to build. Chapters 1 to 9 are on the Go cheat sheet, chapter by chapter, and so is the code for these chapters.</p>
+<nav class="nav">
+  <a href="#l10"><b>10</b>🗺️ Maps · 7</a>
+  <a href="#l11"><b>11</b>👉 Pointers · 9</a>
+  <a href="#l12"><b>12</b>🏗️ Packages &amp; modules · 13</a>
+  <a href="#l13"><b>13</b>📡 Channels · 10</a>
+  <a href="#l14"><b>14</b>🔐 Mutexes · 5</a>
+  <a href="#l15"><b>15</b>🧬 Generics · 9</a>
+  <a href="#l16"><b>16</b>🏷️ Enums · 3</a>
+  <a href="#l17"><b>17</b>📜 Quiz: Go proverbs · 1</a>
+</nav>
+
+<h2 id="l10">10 · 🗺️ Maps</h2>
+<ol class="lessons">
+  <li><b class="n">10.1</b><b>Maps</b><br/>A map turns a key into a value in one step, so lookups cost O(1) where searching a slice costs O(n). Build one with <code>make(map[string]int)</code> or a literal. <code>len(m)</code> counts the pairs, values can be structs, and the zero value is <code>nil</code>. 🛠️ Zip two slices into a <code>map[string]user</code>, and return the error <code>invalid sizes</code> when their lengths differ.</li>
+  <li><b class="n">10.2</b><b>Mutations</b><br/>The four moves: <code>m[k] = v</code>, <code>v := m[k]</code>, <code>delete(m, k)</code> and <code>v, ok := m[k]</code>. A missing key gives the zero value and <code>ok == false</code>. Maps are shared, so a function that changes one changes the caller's. 🛠️ Delete a user only when they're scheduled for deletion; a missing user is the error <code>not found</code>.</li>
+  <li><b class="n">10.3</b><b>Key Types</b><br/>Any type works as a value, but a key must be comparable with <code>==</code>: booleans, numbers, strings, pointers, channels, interfaces, and structs or arrays made of those. Slices, maps and functions can't be keys. A struct key like <code>hits[key{path, country}]++</code> replaces a clumsy map of maps.</li>
+  <li><b class="n">10.4</b><b>Count Instances</b><br/><code>if _, ok := m[k]; ok { … }</code> checks and uses a key in one line. 🛠️ Count messages per user with <code>validUsers[name]++</code>, but only for names already in the map.</li>
+  <li><b class="n">10.5</b><b>Effective Go</b><br/>Maps hold a reference, so changes are visible to the caller. Literal syntax builds them at start-up. A missing key returns the zero value, which makes <code>map[string]bool</code> a quick set. <code>map[string]struct{}</code> is a set whose values take no memory. Deleting a missing key is safe.</li>
+  <li><b class="n">10.6</b><b>Nested</b><br/>A map can hold maps, like <code>map[rune]map[string]int</code>. Every inner map needs its own <code>make</code> before you write to it. <code>[]rune(name)[0]</code> gives the first character. 🛠️ Group names by first letter and count each name.</li>
+  <li><b class="n">10.7</b><b>Distinct Words</b><br/>🛠️ Count unique words across messages, ignoring case. <code>strings.Fields</code> splits on spaces, <code>strings.ToLower</code> normalises, a <code>map[string]struct{}</code> keeps one of each, and the answer is its <code>len</code>.</li>
+</ol>
+
+<h2 id="l11">11 · 👉 Pointers</h2>
+<ol class="lessons">
+  <li><b class="n">11.1</b><b>Introduction to Pointers</b><br/>A pointer is a variable that stores the memory address of another variable, not the data itself. <code>*int</code> is the type "pointer to int" and <code>&amp;x</code> makes one. 🛠️ Fix a bug in <code>getMessageText</code>.</li>
+  <li><b class="n">11.2</b><b>References</b><br/>A pointer you declare without a value is <code>nil</code>. <code>*p</code> dereferences it, to read or to write the value it points to. Go has no pointer arithmetic. 🛠️ <code>removeProfanity(message *string)</code> uses <code>strings.ReplaceAll</code> and writes the cleaned text back through the pointer.</li>
+  <li><b class="n">11.3</b><b>Pass by Reference</b><br/>Arguments are copies, so <code>increment(x int)</code> can't change the caller's <code>x</code>. Pass <code>&amp;x</code> and write <code>*x++</code> instead. Through a struct pointer, use <code>a.Total</code>; Go reads it as <code>(*a).Total</code>. 🛠️ Count total, succeeded and failed messages in an <code>*Analytics</code>.</li>
+  <li><b class="n">11.4</b><b>Pointers Quiz</b><br/>A quiz on <code>x := 50; y := &amp;x; *y = 100</code>: <code>y</code> holds the address of <code>x</code>, and writing <code>*y</code> changes <code>x</code> to 100.</li>
+  <li><b class="n">11.5</b><b>Nil Pointers</b><br/>Dereferencing a <code>nil</code> pointer panics and crashes the program. Check <code>if p == nil { return }</code> first. 🛠️ Make <code>removeProfanity</code> return early on <code>nil</code>.</li>
+  <li><b class="n">11.6</b><b>Pointer Receivers</b><br/>A method with a <code>*T</code> receiver changes the original; a <code>T</code> receiver changes a copy. Pointer receivers are the more common kind. You can call one on a plain value, because Go takes the address for you.</li>
+  <li><b class="n">11.7</b><b>Pointer Receiver Code</b><br/><code>c.grow()</code> on a non-pointer <code>c</code> still reaches the real struct when <code>grow</code> has a pointer receiver. 🛠️ Fix <code>setMessage</code> so the new message survives after the method returns.</li>
+  <li><b class="n">11.8</b><b>Pointer Performance</b><br/>"Pointers are always faster" is wrong. Write clear, correct code first and use pointers when you need a shared reference. Values on the stack are cheap to copy, while pointers often move data to the slower heap. Only very large values are worth a pointer for speed.</li>
+  <li><b class="n">11.9</b><b>Update Balance</b><br/>🛠️ <code>updateBalance(c *customer, t transaction)</code>: a deposit adds, a withdrawal subtracts. Not enough money is the error <code>insufficient funds</code> with the balance untouched, and any other type is <code>unknown transaction type</code>.</li>
+</ol>
+
+<h2 id="l12">12 · 🏗️ Packages &amp; modules</h2>
+<ol class="lessons">
+  <li><b class="n">12.1</b><b>Packages</b><br/>Every Go program is made of packages. <code>package main</code> with <code>func main()</code> compiles into a program. Any other name is a library with no entry point that only offers code to others.</li>
+  <li><b class="n">12.2</b><b>Package Naming</b><br/>By convention a package is named after the last part of its import path, so <code>math/rand</code> starts with <code>package rand</code>. It isn't enforced, but break it and people get confused. A folder holds exactly one package.</li>
+  <li><b class="n">12.3</b><b>Install</b><br/>Set up Go 1.27 or newer and the <code>bootdev</code> CLI on your own machine, because this chapter runs locally. On Windows, use WSL 2.</li>
+  <li><b class="n">12.4</b><b>Modules</b><br/>A package is a folder compiled together, and every file in it sees the others' names. A module is a set of packages released together, declared by <code>go.mod</code>: the module path, the Go version and any dependencies. An import path is the module path plus the folder. The standard library has no prefix. A module doesn't have to be on GitHub.</li>
+  <li><b class="n">12.5</b><b>Go Environment</b><br/>Usually one repo is one module, which holds packages, which hold files. You can ignore <code>$GOPATH</code> with modules, and you shouldn't keep projects inside it. Keep code anywhere you like, for example <code>~/workspace/github.com/you/project</code>.</li>
+  <li><b class="n">12.6</b><b>First Local Program</b><br/><code>mkdir hellogo &amp;&amp; cd hellogo</code>, then <code>go mod init github.com/you/hellogo</code> (or <code>example.com/you/hellogo</code>), then <code>cat go.mod</code>.</li>
+  <li><b class="n">12.7</b><b>Go Run</b><br/><code>go run main.go</code> compiles and runs at once and keeps no binary. It's for local testing and quick scripts. The file holding <code>main()</code> is called <code>main.go</code> by convention.</li>
+  <li><b class="n">12.8</b><b>Go Build</b><br/><code>go build</code> makes one statically linked binary. Users don't need Go installed to run it. Running <code>go run</code> on a production server is a big mistake.</li>
+  <li><b class="n">12.9</b><b>Go Install</b><br/><code>go install</code> builds the program and puts it in <code>$GOPATH/bin</code>, so you can run <code>hellogo</code> from anywhere. "Not found" means that folder isn't on your <code>PATH</code>.</li>
+  <li><b class="n">12.10</b><b>Custom Package</b><br/>Make a sibling <code>mystrings</code> module with an exported <code>Reverse</code>. A capital first letter means exported; lowercase stays private. <code>go build</code> on a library only checks that it compiles.</li>
+  <li><b class="n">12.11</b><b>Custom Package Continued</b><br/>Import <code>"example.com/you/mystrings"</code> in <code>hellogo</code>. In its <code>go.mod</code>, <code>replace … v0.0.0 =&gt; ../mystrings</code> plus <code>require … v0.0.0</code> point at the local folder.</li>
+  <li><b class="n">12.12</b><b>Remote Packages</b><br/><code>replace</code> is a local shortcut only. The proper way is to publish the module. <code>go get github.com/wagslane/go-tinytime</code> downloads a real one and adds a <code>require</code> line to <code>go.mod</code>.</li>
+  <li><b class="n">12.13</b><b>Clean Packages</b><br/>Four rules: hide the internals behind a small exported API, don't change exported signatures, don't export anything from <code>main</code>, and never let a package know about the apps that use it.</li>
+</ol>
+
+<h2 id="l13">13 · 📡 Channels</h2>
+<ol class="lessons">
+  <li><b class="n">13.1</b><b>Concurrency</b><br/>Concurrency means making progress on several tasks without finishing each one first. Parallelism means running them at the same instant on several cores. <code>go doSomething()</code> starts a goroutine. 🛠️ Run the "received" part concurrently so "sent" prints first.</li>
+  <li><b class="n">13.2</b><b>Channels</b><br/>A channel is a typed, thread-safe FIFO queue between goroutines. <code>ch := make(chan int)</code>, send with <code>ch &lt;- v</code> and receive with <code>v := &lt;-ch</code>; both block until the other side is ready. Channels are shared like maps. A deadlock is when every goroutine is blocked. 🛠️ Fix one by sending from a new goroutine.</li>
+  <li><b class="n">13.3</b><b>Channels</b><br/><code>&lt;-ch</code> on its own waits for a value and throws it away. Use it with <code>chan struct{}</code> as a "done" signal. 🛠️ Wait for one token from each of <code>numDBs</code> databases, not just the first.</li>
+  <li><b class="n">13.4</b><b>Buffered Channels</b><br/><code>make(chan T, n)</code> holds up to <code>n</code> values. A send blocks only when it's full and a receive only when it's empty. 🛠️ Size the buffer to <code>len(emails)</code>, fill it in order and return it.</li>
+  <li><b class="n">13.5</b><b>Closing Channels in Go</b><br/>The sender calls <code>close(ch)</code>. <code>v, ok := &lt;-ch</code> gives <code>ok == false</code> once it's closed and empty. Sending on a closed channel panics. Closing is optional; it tells receivers nothing more is coming. 🛠️ Loop with <code>for</code> and break when <code>!ok</code>, adding up the totals.</li>
+  <li><b class="n">13.6</b><b>Range</b><br/><code>for v := range ch</code> receives until the channel is closed. 🛠️ A producer goroutine sends Fibonacci numbers and closes; the consumer ranges and appends them to a slice.</li>
+  <li><b class="n">13.7</b><b>Select</b><br/><code>select</code> waits on several channels and runs the first case that's ready, picking at random if several are. Use <code>v, ok := &lt;-ch</code> in a case to spot a closed channel. 🛠️ Log emails and texts as they arrive and return when either channel closes.</li>
+  <li><b class="n">13.8</b><b>Select Default Case</b><br/>A <code>default</code> case runs straight away if nothing is ready, so the <code>select</code> never blocks. <code>time.Tick</code> sends every interval, <code>time.After</code> sends once, <code>time.Sleep</code> pauses. Always give a unit: <code>500 * time.Millisecond</code>. <code>&lt;-chan T</code> is receive-only and <code>chan&lt;- T</code> is send-only. 🛠️ Snapshot on each tick, save and return on <code>saveAfter</code>, otherwise wait and sleep 500 ms.</li>
+  <li><b class="n">13.9</b><b>Channels Review</b><br/>A declared but unmade channel is <code>nil</code>. Sending to or receiving from a <code>nil</code> channel blocks forever. Sending on a closed channel panics. Receiving from a closed one gives any buffered values first, then the zero value.</li>
+  <li><b class="n">13.10</b><b>Ping Pong</b><br/>When <code>main</code> exits, its goroutines are killed without a word. 🛠️ Find the call that shouldn't run in the background, so the pings and pongs get to print.</li>
+</ol>
+
+<h2 id="l14">14 · 🔐 Mutexes</h2>
+<ol class="lessons">
+  <li><b class="n">14.1</b><b>Mutexes in Go</b><br/><code>sync.Mutex</code> has <code>Lock()</code> and <code>Unlock()</code>. Put the protected code in a function and <code>defer mu.Unlock()</code> so you can't forget. Maps aren't safe for concurrent use: if one goroutine writes, everyone must lock. Boot.dev's browser runner is single-threaded, but real machines aren't. 🛠️ Lock <code>inc()</code> and <code>val()</code> on <code>safeCounter</code>.</li>
+  <li><b class="n">14.2</b><b>Why Is It Called a 'mutex'?</b><br/>Short for mutual exclusion: it shuts other goroutines out of the same data at the same time. The usual variable name is <code>mu</code>.</li>
+  <li><b class="n">14.3</b><b>Mutex Review</b><br/>The problem it solves is one goroutine reading while another writes. On a multi-core machine, a map read and written at once dies with <code>fatal error: concurrent map iteration and map write</code>. Lock around the write and around the whole reading loop.</li>
+  <li><b class="n">14.4</b><b>RW Mutex</b><br/><code>sync.RWMutex</code> adds <code>RLock</code> and <code>RUnlock</code>. Any number of readers can hold it together, but <code>Lock</code> waits until they leave, and a waiting writer makes new readers wait too. Never change data under a read lock. 🛠️ Switch <code>safeCounter</code> to it, add <code>total</code> under a read lock and <code>reset</code> under a full lock.</li>
+  <li><b class="n">14.5</b><b>Read/Write Mutex Review</b><br/>Concurrent reads of a map are fine; read plus write or write plus write aren't. With <code>RWMutex</code>, four <code>readLoop</code> goroutines run side by side while the writer still gets the map alone.</li>
+</ol>
+
+<h2 id="l15">15 · 🧬 Generics</h2>
+<ol class="lessons">
+  <li><b class="n">15.1</b><b>Generics in Go</b><br/>Since Go 1.18, <code>func splitAnySlice[T any](s []T) ([]T, []T)</code> works for any slice type, so you stop copying the same function per type. <code>var zero T</code> is the zero value of whatever <code>T</code> is. 🛠️ A generic <code>getLast</code> that returns the zero value for an empty slice.</li>
+  <li><b class="n">15.2</b><b>Why Generics?</b><br/>Less repeated code, used most in libraries and packages. Go waited this long because simplicity is its main feature, until the missing feature sat in the top three complaints of every Go survey.</li>
+  <li><b class="n">15.3</b><b>Constraints</b><br/>A constraint is just an interface. <code>any</code> is the empty interface. <code>[T stringer]</code> lets the body call <code>v.String()</code>. 🛠️ <code>chargeForLineItem</code>: return <code>insufficient funds</code> with zero values when the balance is too low, otherwise the new item list and the new balance.</li>
+  <li><b class="n">15.4</b><b>Interface Type Lists</b><br/>An interface can list types instead of methods: <code>~int | ~float64 | ~string</code>. That's what lets you use <code>&lt;</code> on <code>T</code>. <code>|</code> means "or", and <code>~int</code> also matches named types like <code>type userID int</code>. Such an interface works only as a constraint, never as a normal variable type.</li>
+  <li><b class="n">15.5</b><b>Parametric Constraints</b><br/>An interface can take type parameters too: <code>type store[P product] interface { Sell(P) }</code>, used as <code>func sellProducts[P product](s store[P], ps []P)</code>. 🛠️ Write a <code>biller</code> interface with <code>Charge</code> and <code>Name</code> methods to match the existing user and org billers.</li>
+  <li><b class="n">15.6</b><b>Naming Generic Types</b><br/><code>T</code> is only a convention, like <code>i</code> in loops. <code>[MyAnyType any]</code> works just as well.</li>
+  <li><b class="n">15.7</b><b>Generic Structs</b><br/><code>type batch[T any] struct { items []T; owner string }</code> reuses fields across types, and Go still type-checks each one. Struct literals need the type written out: <code>batch[string]{…}</code>. Inside a generic function, <code>batch[T]</code> is fine. 🛠️ One generic <code>envelope</code> and a <code>createEnvelopes</code> that returns an empty slice for no recipients.</li>
+  <li><b class="n">15.8</b><b>Generic Methods</b><br/>New in Go 1.27: a method on a non-generic struct can have its own type parameter, like <code>func (r repeater) Repeat[T any](v T) []T</code>. 🛠️ Replace <code>Emails</code> and <code>Receipts</code> with one generic <code>Select</code> that keeps the original order.</li>
+  <li><b class="n">15.9</b><b>Generic Methods and Interfaces</b><br/><code>Repeat[T any](T) []T</code> does not satisfy an interface asking for <code>Repeat(string) []string</code>: Go infers type arguments for calls, not for interfaces. Put <code>T</code> on the struct (<code>typedRepeater[T]</code>) to fix it. Interfaces can have type parameters, but their methods can't add their own.</li>
+</ol>
+
+<h2 id="l16">16 · 🏷️ Enums</h2>
+<ol class="lessons">
+  <li><b class="n">16.1</b><b>Lack of Enums</b><br/>Go has no enums, sum types or tagged unions, unlike Rust or TypeScript. Rust's <code>Result</code> forces you to handle the error; Go lets you ignore it. 🛠️ Check both errors in <code>handleEmailBounce</code> and wrap them with <code>fmt.Errorf("error updating user status: %w", err)</code> and <code>"error tracking user bounce: %w"</code>.</li>
+  <li><b class="n">16.2</b><b>Type Definitions</b><br/>The nearest thing to a union is <code>type sendingChannel string</code> with typed constants. It rejects a <code>string</code> variable, but it still accepts the untyped literal <code>"slack"</code> and an explicit conversion. It makes the right thing easy, not forced.</li>
+  <li><b class="n">16.3</b><b>Iota</b><br/><code>iota</code> counts 0, 1, 2… down a <code>const</code> block, so <code>Email sendingChannel = iota</code> then <code>SMS</code> and <code>Phone</code> gives 0, 1, 2. It looks like an enum but it's just numbers. 🛠️ An <code>emailStatus</code> type: Bounced 0, Invalid 1, Delivered 2, Opened 3.</li>
+</ol>
+
+<h2 id="l17">17 · 📜 Quiz: Go proverbs</h2>
+<ol class="lessons">
+  <li><b class="n">17.1</b><b>Go Proverbs</b><br/>Rob Pike's sayings, Go's answer to the Zen of Python. Share memory by communicating, concurrency isn't parallelism, small interfaces, a useful zero value, clear over clever, errors are values, don't panic. The cheat sheet explains the eight that matter most day to day.</li>
+</ol>
+
+<p class="hint">Source: Boot.dev Learn Go, chapters 10 to 17 (57 lessons). Notes written for this tracker, not copied from the course.</p>
+
+<script src="../js/back-button.js"></script>
+</body></html>

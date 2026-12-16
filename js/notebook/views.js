@@ -72,6 +72,7 @@ const EMBEDS = {
   thoughts:   { view: 'view-page',    frame: 'page-frame',    title: '🧠 DSA Thoughts', src: 'dsa/dsa-thoughts.html' },
   jsbuiltins: { view: 'view-page',    frame: 'page-frame',    title: '📋 JS Built-ins', src: 'dsa/js-builtins.html' },
   gocheat:    { view: 'view-page',    frame: 'page-frame',    title: '🐹 Go Cheat Sheet', src: 'dsa/go-cheatsheet.html', hub: 'go' },
+  golessons:  { view: 'view-page',    frame: 'page-frame',    title: '📚 Go Lesson Notes', src: 'dsa/go-lessons.html', hub: 'go' },
   sites:      { view: 'view-page',    frame: 'page-frame',    title: '🔖 Study Sites',  src: 'dsa/study-sites.html' },
   privacy:    { view: 'view-page',    frame: 'page-frame',    title: '🔒 Privacy & data', src: 'dsa/privacy.html' },
   postmortems: { view: 'view-page',  frame: 'page-frame',    title: '🔥 Postmortems', src: 'papers/postmortems.html' },
