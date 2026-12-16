@@ -49,3 +49,13 @@ test('the GitHub link invites pull requests and the repo is MIT licensed', () =>
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'LICENSE'), 'utf8'), /^MIT License/)
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8'), /## License\n\n\[MIT\]\(LICENSE\)/)
 })
+
+test('the repo GitHub logo is only in the top bar, and the maker links lead the sidebar footer', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8')
+  assert.equal((html.match(/<svg[^>]*viewBox="0 0 16 16"[^>]*><path d="M8 0C3\.58/g) || []).length, 1, 'one GitHub logo on the page')
+  assert.doesNotMatch(html, /class="sf-github"/)
+  const footer = html.match(/<div class="sidebar-footer">([\s\S]*?)<\/aside>/)[1]
+  assert.ok(footer.indexOf('class="sf-social"') < footer.indexOf('class="sf-links"'), 'profile links come first')
+  const social = footer.match(/<nav class="sf-social"[\s\S]*?<\/nav>/)[0]
+  for (const url of ['https://www.linkedin.com/in/adityap314/', 'https://github.com/cacti23"', 'https://leetcode.com/u/nxt23/']) assert.ok(social.includes(url), url)
+})
