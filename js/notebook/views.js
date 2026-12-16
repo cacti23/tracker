@@ -496,6 +496,7 @@ function loadDashboard() {
           '<span title="Cold-solve queue: questions due to (re)code from scratch">⌨️ <strong id="due-code-count">' + codeDue + '</strong> to code</span>' +
           '<span>' + streakText + '</span>' +
         '</div>' +
+        '<div class="dash-potd" id="potd-panel"></div>' +
         _dashBackupNudge(totalSolved) +
       '</div>' +
       '<div class="dash-daily" id="daily-question-panel"></div>' +
@@ -503,6 +504,7 @@ function loadDashboard() {
 
   const dailyQ = getDailyQuestion()
   document.getElementById('daily-question-panel').innerHTML = dailyQ ? renderDailyQuestionCard(dailyQ) : ''
+  loadPotd()
 
   // ── Topics: one quiet row each, progress as a thin line ──────────────────────
   document.getElementById('topic-cards').innerHTML =

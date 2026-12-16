@@ -187,6 +187,34 @@ function renderDailyQuestionCard(dailyQ) {
     </div>`
 }
 
+// ─── LEETCODE PROBLEM OF THE DAY ─────────────────────────────────────────────
+// potd/today.json is written each morning by .github/workflows/leetcode-potd.yml.
+// LeetCode's day runs on UTC, so the dates here are UTC days on purpose (not LocalDate).
+function renderPotdCard(potd, todayUtc) {
+  if (!potd || !potd.title || typeof potd.link !== 'string' || !potd.link.startsWith('https://leetcode.com/problems/')) return ''
+  const yesterdayUtc = new Date(Date.parse(todayUtc + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10)
+  if (potd.date !== todayUtc && potd.date !== yesterdayUtc) return ''  // the morning run hasn't landed for days: hide it
+  const lcKey = 'LC_' + potd.id
+  const topic = TOPICS.find(t => TOPIC_MODULES[t.key] && TOPIC_MODULES[t.key].questions[lcKey])
+  const inNotebook = topic
+    ? ` <button type="button" class="dash-potd-link" data-click="goToQuestion" data-args="${Actions.attrArgs([topic.key, lcKey])}">Open in notebook</button>`
+    : ''
+  return `<span class="dash-potd-label">🧩 LeetCode daily${potd.date === todayUtc ? '' : ' (yesterday)'}</span>
+    <a class="dash-potd-title" href="${escHtml(potd.link)}" target="_blank" rel="noopener">${escHtml(potd.id + '. ' + potd.title)} ↗</a>
+    <span class="dash-potd-diff">${escHtml(potd.difficulty)}</span>${inNotebook}`
+}
+function loadPotd() {
+  if (typeof fetch !== 'function') return
+  // no-cache: a stored copy would show yesterday's problem all morning
+  fetch('potd/today.json', { cache: 'no-cache' })
+    .then(r => r.ok ? r.json() : null)
+    .then(potd => {
+      const el = document.getElementById('potd-panel')
+      if (el) el.innerHTML = renderPotdCard(potd, new Date().toISOString().slice(0, 10))
+    })
+    .catch(() => {})  // offline or not fetched yet: the line just stays empty
+}
+
 // ─── SIDEBAR ─────────────────────────────────────────────────────────────────
 function toggleSidebar() {
   const collapsed = document.getElementById('sidebar').classList.toggle('collapsed')
