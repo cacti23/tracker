@@ -71,7 +71,7 @@ const EMBEDS = {
   visuals:    { view: 'view-visuals', frame: 'visuals-frame', title: '🖼️ DSA Visuals',  src: 'visuals/visuals.html' },
   thoughts:   { view: 'view-page',    frame: 'page-frame',    title: '🧠 DSA Thoughts', src: 'dsa/dsa-thoughts.html' },
   jsbuiltins: { view: 'view-page',    frame: 'page-frame',    title: '📋 JS Built-ins', src: 'dsa/js-builtins.html' },
-  gocheat:    { view: 'view-page',    frame: 'page-frame',    title: '🐹 Go Cheat Sheet', src: 'dsa/go-cheatsheet.html' },
+  gocheat:    { view: 'view-page',    frame: 'page-frame',    title: '🐹 Go Cheat Sheet', src: 'dsa/go-cheatsheet.html', hub: 'go' },
   sites:      { view: 'view-page',    frame: 'page-frame',    title: '🔖 Study Sites',  src: 'dsa/study-sites.html' },
   privacy:    { view: 'view-page',    frame: 'page-frame',    title: '🔒 Privacy & data', src: 'dsa/privacy.html' },
   postmortems: { view: 'view-page',  frame: 'page-frame',    title: '🔥 Postmortems', src: 'papers/postmortems.html' },
@@ -89,14 +89,14 @@ const EMBEDS = {
   inventory:  { view: 'view-jobs',    frame: 'jobs-frame',    title: '🏢 Company Directory', src: 'jobs/companies.html', hub: 'jobs' },
   sysdesign:  { view: 'view-sysdesign', frame: 'sysdesign-frame', title: '🏛️ System Design', src: 'sysdesign/system-design.html', hub: 'sd' },
 }
-for (const k of ['visuals', 'thoughts', 'jsbuiltins', 'gocheat', 'howto']) EMBEDS[k].hub = 'dsa'
+for (const k of ['visuals', 'thoughts', 'jsbuiltins', 'howto']) EMBEDS[k].hub = 'dsa'
 for (const k of ['papers', 'postmortems', 'myquestions']) EMBEDS[k].hub = 'sd'   // sites and privacy are shared
 
-// ─── NOTEBOOK SWITCH (DSA | System Design) ────────────────────────────────────
+// ─── NOTEBOOK SWITCH (DSA | System Design | Interviews | Jobs | Go) ────────────────────────────────
 // One named mode, kept per device (not synced). Opening a page that belongs to one notebook
 // switches to it, so a search hit or link never leaves the other notebook's sidebar showing.
 const HUB_MODE_KEY = 'dsa-hub-mode'
-const HUB_MODES = ['dsa', 'sd', 'exp', 'jobs']
+const HUB_MODES = ['dsa', 'sd', 'exp', 'jobs', 'go']
 function setHubMode(m) {
   if (!HUB_MODES.includes(m)) m = 'dsa'
   document.body.dataset.hubMode = m
@@ -107,7 +107,7 @@ function setHubMode(m) {
   // Jobs and Interviews currently have their own page-level navigation/search, not a hub-wide index.
   const search = document.getElementById('global-search-input')
   if (search) {
-    search.hidden = m === 'jobs' || m === 'exp'
+    search.hidden = m === 'jobs' || m === 'exp' || m === 'go'
     search.placeholder = m === 'sd' ? '🔍 Search notes and terms…' : '🔍 Search problems…'
     if (search.hidden) search.value = ''
   }
@@ -124,7 +124,7 @@ function switchHub(m) {
   try { last = JSON.parse(localStorage.getItem(HUB_LAST_VIEW_KEY) || '{}')[m] } catch {}
   // Set the mode first: a shared page (Study Sites, Privacy) opens in the tab you clicked.
   setHubMode(m)
-  const home = m === 'sd' ? () => loadEmbed('sysdesign') : m === 'exp' ? loadGoogle : m === 'jobs' ? () => loadEmbed('jobtoday') : loadDashboard
+  const home = m === 'sd' ? () => loadEmbed('sysdesign') : m === 'exp' ? loadGoogle : m === 'jobs' ? () => loadEmbed('jobtoday') : m === 'go' ? () => loadEmbed('gocheat') : loadDashboard
   _openView(last, home)
 }
 

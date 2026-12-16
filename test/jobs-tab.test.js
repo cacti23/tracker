@@ -27,7 +27,8 @@ test('Jobs is a fourth tab, and its sidebar shows only its own pages', () => {
   assert.doesNotMatch(HTML, /id="nav-inventory"|id="nav-jobs"|id="nav-jobtools"|id="nav-apply"/)
   assert.match(HTML, /id="nav-applications" data-hub="jobs" data-click="loadEmbed" data-args='\["applications"\]'/)
   assert.match(CSS, /body\[data-hub-mode="jobs"\] #sidebar \.sidebar-nav > :not\(\[data-hub="jobs"\]\)/)
-  assert.match(CSS, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, 'four tabs in the phone bottom bar')
+  // Go became the fifth tab (Adi, 2026-12-16): the phone bottom bar shares its width five ways.
+  assert.match(CSS, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/, 'five tabs in the phone bottom bar')
 })
 
 test('the Jobs tab opens Today, and a reload restores the last Jobs page', () => {
