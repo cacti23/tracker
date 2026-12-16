@@ -54,7 +54,8 @@ test('boundary scanner detects private card IDs in every supported text file typ
 
     const files = walk(fixtureDir, []).sort()
     assert.equal(files.length, extensions.length, 'all supported file types should be scanned')
-    assert.equal(findLeaks(files).length, extensions.length, 'a private card ID in each file type should be detected')
+    const detectedFiles = files.filter(file => findLeaks([file]).length > 0)
+    assert.equal(detectedFiles.length, extensions.length, 'a private card ID in every supported file type should be detected')
   } finally {
     fs.rmSync(fixtureDir, { recursive: true, force: true })
   }
