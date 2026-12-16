@@ -9,8 +9,8 @@ This file maps **what exists today** (audited 2026-12-06). Proposed changes live
 ## The flow
 
 ```text
-Discover companies → Verify board → Watchlist → Fetch (every ~3 h) → Feed → Today → Save → Apply → Follow up
-   (Cline + AI Studio)   (API 200 +      (129)      (GitHub Action)     (≤500)  (daily 15 min)  (localStorage + gist)
+Discover companies → Verify board → Watchlist → Fetch (~every 2.5-3 h) → Feed → Today → Save → Apply → Follow up
+   (Cline + AI Studio)   (API 200 +      (155)      (GitHub Action)     (≤500)  (daily 15 min)  (localStorage + gist)
                           India role)
 ```
 
@@ -42,7 +42,7 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 
 | Workflow | Trigger | Writes | Notes |
 |---|---|---|---|
-| `jobs-feed` | cron every 3 h + 30-min fallback | commits `feed.json`/`feed.xml` to `main` → Vercel redeploys | GitHub delays crons; real gap is ~3-5 h (checked 2026-12-06). |
+| `jobs-feed` | cron at :17 and :47 every hour, skipped while the feed is under 150 min old; also on a push that changes `jobs/watchlist.json` | commits `feed.json`/`feed.xml` to `main` (rebasing first) → Vercel redeploys; writes a board-health report to the run page (`scripts/feed-summary.js`) | With the old 3-hourly cron GitHub ran only ~1 refresh a day (11-16 Dec 2026), so it now knocks often and the freshness check keeps commits to ~1 per 2.5 h. |
 | `verify-candidate-boards` | manual only | with **add** ticked, commits new verified boards + report to `main`; without it, log only | Was every 6 h until 2026-12-06; it opened a new PR each run with only timestamp changes. |
 | `funding-discovery` | daily 05:23 UTC | commits `funding-leads.json` to `main` | Until 2026-12-06 it opened a review PR that was never merged, so the Companies page went stale. |
 
@@ -63,6 +63,7 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 | Staff+/new-grad roles in the feed | ✅ fixed 2026-12-06 (`levelFit`) |
 | verify-boards PR every 6 h | ✅ fixed 2026-12-06 (manual only) |
 | Funding signals stale unless the daily PR is merged | ✅ fixed 2026-12-06 (commits to main) |
+| Discovery ran dry on the old 537 names | ✅ 2026-12-16: 217 new names checked, 26 boards with India target roles added (watchlist 129 → 155) |
 | Many big India employers use Workday/own sites (Razorpay, Swiggy, PhonePe, Flipkart…) and can't be watched | candidate: Workday/SmartRecruiters readers, or keep them as manual links in `companies.html` |
 | No weekly outcome number (saved / applied / replies) | candidate: a small counter on Today from `jobs-applications-v1` |
 | 9 jobs pages; the daily loop uses 3 (Today, Feed, Applications) | candidate: fold side pages behind one "Reference" link |
