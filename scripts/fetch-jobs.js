@@ -15,23 +15,32 @@ global.window = global.window || {}
 require(path.join(ROOT, 'jobs', 'tools.js'))
 const { readLocation } = global.window.JobTools
 
-const NOT_TARGET = /\b(manager|director|sales|recruit(er|ing)|marketing|legal|counsel|finance|accountant|support|customer success|technical services|sales engineer|developer relations|devrel|program manager|project manager|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re)|technician|intern(ship)?)\b/i
+// Two kinds of "not a target role" words (2026-12-16 audit):
+// NOT_TARGET_ROLE names the job itself (a manager, a designer...): always out.
+const NOT_TARGET_ROLE = /\b(manager|director|recruit(er|ing)|counsel|accountant|sales engineer|developer relations|devrel|advocate|program manager|project manager|pm|designer|analyst|strategist|specialist|technician|intern(ship)?)\b/i
+// NOT_TARGET_AREA names a field of work. Out, unless the title is clearly a software engineer's
+// ("Software Engineer, Finance Platform" is a SWE role on the finance team).
+const NOT_TARGET_AREA = /\b(sales|marketing|legal|finance|support|customer success|technical services|hardware|mechanical|electrical|civil|manufacturing|facilities|data cent(?:er|re))\b/i
+const SWE_TITLE = /\b(software|back[ -]?end|front[ -]?end|full[ -]?stack|sde|swe)\b/i
+// AI and mobile words alone can name a designer or analyst; those branches also need an engineering word.
+const ENGINEERING_WORD = /\b(engineer(ing)?|developer|scientist|researcher|programmer|sde|swe|mts)\b/i
 function roleFit(title) {
   // "Member of Technical Staff" is an engineering title: hide the word "staff" before the exclusions run.
   const t = String(title || '').replace(/technical staff/ig, 'mts')
   // Keep adjacent engineering paths the user is open to, even when older filters
   // treated them as non-core roles. These remain visible for manual fit review.
   const adjacentEngineering = /\b(?:solutions?|customer|quality)(?: assurance)? engineer\b|\bqa engineer\b/i.test(t)
-  if (NOT_TARGET.test(t) && !adjacentEngineering) return null
+  if (NOT_TARGET_ROLE.test(t) && !adjacentEngineering) return null
+  if (NOT_TARGET_AREA.test(t) && !adjacentEngineering && !SWE_TITLE.test(t)) return null
   if (/\bforward[ -]deployed\b/i.test(t)) return { category: 'Forward-deployed', reason: 'Forward-deployed engineering: customer-facing software role; review the scope.' }
   if (/\b(solutions?|customer) engineer\b/i.test(t)) return { category: 'Customer / Solutions engineering', reason: 'Customer-facing technical engineering role; review the software and implementation scope.' }
   if (/\b(?:qa|quality assurance|test automation|software test)\b.*\bengineer\b|\bquality engineer\b/i.test(t)) return { category: 'Quality engineering', reason: 'Quality or test engineering role; review the software automation scope.' }
   if (/\b(site reliability|sre|devops|network|cloud) (?:engineer|developer)\b/i.test(t)) return { category: 'Infra / Platform', reason: 'Infrastructure, SRE, DevOps or network engineering role.' }
   if (/\bfull[ -]?stack\b/i.test(t)) return { category: 'Full-stack', reason: 'Title explicitly matches full-stack engineering.' }
-  if (/\b(ai|a\.i\.|ml|machine learning|llm|genai|generative ai|applied scientist|research engineer|deep learning|nlp|computer vision)\b/i.test(t)) return { category: 'AI / ML', reason: 'AI/ML engineering title; check how much is research vs product code.' }
+  if (/\b(ai|a\.i\.|ml|machine learning|llm|genai|generative ai|applied scientist|research engineer|deep learning|nlp|computer vision)\b/i.test(t) && ENGINEERING_WORD.test(t)) return { category: 'AI / ML', reason: 'AI/ML engineering title; check how much is research vs product code.' }
   if (/\bback[ -]?end\b|\bnode(?:\.js)? (?:engineer|developer)\b|\b(?:java|python|golang|go|ruby|rust|scala|kotlin|c\+\+|\.net|php) (?:engineer|developer)\b|\btypescript developer\b|\bdistributed systems\b/i.test(t)) return { category: 'Backend', reason: 'Title matches backend or language-specific server-side engineering.' }
   if (/\bfront[ -]?end\b|\breact(?:\.js)? (?:engineer|developer)\b|\bweb (?:engineer|developer)\b|\bui engineer\b/i.test(t)) return { category: 'Frontend', reason: 'Title matches frontend or web engineering.' }
-  if (/\b(mobile|android|ios|flutter|react native)\b/i.test(t)) return { category: 'Mobile', reason: 'Title matches mobile engineering.' }
+  if (/\b(mobile|android|ios|flutter|react native)\b/i.test(t) && ENGINEERING_WORD.test(t)) return { category: 'Mobile', reason: 'Title matches mobile engineering.' }
   if (/\bdata (?:engineer|platform|infrastructure)\b/i.test(t)) return { category: 'Data', reason: 'Data engineering title; check the stack.' }
   if (/\b(platform|infrastructure|cloud|systems?) (?:engineer|developer)\b/i.test(t)) return { category: 'Infra / Platform', reason: 'Platform or infrastructure engineering; may fit backend experience.' }
   if (/\b(security|application security|appsec) (?:engineer|developer)\b/i.test(t)) return { category: 'Security', reason: 'Security engineering title; check the scope.' }
@@ -118,16 +127,36 @@ function normalize(ats, data) {
   throw new Error('unknown hiring system: ' + ats)
 }
 
+// Some boards post one job per city and put the city in the title, with only "Remote" as the
+// location ("Software Engineer, AI Data - Bangalore, India"). A last " - " part with a comma in it
+// reads as "City, Country", so it joins the location. A suffix like "- Payments" has no comma.
+function placeInTitle(title) {
+  const parts = String(title || '').split(/\s+[-–—]\s+/)
+  const last = parts.length > 1 ? parts[parts.length - 1] : ''
+  return last.includes(',') ? last.trim() : ''
+}
+function placeOf(job) {
+  const fromTitle = placeInTitle(job.title)
+  return fromTitle ? fromTitle + ' · ' + (job.location || '') : (job.location || '')
+}
+// The location reader's verdict, or null when the role is not open to India.
+function openToIndia(location) {
+  const loc = readLocation(location)
+  if (!loc || loc.verdict === 'no') return null
+  if (loc.verdict === 'unclear' && (!REMOTE_LEAD.test(location || '') || !globalOnly(location))) return null
+  return loc
+}
+
 // Keep India-eligible roles in the main feed and ambiguous remote leads in a separate opt-in group.
 function keep(job) {
   if (!job.title || !/^https:\/\//.test(job.url || '')) return null
   const fit = roleFit(job.title)
   if (!fit || !levelFit(job.title)) return null
-  const loc = readLocation(job.location)
-  if (!loc || loc.verdict === 'no') return null
-  if (loc.verdict === 'unclear' && (!REMOTE_LEAD.test(job.location || '') || !globalOnly(job.location))) return null
+  const location = placeOf(job)
+  const loc = openToIndia(location)
+  if (!loc) return null
   const where = loc.verdict === 'unclear' ? 'ww' : loc.verdict
-  return Object.assign({}, job, { where, roleFit: fit.category, matchReason: fit.reason, locationEvidence: loc.why })
+  return Object.assign({}, job, { location, where, roleFit: fit.category, matchReason: fit.reason, locationEvidence: loc.why })
 }
 
 // firstSeen survives from the last feed, so "new" means new to us even when a system has no post date.
@@ -159,10 +188,7 @@ function build(companies, results, previous, now) {
     const target = roles.filter(j => levelFit(j.title))
     const notTarget = normalized.length - roles.length
     const notLevel = roles.length - target.length
-    const notIndia = target.filter(j => {
-      const loc = readLocation(j.location)
-      return !loc || loc.verdict === 'no' || (loc.verdict === 'unclear' && (!REMOTE_LEAD.test(j.location || '') || !globalOnly(j.location)))
-    }).length
+    const notIndia = target.filter(j => !openToIndia(placeOf(j))).length
     const kept = normalized.map(keep).filter(Boolean)
     const worldwide = kept.filter(j => j.where === 'ww').length
     status.push({ company: c.name, ok: true, total: normalized.length, kept: kept.length, notIndia, notTarget, notLevel, worldwide })

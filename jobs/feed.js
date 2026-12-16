@@ -87,7 +87,7 @@
     document.getElementById('worldwide-count').textContent = worldwideCount
     const hiddenOlder = state.freshness === 'all' ? 0 : f.jobs.filter(j => {
       const age = ageDays(j, now)
-      return (effectiveWhere(j)==='in'||effectiveWhere(j)==='on') && roleCategory(j.title) && age !== null && age > Number(state.freshness)
+      return (effectiveWhere(j)==='in'||effectiveWhere(j)==='on') && (j.roleFit || roleCategory(j.title)) && age !== null && age > Number(state.freshness)
     }).length
     // A failed source has no counts; skip it rather than hiding every count (1 timeout did that).
     const counted = sources.filter(s => s.ok)
