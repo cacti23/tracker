@@ -192,6 +192,28 @@ function removeAnimationAt(lcKey) {
   _animationsCache = all; _store(ANIMATIONS_KEY, JSON.stringify(all));
 }
 
+// Your own YouTube solution video per question, pasted from the Video solution card. It wins over
+// the picked video in js/videos.js. Stores the 11-character video id, never the pasted URL.
+// shape: { [lcKey]: { id, addedAt } }
+const MY_VIDEOS_KEY = 'dsa-my-videos-v1';
+let _myVideosCache = null;
+function loadMyVideos() {
+  if (_myVideosCache) return _myVideosCache;
+  try { _myVideosCache = _readMap(MY_VIDEOS_KEY); } catch { _myVideosCache = {}; }
+  return _myVideosCache;
+}
+function getMyVideo(lcKey) { return loadMyVideos()[lcKey] || null; }
+function setMyVideo(lcKey, id) {
+  const all = loadMyVideos();
+  all[lcKey] = { id, addedAt: Date.now() };
+  _myVideosCache = all; _store(MY_VIDEOS_KEY, JSON.stringify(all));
+}
+function removeMyVideoAt(lcKey) {
+  const all = loadMyVideos();
+  delete all[lcKey];
+  _myVideosCache = all; _store(MY_VIDEOS_KEY, JSON.stringify(all));
+}
+
 // Invalidate caches on cross-tab updates
 window.addEventListener('storage', (e) => {
   if (e.key === PROGRESS_KEY) _progressCache = null;
@@ -199,6 +221,7 @@ window.addEventListener('storage', (e) => {
   if (e.key === TOPIC_NOTES_KEY) _topicNotesCache = null;
   if (e.key === SUBMISSIONS_KEY) _submissionsCache = null;
   if (e.key === ANIMATIONS_KEY) _animationsCache = null;
+  if (e.key === MY_VIDEOS_KEY) _myVideosCache = null;
 });
 
 // Per-question pins were removed (Graded/recall grading replaced them). The stored 'dsa-pins-v1'

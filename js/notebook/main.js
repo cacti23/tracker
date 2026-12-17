@@ -114,6 +114,7 @@ Actions.register({
   'DataSync.account': () => DataSync.account(),
   open: (url, target) => window.open(url, target),
   _rememberAppsOpen, toggleStudyTools, _clearNoteSearchOnEscape, _subInputKey, _openSubMenuAdd,
+  onAddVideoClick, saveMyVideoFromMenu, removeMyVideo,
 })
 
 // ── SYNCED KEYS ─────────────────────────────────────────────────────────────
@@ -125,6 +126,7 @@ const BACKUP_KEYS = [
   'dsa-topic-notes-v1',
   'dsa-submissions-v1',
   'dsa-animations-v1',
+  'dsa-my-videos-v1',   // ▶ your own pasted YouTube solution links
   'dsa-pins-v1',   // legacy: pins UI was removed, kept so old pins survive sync
   'dsa-question-pins-v1',   // 📌 bookmark pins (the topic's Pinned list); no logic reads them
   'dsa-solve-counts-v1',

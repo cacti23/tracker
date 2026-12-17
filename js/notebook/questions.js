@@ -194,7 +194,7 @@ function buildQuestionAccordionItem(lcKey, q, groupId, index) {
   const gotchaRow  = q.gotcha    ? '<div class="gotcha-box mb-2 small"><strong class="text-danger">⚠ Gotcha:</strong> '  + escHtml(q.gotcha)    + '</div>' : ''
   const faangRow   = q.faangNote ? '<div class="faang-box mb-2 small"><strong class="text-success">★ FAANG:</strong> '  + escHtml(q.faangNote) + '</div>' : ''
   const altRow     = altApproaches ? '<div class="mb-2 small d-flex flex-wrap align-items-center gap-1"><span class="q-section-label me-1">🔀 Alt approaches</span><span>' + altApproaches + '</span></div>' : ''
-  const videoRow   = _videoRowHtml(q)
+  const videoRow   = _videoRowHtml(q, lcKey)
   const subsRow    = '<div class="q-section" id="subs-' + lcKey + '">' + _subsRowHtml(lcKey) + '</div>'
   const noteRow    = '<div class="q-section"><p class="mb-2"><span class="q-section-label">📝 My notes</span></p>' +
     '<textarea class="note-area" placeholder="Add your attempt notes, observations, or reminders here…" id="note-' + lcKey + '"' +
@@ -219,7 +219,7 @@ function buildQuestionAccordionItem(lcKey, q, groupId, index) {
     ' title="Open on LeetCode"' +
     ' aria-label="Open ' + escHtml(q.title) + ' on LeetCode"' +
     ' data-click="open" data-args="' + Actions.attrArgs([q.link, '_blank']) + '">↗</span>' +
-    _videoBtnHtml(q) +
+    _videoBtnHtml(q, lcKey) +
     _subBtnHtml(lcKey) +
     _animBtnHtml(lcKey) +
     _pinBtnHtml(lcKey) +
@@ -426,32 +426,107 @@ function _refreshSubsRow(lcKey) {
 }
 
 // ─── ▶ VIDEO SOLUTION (question header + body) ─────────────────────────────────
-// One YouTube walkthrough per problem, from js/videos.js. Picked in Adi's channel order
-// (codestorywithMIK, Striver, Aryan Mittal, NeetCode, Destination Engineer). Opened on
-// YouTube rather than embedded, so the CSP needs no new frame or image host.
+// One YouTube walkthrough per problem. Your own pasted link (MY_VIDEOS_KEY in data.js) wins;
+// otherwise the pick from js/videos.js, chosen in Adi's channel order (codestorywithMIK, Striver,
+// Aryan Mittal, NeetCode, Destination Engineer). Opened on YouTube rather than embedded, so the
+// CSP needs no new frame or image host. Only an 11-character video id is ever stored or linked.
 const VIDEO_PLAY_SVG = '<svg viewBox="0 0 24 18" width="18" height="14" aria-hidden="true"><rect width="24" height="18" rx="5" fill="#ff3b30"/><path d="M9.5 5v8l6.5-4z" fill="#fff"/></svg>'
-function getQuestionVideo(q) {
+const _VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/
+// Pulls the video id out of any usual YouTube link: watch?v=, youtu.be/, shorts/, embed/, live/.
+function _youtubeIdFromUrl(raw) {
+  let u
+  try { u = new URL(String(raw || '').trim()) } catch { return null }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
+  const host = u.hostname.replace(/^(www|m|music)\./, '')
+  let id = null
+  if (host === 'youtu.be') id = u.pathname.split('/')[1]
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    if (u.pathname === '/watch') id = u.searchParams.get('v')
+    else { const m = u.pathname.match(/^\/(shorts|embed|live|v)\/([^/]+)/); if (m) id = m[2] }
+  }
+  return id && _VIDEO_ID_RE.test(id) ? id : null
+}
+function getQuestionVideo(q, lcKey) {
+  const mine = lcKey && getMyVideo(lcKey)
+  if (mine && _VIDEO_ID_RE.test(mine.id)) return { id: mine.id, ch: 'mine' }
   const v = q && ((q.leetcode && VIDEOS[String(q.leetcode)]) || VIDEOS[q.link])
-  return v && /^[A-Za-z0-9_-]{11}$/.test(v.id) && VIDEO_CHANNELS[v.ch] ? v : null
+  return v && _VIDEO_ID_RE.test(v.id) && VIDEO_CHANNELS[v.ch] ? v : null
 }
 function _videoUrl(v) { return 'https://www.youtube.com/watch?v=' + v.id }
-function _videoBtnHtml(q) {
-  const v = getQuestionVideo(q)
-  if (!v) return ''
-  const label = 'Watch the solution: ' + VIDEO_CHANNELS[v.ch].name
-  return '<span class="status-cycle-btn yt-btn" role="button" title="' + escHtml(label) + '" aria-label="' + escHtml(label) + '"' +
+function _videoChannelName(v) { return v.ch === 'mine' ? 'Your link' : VIDEO_CHANNELS[v.ch].name }
+function _videoBtnHtml(q, lcKey) {
+  const v = getQuestionVideo(q, lcKey)
+  const attrs = ' data-video-btn="' + escHtml(lcKey || '') + '" role="button"'
+  if (!v) {
+    const t = 'No video yet: add your own YouTube link'
+    return '<span class="status-cycle-btn yt-btn qa-ghost"' + attrs + ' title="' + t + '" aria-label="' + t + '"' +
+      ' data-click="onAddVideoClick" data-args="' + Actions.attrArgs([lcKey, '$this']) + '" data-stop>' + VIDEO_PLAY_SVG + '</span>'
+  }
+  const label = 'Watch the solution: ' + _videoChannelName(v)
+  return '<span class="status-cycle-btn yt-btn"' + attrs + ' title="' + escHtml(label) + '" aria-label="' + escHtml(label) + '"' +
     ' data-click="open" data-args="' + Actions.attrArgs([_videoUrl(v), '_blank']) + '" data-stop>' + VIDEO_PLAY_SVG + '</span>'
 }
-function _videoRowHtml(q) {
-  const v = getQuestionVideo(q)
-  if (!v) return ''
-  const ch = VIDEO_CHANNELS[v.ch]
-  const why = v.ch === 'mik' ? '' : '<span class="yt-why">' + escHtml(VIDEO_FALLBACK_NOTE) + '</span>'
-  return '<div class="q-section"><p class="mb-2"><span class="q-section-label">📺 Video solution</span></p>' +
-    '<a class="yt-card" href="' + escHtml(_videoUrl(v)) + '" target="_blank" rel="noopener noreferrer">' +
+function _videoRowInner(q, lcKey) {
+  const v = getQuestionVideo(q, lcKey)
+  const head = '<p class="mb-2"><span class="q-section-label">📺 Video solution</span></p>'
+  const addBtn = (label) => '<button class="btn-add-sub" data-click="onAddVideoClick" data-args="' + Actions.attrArgs([lcKey, '$this']) + '">' + label + '</button>'
+  if (!v) return head + '<div class="subs-row"><span class="text-faint" style="font-size:var(--fs-xs)">No video from your channels yet.</span>' + addBtn('+ Add video link') + '</div>'
+  const why = v.ch === 'mine' ? '' : v.ch === 'mik' ? '' : '<span class="yt-why">' + escHtml(VIDEO_FALLBACK_NOTE) + '</span>'
+  const card = '<a class="yt-card" href="' + escHtml(_videoUrl(v)) + '" target="_blank" rel="noopener noreferrer">' +
     '<span class="yt-thumb">' + VIDEO_PLAY_SVG + '</span>' +
     '<span class="yt-info"><span class="yt-title">Watch the walkthrough on YouTube</span>' +
-    '<span class="yt-meta"><span class="yt-ch yt-ch-' + v.ch + '">' + escHtml(ch.name) + '</span>' + why + '</span></span></a></div>'
+    '<span class="yt-meta"><span class="yt-ch yt-ch-' + v.ch + '">' + escHtml(_videoChannelName(v)) + '</span>' + why + '</span></span></a>'
+  const actions = v.ch === 'mine'
+    ? addBtn('Change link') + '<button class="btn-add-sub" data-click="removeMyVideo" data-args="' + Actions.attrArgs([lcKey]) + '">✕ Remove my link</button>'
+    : addBtn('Use my own link')
+  return head + card + '<div class="subs-row mt-2">' + actions + '</div>'
+}
+function _videoRowHtml(q, lcKey) {
+  return '<div class="q-section" data-video-row="' + escHtml(lcKey || '') + '">' + _videoRowInner(q, lcKey) + '</div>'
+}
+// The question object for a row key, so the button and card can be redrawn after a save.
+function _questionForKey(lcKey) {
+  for (const m of Object.values(TOPIC_MODULES)) { const q = m.questions && m.questions[lcKey]; if (q) return q }
+  return null
+}
+function _refreshVideo(lcKey) {
+  const q = _questionForKey(lcKey)
+  document.querySelectorAll('[data-video-row="' + lcKey + '"]').forEach(el => { el.innerHTML = _videoRowInner(q, lcKey) })
+  document.querySelectorAll('[data-video-btn="' + lcKey + '"]').forEach(el => { el.outerHTML = _videoBtnHtml(q, lcKey) })
+}
+function onAddVideoClick(lcKey, btn) {
+  const key = lcKey + ':video'
+  const wasOpenFor = document.getElementById('sub-menu')?.dataset.key === key
+  _closeSubMenu()
+  if (wasOpenFor) return
+  _openSubMenuAt(btn, key, () => _renderVideoMenu(lcKey))
+}
+function _renderVideoMenu(lcKey) {
+  const menu = document.getElementById('sub-menu')
+  if (!menu) return
+  menu.innerHTML = '<div class="sub-menu-title">Paste a YouTube link for this question</div>' +
+    '<input class="sub-input" id="sub-menu-input" placeholder="https://www.youtube.com/watch?v=…"' +
+    ' data-keydown="saveMyVideoFromMenu" data-key="Enter" data-args="' + Actions.attrArgs([lcKey]) + '">' +
+    '<div class="sub-err" id="sub-menu-err"></div>' +
+    '<div class="sub-menu-actions"><button class="btn-note-cancel" data-click="_closeSubMenu">Cancel</button>' +
+    '<button class="btn-note-save" data-click="saveMyVideoFromMenu" data-args="' + Actions.attrArgs([lcKey]) + '">Save</button></div>'
+  document.getElementById('sub-menu-input')?.focus()
+}
+function saveMyVideoFromMenu(lcKey) {
+  const id = _youtubeIdFromUrl(document.getElementById('sub-menu-input')?.value)
+  if (!id) {
+    const err = document.getElementById('sub-menu-err')
+    if (err) err.textContent = "That doesn't look like a YouTube video link. Try one like https://www.youtube.com/watch?v=…"
+    return
+  }
+  setMyVideo(lcKey, id)
+  _closeSubMenu()
+  _refreshVideo(lcKey)
+}
+function removeMyVideo(lcKey) {
+  if (!confirm('Remove your video link? The picked video, if there is one, comes back.')) return
+  removeMyVideoAt(lcKey)
+  _refreshVideo(lcKey)
 }
 
 // ─── 🔗 MY-SOLUTION BUTTON (question header) ─────────────────────────────────
