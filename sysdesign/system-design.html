@@ -1016,6 +1016,21 @@ h3.lesson .quiz-btn { text-transform: none; letter-spacing: normal; }
   body.fabs-away .gl-fab, body.fabs-away #tracker-back-btn { transform: translateY(140%); opacity: 0; pointer-events: none; }
 }
 @media (prefers-reduced-motion: reduce) { .gl-fab, #tracker-back-btn { transition: none !important; } }
+/* LSM film strips (card ④): files as chips, one row per level or tier */
+.lsmv { margin: 10px 0; padding: 10px; border-radius: 12px; background: var(--chip); font-size: var(--t-m); }
+.lsmv-st { margin: 10px 0 4px; font-weight: 700; } .lsmv-st:first-child { margin-top: 0; }
+.lsmv-st small { font-weight: 400; color: var(--muted); margin-left: 4px; font-size: var(--t-xs); }
+.lsmv-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 3px 0; }
+.lsmv-row > i { flex: none; width: 34px; font-family: ui-monospace, Menlo, monospace; font-size: var(--t-xs); font-style: normal; color: var(--muted); }
+.lsmv-row > em { font-style: normal; font-weight: 700; color: var(--muted); margin: 0 2px; }
+.lsmv-row > small { font-size: var(--t-xs); color: var(--muted); margin-left: 2px; }
+.lsmv-f { display: inline-block; padding: 3px 6px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--card); font-family: ui-monospace, Menlo, monospace; font-size: var(--t-xs); white-space: nowrap; }
+.lsmv-f.in { border-color: var(--amber-fg); background: var(--amber-bg); color: var(--amber-fg); }
+.lsmv-f.new { border-color: var(--green-fg); background: var(--green-bg); color: var(--green-fg); font-weight: 700; }
+.lsmv-f.gone { opacity: .55; border-style: dashed; text-decoration: line-through; }
+.lsmv-f.del { border-color: var(--red-fg); color: var(--red-fg); }
+.lsmv-note { font-size: var(--t-s); margin: 3px 0 6px; }
+.lsmv-key { font-size: var(--t-xs); color: var(--muted); margin-top: 8px; }
 </style>
 <script src="../js/analytics.js" defer></script>
 </head>
@@ -3839,6 +3854,7 @@ WHERE user_id = 355;
     <li><b class="hd">🔑 DynamoDB is generally understood to use an LSM-style design</b>Its exact internals aren't public, and it does not switch storage engines by access pattern.</li>
   </ul>
   <p class="ana">📥 An office inbox tray: drop each new letter on top (memtable + log), no searching. Every evening, sort the tray into a new labelled box (SSTable); at the weekend merge the boxes (compaction). Filing is instant; finding a letter means checking the tray and several boxes. </p>
+  <p class="bridge">👉 Compaction step by step, tombstones, read/write/space amplification and write stalls: <a href="#sd-idx-lsm">Database Indexing ④: LSM Deep Dive</a>.</p>
 
   <h4>#️⃣ Hash Indexes</h4>
   <p class="bridge">B-trees dominate, but hash indexes do one thing: <b>exact matches</b>. A persistent hashmap that trades flexibility for very fast O(1) lookups.</p>
@@ -4250,6 +4266,201 @@ LIMIT 20;</pre>
     <h5>📭 Also worth knowing</h5>
     <ul><li>Partial indexes (an index on only some rows), hot spots and how to avoid them, and a change log for the explanation. No answers yet.</li></ul>
   </div>
+</section>
+
+<section class="card" id="sd-idx-lsm" data-topic="Database Indexing">
+  <h2 class="cap"><b>📜 Database Indexing ④: LSM Deep Dive · Compaction · Tombstones · Amplification</b></h2>
+  <p class="hook">Card ① showed how an LSM tree writes and reads. At SDE2/SDE3 level the interviewer keeps going: <i>what does one compaction actually do? Why do deletes come back? Why did writes suddenly stall?</i> This card answers those, step by step.</p>
+  <p class="tldr">💡 Compaction is a <b>merge of sorted files</b>: newest version wins, deleted keys are dropped, new files are written, old ones deleted. 📦 <b>Size-tiered</b> merges files of a similar size: cheap writes, more files per read, more disk. 🪜 <b>Leveled</b> keeps levels with no overlap, each ~10× bigger: 1 file per level per read and ~1.1× disk, but each byte is rewritten 10–30 times. Every LSM tuning choice trades <b>read, write and space</b> costs against each other.</p>
+
+  <h4>🔀 What One Compaction Does</h4>
+  <p class="bridge">SSTables never change once written. So an update or a delete is just a <b>newer record</b> for the same key in a newer file. Compaction is where the old copies finally disappear.</p>
+  <div class="lsmv" role="img" aria-label="Merge diagram. Newer file: apple=5 at sequence 9, cat deleted at sequence 8, dog=2 at sequence 7. Older file: apple=3 at sequence 2, bee=1 at sequence 3, cat=4 at sequence 1. Walking both in key order: apple keeps 5 and drops 3, bee is copied, cat's tombstone hides 4, dog is copied. Output: apple=5, bee=1, cat tombstone (dropped only at the bottom level), dog=2. Then both input files are deleted.">
+    <div class="lsmv-st">1️⃣ Input: two SSTables, each already sorted by key <small>#n = sequence number, higher is newer</small></div>
+    <div class="lsmv-row"><i>new</i><span class="lsmv-f in">apple=5 #9</span><span class="lsmv-f in del">cat=🪦 #8</span><span class="lsmv-f in">dog=2 #7</span></div>
+    <div class="lsmv-row"><i>old</i><span class="lsmv-f in">apple=3 #2</span><span class="lsmv-f in">bee=1 #3</span><span class="lsmv-f in">cat=4 #1</span></div>
+    <div class="lsmv-st">2️⃣ Walk both files in key order, like merging two sorted lists</div>
+    <div class="lsmv-note">🍎 apple: two versions → keep #9, drop #2 · 🐝 bee: only one → copy · 🐱 cat: tombstone #8 is newer than 4 → the 4 is gone · 🐶 dog: copy</div>
+    <div class="lsmv-st">3️⃣ Output: one new sorted file, then the two inputs are deleted</div>
+    <div class="lsmv-row"><i>out</i><span class="lsmv-f new">apple=5</span><span class="lsmv-f new">bee=1</span><span class="lsmv-f new del">cat=🪦</span><span class="lsmv-f new">dog=2</span></div>
+    <div class="lsmv-row"><i></i><span class="lsmv-f gone">new file</span><span class="lsmv-f gone">old file</span></div>
+    <div class="lsmv-key">The tombstone stays until this merge reaches the oldest data for "cat" (the bottom level), so no older copy can come back.</div>
+  </div>
+  <p class="figcap">🖼️ One compaction = a k-way merge of sorted files</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🔢 "Newest wins" is decided by a sequence number or timestamp</b>RocksDB stamps every write with a sequence number. Cassandra uses the write timestamp of each cell (last write wins), so clock skew between clients can pick the wrong winner.</li>
+    <li><b class="hd">🧵 It's cheap per byte: sequential reads in, sequential writes out</b>Merging sorted files needs no random seeks, even for k files at once (a small heap picks the next smallest key).</li>
+    <li><b class="hd">💾 It needs free disk while it runs</b>The new file is written in full before the inputs are deleted. A merge of 400 GB of input needs up to 400 GB free.</li>
+    <li><b class="hd">🎚️ It competes with your traffic</b>It uses disk bandwidth and CPU (decompress, merge, compress). So it's throttled: Cassandra's default limit is 64 MB/s per node. Too slow, though, and files pile up (see write stalls below).</li>
+  </ul>
+  <p class="ana">🃏 Two sorted decks of cards, face up. Look at the top card of each, take the smaller, repeat. If both show the same card, keep the newer one and throw the old one away.</p>
+
+  <h4>🪦 Tombstones: Why Deletes Are Hard</h4>
+  <p class="bridge">You can't erase a key from an immutable file. A delete writes a <b>tombstone</b>: a marker that says "this key is deleted as of now". Reads see it and return "not found". The disk space only comes back when compaction merges the tombstone with every older copy.</p>
+  <div class="seq" data-seq="lsm-tombstone"></div>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⏳ Cassandra keeps tombstones for gc_grace_seconds: 10 days by default</b>A tombstone can only be dropped after that, and only in a compaction that includes every file that might hold older data for that key.</li>
+    <li><b class="hd">🧟 Drop it too early and deleted data comes back ("zombies")</b>A replica that was down missed the delete. If the others have already purged their tombstone, repair sees the old value on that replica and copies it everywhere. Rule: run repair more often than gc_grace.</li>
+    <li><b class="hd">🐌 Lots of tombstones slow reads</b>A read must scan past them to find live data. Cassandra warns at 1,000 tombstones in one query and fails it at 100,000.</li>
+    <li><b class="hd">🚫 That's why "Cassandra as a queue" is an anti-pattern</b>Every consumed message becomes a tombstone, and reading the head of the queue walks over all of them.</li>
+    <li><b class="hd">⏲️ TTL is a delete on a timer</b>When a value's TTL expires it acts like a tombstone. Data with TTLs that never gets overwritten is the ideal case for time-window compaction (below).</li>
+    <li><b class="hd">🪨 RocksDB drops a tombstone once it reaches the bottom level</b>Nothing older can exist below it. Deleting a big key range? Use a range delete (one tombstone for the whole range) instead of millions of point deletes.</li>
+  </ul>
+  <p class="ana">📝 A "cancelled" sticker on a printed timetable. You can't reprint every old copy, so the sticker must stay on until every old copy has been collected and shredded.</p>
+
+  <h4>📐 Three Costs: Read, Write and Space Amplification</h4>
+  <p class="bridge">Every compaction choice is judged by three numbers. Use these words in an interview: they show you know what is being traded.</p>
+  <table class="tbl">
+    <tr><td>✍️ Write amp</td><td>Bytes written to disk ÷ bytes the app wrote. Compaction rewrites data, so this is above 1. Costs disk bandwidth and SSD wear.</td></tr>
+    <tr><td>🔎 Read amp</td><td>Files (or disk reads) touched per lookup. More overlapping files = slower reads.</td></tr>
+    <tr><td>💾 Space amp</td><td>Disk used ÷ size of the live data. Old versions, tombstones and merge headroom push it up.</td></tr>
+  </table>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🔺 You can't make all three small at once (the RUM conjecture)</b>Read, Update, Memory: lower two and the third goes up. Size-tiered picks low write amp. Leveled picks low read and space amp.</li>
+    <li><b class="hd">🌳 A B-tree sits at a different point</b>Low read amp (2–3 pages), but every small update rewrites a whole page, and pages are often only partly full.</li>
+    <li><b class="hd">🏭 Real numbers: Facebook moved MySQL from InnoDB (B-tree) to MyRocks (RocksDB)</b>About 50% less storage and far fewer bytes written, because leveled LSM files are compact and compress well.</li>
+  </ul>
+
+  <h4>📦 Size-Tiered Compaction, Step by Step</h4>
+  <p class="bridge">Rule: when about <b>4 files of a similar size</b> exist, merge them into one bigger file. Files grow in tiers: 10 MB → 40 MB → 160 MB → …</p>
+  <div class="lsmv" role="img" aria-label="Size-tiered steps. Step 1: four 10 MB flushed files merge into one 40 MB file. Step 2: four more 10 MB files merge into another 40 MB file. Step 3: four 40 MB files merge into one 160 MB file. Step 4: a read for user 42 may have to check the 160, 40 and 10 MB files because they overlap, and old copies of user 42 sit in several files. Step 5: merging four 250 GB files needs about 1 TB free while it runs.">
+    <div class="lsmv-st">1️⃣ Memtable flushes make small files. 4 of a similar size → merge</div>
+    <div class="lsmv-row"><i>10MB</i><span class="lsmv-f in">10</span><span class="lsmv-f in">10</span><span class="lsmv-f in">10</span><span class="lsmv-f in">10</span><em>→</em><span class="lsmv-f new">40</span></div>
+    <div class="lsmv-st">2️⃣ More flushes, same thing</div>
+    <div class="lsmv-row"><i></i><span class="lsmv-f">40</span><span class="lsmv-f in">10</span><span class="lsmv-f in">10</span><span class="lsmv-f in">10</span><span class="lsmv-f in">10</span><em>→</em><span class="lsmv-f">40</span><span class="lsmv-f new">40</span></div>
+    <div class="lsmv-st">3️⃣ 4 files of 40 MB → one 160 MB file <small>each byte is rewritten once per tier</small></div>
+    <div class="lsmv-row"><i></i><span class="lsmv-f in">40</span><span class="lsmv-f in">40</span><span class="lsmv-f in">40</span><span class="lsmv-f in">40</span><em>→</em><span class="lsmv-f new">160</span></div>
+    <div class="lsmv-st">4️⃣ At any moment, the tiers overlap in key range</div>
+    <div class="lsmv-row"><i></i><span class="lsmv-f in">160 · user42</span><span class="lsmv-f in">40 · user42</span><span class="lsmv-f in">10 · user42</span><span class="lsmv-f">10</span></div>
+    <div class="lsmv-note">🔎 A read for user42 may check every file (bloom filters skip some). 💾 Three copies of user42 sit on disk until the big merge.</div>
+    <div class="lsmv-st">5️⃣ The top tier is huge: 4 × 250 GB → 1 TB</div>
+    <div class="lsmv-row"><i></i><span class="lsmv-f in">250G</span><span class="lsmv-f in">250G</span><span class="lsmv-f in">250G</span><span class="lsmv-f in">250G</span><em>→</em><span class="lsmv-f new">1 TB</span></div>
+    <div class="lsmv-key">⚠️ The inputs stay on disk until the output is done, so this one merge needs ~1 TB free. Hence "keep ~50% of the disk free with size-tiered".</div>
+  </div>
+  <p class="figcap">🖼️ Size-tiered: files grow in tiers of ~4×</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🪣 Cassandra's exact rule (STCS)</b>Files within 0.5×–1.5× of a bucket's average size go in the same bucket. A bucket with at least 4 files (min_threshold) is merged, at most 32 at a time. Files under 50 MB all count as one small bucket.</li>
+    <li><b class="hd">✅ Write amp is low</b>A byte is rewritten about once per tier, so only a handful of times in its life. Great for insert-heavy data.</li>
+    <li><b class="hd">❌ Read amp is high</b>The same key can be in many files. Bloom filters save point reads; range scans still open every file.</li>
+    <li><b class="hd">❌ Space amp is high</b>Stale copies wait in lower tiers, and a big merge needs as much free space as its inputs.</li>
+    <li><b class="hd">❌ Deletes free space late</b>A tombstone in a big old file waits until 3 more files of that size exist. Cassandra can also compact a single file alone when over 20% of it is droppable tombstones.</li>
+  </ul>
+
+  <h4>🪜 Leveled Compaction, Step by Step</h4>
+  <p class="bridge">Rule: data lives in levels L1, L2, L3…, each about <b>10× bigger</b> than the one above. Inside one level, files <b>never overlap</b> in key range, so each key is in at most one file per level. L0 is the exception: it holds raw memtable flushes, which do overlap.</p>
+  <div class="lsmv" role="img" aria-label="Leveled steps, drawn with fanout 4. Step 1: L0 has 4 overlapping flushed files each covering a to z; L1 has 4 files a-f, g-m, n-s, t-z. Step 2: L0 hits its trigger, so all L0 files plus every overlapping L1 file are merged and rewritten as 5 new L1 files a-e, f-k, l-p, q-u, v-z. Step 3: L1 is now over its limit of 4 files, so one file, f-k, is merged with the 3 L2 files it overlaps, f-g, h-i, j-k, into new L2 files. Step 4: if L2 goes over its limit, the same happens into L3. Step 5: a read for key h checks the memtable, every L0 file, then only the L1 file f-k and the L2 file h-i.">
+    <div class="lsmv-st">1️⃣ Start <small>drawn with fanout 4 so it fits; real systems use 10</small></div>
+    <div class="lsmv-row"><i>L0</i><span class="lsmv-f">a–z</span><span class="lsmv-f">a–z</span><span class="lsmv-f">a–z</span><span class="lsmv-f">a–z</span></div>
+    <div class="lsmv-row"><i>L1</i><span class="lsmv-f">a–f</span><span class="lsmv-f">g–m</span><span class="lsmv-f">n–s</span><span class="lsmv-f">t–z</span><small>limit 4 files</small></div>
+    <div class="lsmv-row"><i>L2</i><span class="lsmv-f">a–b</span><span class="lsmv-f">c–e</span><span class="lsmv-f">f–g</span><span class="lsmv-f">h–i</span><span class="lsmv-f">j–k</span><span class="lsmv-f">…</span><small>limit 16 files</small></div>
+    <div class="lsmv-st">2️⃣ L0 hits its trigger (4 files) → merge all of L0 with the L1 files they overlap</div>
+    <div class="lsmv-note">Flushed files cover the whole key range, so this usually pulls in <b>all of L1</b>.</div>
+    <div class="lsmv-row"><i>L0</i><span class="lsmv-f gone">a–z</span><span class="lsmv-f gone">a–z</span><span class="lsmv-f gone">a–z</span><span class="lsmv-f gone">a–z</span></div>
+    <div class="lsmv-row"><i>L1</i><span class="lsmv-f new">a–e</span><span class="lsmv-f new">f–k</span><span class="lsmv-f new">l–p</span><span class="lsmv-f new">q–u</span><span class="lsmv-f new">v–z</span><small>5 &gt; 4 ⚠️</small></div>
+    <div class="lsmv-st">3️⃣ L1 is over its limit → pick one L1 file, merge it with the L2 files it overlaps</div>
+    <div class="lsmv-row"><i>L1</i><span class="lsmv-f">a–e</span><span class="lsmv-f in">f–k</span><span class="lsmv-f">l–p</span><span class="lsmv-f">q–u</span><span class="lsmv-f">v–z</span></div>
+    <div class="lsmv-row"><i>L2</i><span class="lsmv-f">a–b</span><span class="lsmv-f">c–e</span><span class="lsmv-f in">f–g</span><span class="lsmv-f in">h–i</span><span class="lsmv-f in">j–k</span><span class="lsmv-f">…</span></div>
+    <div class="lsmv-row"><i>→ L2</i><span class="lsmv-f new">f–g</span><span class="lsmv-f new">h–i</span><span class="lsmv-f new">j–k</span><small>1 L1 file + its 3 L2 neighbours rewritten</small></div>
+    <div class="lsmv-note">✍️ With fanout 10, moving one file down rewrites ~10 files of the next level. That's where the write amp comes from.</div>
+    <div class="lsmv-st">4️⃣ L2 over its limit? Same step into L3 (it can cascade)</div>
+    <div class="lsmv-note">At the bottom level nothing older exists, so tombstones and old versions are finally dropped.</div>
+    <div class="lsmv-st">5️⃣ Read key "h"</div>
+    <div class="lsmv-row"><i>L0</i><span class="lsmv-f in">check every L0 file</span></div>
+    <div class="lsmv-row"><i>L1</i><span class="lsmv-f">a–e</span><span class="lsmv-f in">f–k ✓</span><span class="lsmv-f">l–p</span><span class="lsmv-f">q–u</span><span class="lsmv-f">v–z</span></div>
+    <div class="lsmv-row"><i>L2</i><span class="lsmv-f">f–g</span><span class="lsmv-f in">h–i ✓</span><span class="lsmv-f">j–k</span><span class="lsmv-f">…</span></div>
+    <div class="lsmv-key">🔎 At most 1 file per level below L0, found from each file's key range.</div>
+  </div>
+  <p class="figcap">🖼️ Leveled: each level is sorted with no overlap, ~10× the size of the one above</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">📏 Real sizes</b>Cassandra (LCS): 160 MB files, fanout 10, so L1 ≈ 10 files, L2 ≈ 100, L3 ≈ 1,000. RocksDB: L1 ≈ 256 MB by default, each level 10× the last.</li>
+    <li><b class="hd">✅ Read amp is low</b>L0 files + 1 file per level. With 4–5 levels and bloom filters, most point reads touch 1–2 files on disk.</li>
+    <li><b class="hd">✅ Space amp is ~1.1×</b>About 90% of the data sits in the last level, which has no duplicates. Cassandra needs only ~10% free disk with LCS.</li>
+    <li><b class="hd">❌ Write amp is high: often 10–30×</b>Each move down a level rewrites ~fanout bytes per byte moved. Bad fit for write-heavy, insert-only data.</li>
+    <li><b class="hd">🚨 L0 can fall behind</b>If writes outpace L0→L1 merges, L0 files pile up and every read checks all of them. Cassandra then runs size-tiered inside L0 (past 32 files); RocksDB slows writes down.</li>
+    <li><b class="hd">🔁 Updates of the same keys are cheap to clean up</b>Old versions meet their new version within a level or two, so update-heavy tables stay small.</li>
+  </ul>
+
+  <h5>⚖️ Side by side</h5>
+  <table class="tbl">
+    <tr><td></td><td><b>📦 Size-tiered</b></td><td><b>🪜 Leveled</b></td></tr>
+    <tr><td>✍️ Write amp</td><td>Low (a few ×)</td><td>High (10–30×)</td></tr>
+    <tr><td>🔎 Read amp</td><td>High: many overlapping files</td><td>Low: 1 file per level</td></tr>
+    <tr><td>💾 Space amp</td><td>High: stale copies, ~50% headroom</td><td>Low: ~1.1×, ~10% headroom</td></tr>
+    <tr><td>🪦 Deletes</td><td>Freed late</td><td>Freed sooner</td></tr>
+    <tr><td>✅ Best for</td><td>Write-heavy, insert-mostly</td><td>Read-heavy, update-heavy, tight disk</td></tr>
+    <tr><td>🗄️ Default in</td><td>Cassandra (STCS)</td><td>RocksDB, LevelDB</td></tr>
+  </table>
+
+  <h4>🧬 Other Strategies Worth Naming</h4>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⏰ Time-window (Cassandra TWCS): for time-series data with a TTL</b>Data is grouped by time window (say 1 day). Inside the current window it compacts size-tiered; when the window closes it becomes one file and is never merged again. When everything in a file has expired, the whole file is deleted: no rewrite, no tombstone scan. ⚠️ Breaks if you update old rows or mix TTLs in one table.</li>
+    <li><b class="hd">🪜📦 RocksDB's "leveled" is really a hybrid</b>L0 is tiered (overlapping flushes); L1 and below are leveled.</li>
+    <li><b class="hd">🌐 RocksDB universal compaction: RocksDB's size-tiered</b>Merges neighbouring sorted runs. Lower write amp, higher read and space amp; a full merge can briefly double disk use.</li>
+    <li><b class="hd">🗑️ RocksDB FIFO compaction: delete the oldest file when the total gets too big</b>No merging at all. Fits cache-like or log data you only keep for a while.</li>
+    <li><b class="hd">🎛️ Cassandra 5.0 Unified Compaction Strategy (UCS): one dial between tiered and leveled</b>A scaling parameter per level, e.g. T4 (tiered, fanout 4, the default) or L10 (leveled, fanout 10). It also splits data into shards so merges are smaller and run in parallel. Recommended for new tables, but opt-in: STCS is still the default.</li>
+    <li><b class="hd">🧩 ScyllaDB incremental compaction (ICS): size-tiered without the 2× disk</b>Big files are split into ~1 GB pieces, and each input piece is deleted as soon as it's merged, so free space is needed only for a few pieces. It's now ScyllaDB's default.</li>
+  </ul>
+
+  <h4>🚦 Write Stalls: When Compaction Falls Behind</h4>
+  <p class="bridge">Compaction is debt. Writes create it, background merges pay it off. If writes are faster than merges for long enough, the engine <b>slows or stops writes</b> to stop reads from getting worse and worse.</p>
+  <div class="seq" data-seq="lsm-stall"></div>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🧱 RocksDB's three triggers</b>① Too many L0 files: slow down at 20, stop at 36. ② Too many bytes waiting to compact: slow down at 64 GB, stop at 256 GB. ③ All memtables full and waiting to flush (2 by default): stop.</li>
+    <li><b class="hd">📈 Symptoms</b>p99 write latency jumps, L0 file count and pending compaction bytes climb, reads touch more files. In Cassandra you see pending compactions in <code>nodetool compactionstats</code> climbing and SSTables per read rising.</li>
+    <li><b class="hd">🛠️ Fixes</b>More compaction threads, a higher throughput limit, bigger or more memtables, a strategy with lower write amp (tiered), faster disks, or more nodes so each takes fewer writes.</li>
+  </ul>
+  <p class="ana">🍽️ A restaurant kitchen. Orders (writes) come in, dishwashers (compaction) clean plates in the background. If dirty plates pile up past a limit, the manager slows down seating until the sinks catch up.</p>
+
+  <h4>🔭 Reads in More Detail</h4>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🎯 Point read: stop at the first hit, newest first</b>Memtable → frozen memtables → L0 files → one file per level. A tombstone counts as a hit: it means "not found".</li>
+    <li><b class="hd">🌸 Bloom filters: ~10 bits per key ≈ 1% false positives</b>They make "key isn't here" almost free. They can't help range queries; RocksDB's prefix bloom filters help scans over one prefix.</li>
+    <li><b class="hd">📚 Range scan: a merge iterator over every source</b>Open an iterator on each memtable, each L0 file and one file per level, then merge them like compaction does, newest wins, skipping tombstones. More sources = slower scans, and dead tombstones are still read.</li>
+    <li><b class="hd">🧠 Block cache: hot blocks stay in RAM</b>RocksDB caches uncompressed blocks; the OS page cache holds compressed file pages too. A warm cache hides most read amp.</li>
+    <li><b class="hd">♻️ Crash recovery: replay the WAL into a memtable</b>SSTables are immutable, so they're already safe. Once a memtable is flushed, its part of the WAL is deleted. Cassandra fsyncs its commit log every 10 s by default and relies on replicas to cover that gap.</li>
+  </ul>
+
+  <h4>🗄️ Who Uses What</h4>
+  <table class="tbl">
+    <tr><td>Cassandra</td><td>Size-tiered by default; leveled, time-window and (5.0) unified available</td></tr>
+    <tr><td>ScyllaDB</td><td>Incremental (ICS) by default; leveled and time-window available</td></tr>
+    <tr><td>RocksDB</td><td>Leveled with a tiered L0 by default; universal and FIFO available</td></tr>
+    <tr><td>LevelDB</td><td>Leveled (where the name comes from)</td></tr>
+    <tr><td>Built on RocksDB-style engines</td><td>CockroachDB (Pebble), TiKV/TiDB, MyRocks, Kafka Streams state stores</td></tr>
+    <tr><td>HBase · Bigtable</td><td>LSM with minor merges of a few files and major merges of all files. The words memtable and SSTable come from the Bigtable paper</td></tr>
+    <tr><td>PostgreSQL · MySQL InnoDB</td><td>B-trees, not LSM (for contrast)</td></tr>
+  </table>
+
+  <h4>🎤 Interview Script</h4>
+  <div class="rem"><b>🗣️ 30-second answer</b> "Writes go to a WAL and a sorted memtable in RAM. A full memtable is flushed as an immutable sorted file, an SSTable. Reads check the memtable, then SSTables newest first, using bloom filters to skip files. Compaction merges files in the background, keeping the newest version and dropping deleted data. The strategy picks the trade-off: size-tiered merges similar-size files for cheap writes but more files per read and more disk; leveled keeps non-overlapping levels 10× apart, so a read checks one file per level and space stays ~1.1×, but each byte gets rewritten 10–30 times."</div>
+  <div class="dtree" role="img" aria-label="Flowchart for picking a compaction strategy. Time-series with a TTL, written in time order? Yes: time-window compaction, or FIFO in RocksDB. No: is it read-heavy, update-heavy, or short on disk? Yes: leveled. No, mostly inserts and write-heavy: size-tiered, incremental or universal. Mixed or unsure: Cassandra 5.0 unified compaction lets you dial between them.">
+    <div class="q">❓ Time-series with a TTL, written in time order?</div>
+    <div class="no">Yes → ⏰ Time-window (TWCS) · RocksDB: FIFO</div>
+    <div class="ar">⬇️ No</div>
+    <div class="q">❓ Read-heavy, same keys updated often, or short on disk?</div>
+    <div class="pick">
+      <div class="main">🔎 Yes<b>→ 🪜 Leveled</b></div>
+      <div>✍️ No, mostly inserts<b>→ 📦 Size-tiered / incremental / universal</b></div>
+    </div>
+    <div class="ar">⬇️ mixed or unsure</div>
+    <div class="tune"><div>🎛️ Cassandra 5.0 <b>unified compaction</b> lets you set tiered or leveled per level</div></div>
+  </div>
+  <p class="figcap">🖼️ Picking a compaction strategy</p>
+  <h5>❓ Follow-ups they ask</h5>
+  <ul class="lines roomy heads">
+    <li><b class="hd">Why are deletes hard in an LSM tree?</b>Files are immutable, so a delete is a tombstone that hides older values until compaction meets them. Drop it before every replica has it and the old value comes back.</li>
+    <li><b class="hd">Why is Cassandra a bad queue?</b>Each consumed message leaves a tombstone, and reading the head of the queue scans all of them: slow reads, then failed queries past 100,000.</li>
+    <li><b class="hd">Write latency spikes every few minutes. Why?</b>Compaction is behind and the engine is stalling writes. Check L0 file count and pending compaction bytes; add compaction threads or throughput, bigger memtables, or more nodes.</li>
+    <li><b class="hd">Disk is 60% full on size-tiered. Safe?</b>No: the next big merge can need as much free space as its inputs. Add disk, or move to leveled or incremental (~10% headroom).</li>
+    <li><b class="hd">Metrics kept 30 days?</b>Time-window compaction with 1-day windows: whole expired files are dropped, old data is never rewritten.</li>
+    <li><b class="hd">User profiles: read-heavy, updated often?</b>Leveled: old versions are cleaned fast and a read hits at most one file per level.</li>
+    <li><b class="hd">Why are range scans slower than point reads?</b>Bloom filters can't skip files for a range, so the scan merges every memtable, every L0 file and one file per level, and still reads dead tombstones.</li>
+    <li><b class="hd">LSM vs B-tree in one line?</b>LSM: sequential writes, compresses well, less disk, but background compaction debt. B-tree: predictable fast reads and in-place updates, but random writes. You can't make read, write and space all cheap.</li>
+  </ul>
+  <p class="ana">📚 A library. Size-tiered: new books go in boxes, and 4 boxes of a size get merged into a bigger box. Leveled: shelves sorted A–Z, each floor 10× bigger, and books get re-shelved every time they move down a floor. Time-window: one box per month, and the box goes in the bin when the month expires.</p>
+
+  <h4>🧪 Try It Yourself</h4>
+  <p>Open the <b>LSM Tree Visualizer</b> in Study sites. Keep the defaults (Leveled, level multiplier 4, L0 trigger 4), press <b>Bulk Insert</b> a few times, and watch L0 fill and merge into L1, then L1 spill into L2. Watch Write Amp climb. Then switch the compaction strategy and repeat: write amp drops, read amp and L0 file count go up. Delete a key and do a Get to see the tombstone win.</p>
 </section>
 
 <section class="card" id="sd-cache-where" data-topic="Caching" data-course="hi-sd" data-lesson="caching">
@@ -9662,7 +9873,7 @@ document.querySelectorAll('.term').forEach(t => {
     'stub-rpc': /stubs?/i, jwt: /JWTs?/, session: /session IDs?/i, idem: /idempoten(?:t|cy)/i,
     updown: /upstream|downstream/i, n1: /N\+1/, protobuf: /protocol buffers|protobuf/i, grpcweb: /gRPC-Web/, apikey: /API keys?/,
     oauth: /OAuth(?: ?2(?:\.0)?)?/, cursor: /cursors?/i, fwstate: /stateful firewalls?|stateless firewalls?|connection tracking/i, bff: /\bBFFs?\b|Backend for Frontend/i, etag: /\bETags?\b|Cache-Control/, webhook: /webhooks?/i, ttfb: /time to first byte|TTFB/i, stateless: /stateless/i, rbac: /RBAC/,
-    ratelimit: /rate[ -]limit(?:ing|ed|er|s)?/i, isp: /ISPs?/, cgnat: /CGNAT|carrier-grade NAT/i, btree: /B\+? ?-?trees?/, lsm: /LSM(?: trees?)?/, memtable: /memtables?/i, sstable: /SSTables?/, wal: /write-ahead log|WAL/, bloom: /bloom filters?/i, compaction: /compaction/i, hashidx: /hash index(?:es)?/i, geohash: /geohash(?:es|ing)?/i, quadtree: /quadtrees?/i, rtree: /R-trees?/, invidx: /inverted index(?:es)?/i, covidx: /covering index(?:es)?/i, heapfile: /heap file/i, tid: /TIDs?|ctid/, seqrand: /(?:random|sequential) access/i, socket: /sockets?(?!\.IO)/i, phz: /(?:Route 53 )?(?:private|public) hosted zones?/i, routetable: /route tables?/i, dnsrec: /DNS records?|\bCNAMEs?\b/, r53resolver: /Route 53 Resolver/, route53: /Route 53(?! (?:private|public) hosted| Resolver)/, vpce: /(?:VPC|Gateway|Interface) endpoints?/, vpc: /VPCs?/, netmask: /subnet masks?|netmask/i, subnet: /subnets?/i, igw: /Internet Gateway/, cidr: /CIDR/, netaddr: /network address(?:es)?(?! translation)/i, bcast: /broadcast(?: address(?:es)?)?/i, bgp: /BGP/, icmp: /ICMP/, firewall: /firewalls?/i, l4lb: /L4 (?:load balancers?|LBs?)/, hol: /head-of-line blocking/i, tcpdump: /tcpdump/, traceroute: /traceroute/, l7lb: /L7 (?:load balancers?|LBs?)/, tuple: /5-tuple/, handshake: /handshakes?/i,
+    ratelimit: /rate[ -]limit(?:ing|ed|er|s)?/i, isp: /ISPs?/, cgnat: /CGNAT|carrier-grade NAT/i, btree: /B\+? ?-?trees?/, lsm: /LSM(?: trees?)?/, memtable: /memtables?/i, sstable: /SSTables?/, wal: /write-ahead log|WAL/, bloom: /bloom filters?/i, compaction: /compaction/i, tombstone: /tombstones?/i, amplif: /(?:read|write|space) amp(?:lification)?/i, wstall: /write stalls?/i, hashidx: /hash index(?:es)?/i, geohash: /geohash(?:es|ing)?/i, quadtree: /quadtrees?/i, rtree: /R-trees?/, invidx: /inverted index(?:es)?/i, covidx: /covering index(?:es)?/i, heapfile: /heap file/i, tid: /TIDs?|ctid/, seqrand: /(?:random|sequential) access/i, socket: /sockets?(?!\.IO)/i, phz: /(?:Route 53 )?(?:private|public) hosted zones?/i, routetable: /route tables?/i, dnsrec: /DNS records?|\bCNAMEs?\b/, r53resolver: /Route 53 Resolver/, route53: /Route 53(?! (?:private|public) hosted| Resolver)/, vpce: /(?:VPC|Gateway|Interface) endpoints?/, vpc: /VPCs?/, netmask: /subnet masks?|netmask/i, subnet: /subnets?/i, igw: /Internet Gateway/, cidr: /CIDR/, netaddr: /network address(?:es)?(?! translation)/i, bcast: /broadcast(?: address(?:es)?)?/i, bgp: /BGP/, icmp: /ICMP/, firewall: /firewalls?/i, l4lb: /L4 (?:load balancers?|LBs?)/, hol: /head-of-line blocking/i, tcpdump: /tcpdump/, traceroute: /traceroute/, l7lb: /L7 (?:load balancers?|LBs?)/, tuple: /5-tuple/, handshake: /handshakes?/i,
     keepalive: /keep-alive/i, compat: /backward-compatible|backwards-compatible/i, registry: /schema registry/i, latency: /latency/i, acid: /ACID/, pk: /primary keys?/i, fk: /foreign keys?/i, refint: /referential integrity/i, dbindex: /index(?:es)?/i,
     normalize: /(?:de)?normali[sz](?:ation|ed|e|ing)/i, hotshard: /hot (?:shard|partition|spot)s?/i, shardkey: /shard keys?|partition keys?/i, rangeshard: /range[- ]based sharding/i, hashshard: /hash[- ]based sharding/i, dirshard: /directory[- ]based sharding/i, conhash: /consistent[- ]hashing|hash rings?/i, vnode: /virtual nodes?|vnodes?/i, hashslot: /(?:fixed )?hash slots?/i, salting: /(?:key(?:-space)? )?salting|cache key fan-?out/i, scatter: /cross-shard (?:queries|query|operations?)/i, twopc: /two-phase commit|2PC/, saga: /sagas?\b/i, shard: /shard(?:s|ing|ed)?/i,
     partition: /(?<!network )partition(?:ing|ed|s)/i, replica: /read replicas?/i, rdbaof: /\bRDB\b|\bAOF\b/, fencing: /fencing tokens?/i, redlock: /Redlock/, fsync: /\bfsync\b/, gossip: /gossip(?: protocol)?/i, sortedset: /sorted sets?/i, consgroup: /consumer groups?/i, sentinel: /Redis Sentinel|\bSentinel\b/, hashtag: /hash tags?/i, pipelining: /pipelining/i, isolvl: /isolation levels?/i, mvcc: /MVCC/, jsonb: /JSONB/, postgis: /PostGIS/, partialidx: /partial index(?:es)?/i, deadlock: /deadlocks?/i, replag: /replication lag/i, matview: /materiali[sz]ed views?/i, funcshard: /functional sharding/i, geoshard: /geographic sharding/i, xfetch: /probabilistic early (?:refresh|expiration)/i, verkey: /cache (?:key )?versioning|versioned (?:cache )?keys?/i, taginv: /tagged invalidation/i, delcache: /deleted items cache/i, explain: /\bEXPLAIN\b/, compidx: /composite index(?:es)?/i, distlock: /distributed locks?/i, connpool: /connection pool(?:ing|s)?/i,
