@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Go Cheat Sheet — Learn Go, chapters 1 to 9</title>
+<title>Go Cheat Sheet — Learn Go, all 17 chapters</title>
 <link href="../vendor/prism/themes/prism.min.css" rel="stylesheet"/><link href="../css/prism-contrast.css" rel="stylesheet"/>
 <link href="../css/notes.css" rel="stylesheet"/>
 <style>
@@ -46,7 +46,7 @@
 <body>
 
 <h1 class="title">🐹 Go Cheat Sheet</h1>
-<p class="sub">Boot.dev <b>Learn Go</b>, chapters 1 to 9, the way a senior Go engineer would want you to remember them. Each chapter: one rule, one picture, one snippet, the traps. Every snippet runs on Go 1.22+ (imports trimmed), and the outputs in the comments are real. <span class="pill">➕ beyond the lesson</span> marks the few extras that aren't in the course.</p>
+<p class="sub">Boot.dev <b>Learn Go</b>, all 17 chapters, the way a senior Go engineer would want you to remember them. Each chapter: one rule, one picture, one snippet, the traps. Every snippet runs on Go 1.27 (imports trimmed), and the outputs in the comments are real. <span class="pill">➕ beyond the lesson</span> marks the few extras that aren't in the course.</p>
 
 <h2 id="g0">⚡ The 60-second recap</h2>
 <table class="recap">
@@ -60,6 +60,14 @@
   <tr><td>7 · 🚨 Errors</td><td>An error is a value. Return it last, check it right away.</td></tr>
   <tr><td>8 · 🔁 Loops</td><td>There is only <code>for</code>. It does counting, while and forever.</td></tr>
   <tr><td>9 · 🍕 Slices</td><td>A slice is a window onto an array. Always write <code>s = append(s, x)</code>.</td></tr>
+  <tr><td>10 · 🗺️ Maps</td><td>Key to value in one step. A missing key gives the zero value, so ask with <code>v, ok := m[k]</code>.</td></tr>
+  <tr><td>11 · 👉 Pointers</td><td><code>&amp;x</code> is the address, <code>*p</code> is the value there. Use one to share, not for speed.</td></tr>
+  <tr><td>12 · 🏗️ Packages</td><td>A folder is a package, <code>go.mod</code> makes a module. Capital letter = exported.</td></tr>
+  <tr><td>13 · 📡 Channels</td><td><code>go f()</code> starts work, a channel passes the results. The sender closes.</td></tr>
+  <tr><td>14 · 🔐 Mutexes</td><td>Shared map plus goroutines means a lock. <code>Lock()</code>, then <code>defer Unlock()</code>.</td></tr>
+  <tr><td>15 · 🧬 Generics</td><td><code>[T any]</code> writes the code once for many types. A constraint is just an interface.</td></tr>
+  <tr><td>16 · 🏷️ Enums</td><td>Go has none. Use a named type, a <code>const</code> block and <code>iota</code>.</td></tr>
+  <tr><td>17 · 📜 Proverbs</td><td>Clear is better than clever. Errors are values. Make the zero value useful.</td></tr>
 </table>
 
 <nav class="nav">
@@ -72,7 +80,15 @@
   <a href="#g7"><b>07</b>🚨 Errors</a>
   <a href="#g8"><b>08</b>🔁 Loops</a>
   <a href="#g9"><b>09</b>🍕 Slices</a>
-  <a href="#g10"><b>✅</b>🧠 Self-test</a>
+  <a href="#g10"><b>10</b>🗺️ Maps</a>
+  <a href="#g11"><b>11</b>👉 Pointers</a>
+  <a href="#g12"><b>12</b>🏗️ Packages &amp; modules</a>
+  <a href="#g13"><b>13</b>📡 Channels</a>
+  <a href="#g14"><b>14</b>🔐 Mutexes</a>
+  <a href="#g15"><b>15</b>🧬 Generics</a>
+  <a href="#g16"><b>16</b>🏷️ Enums</a>
+  <a href="#g17"><b>17</b>📜 Go proverbs</a>
+  <a href="#g18"><b>✅</b>🧠 Self-test</a>
 </nav>
 
 <!-- ───────────────────────── 1 ───────────────────────── -->
@@ -546,8 +562,471 @@ func main() {
 </ul></div>
 <div class="box key"><b class="tag">✅ The Go way</b> Reach for slices, almost never arrays. If you know the size, <code>make([]T, 0, n)</code> then <code>append</code>. Spread a slice into a variadic function with <code>f(s...)</code>.</div>
 
+<!-- ───────────────────────── 10 ───────────────────────── -->
+<h2 id="g10">10 · 🗺️ Maps</h2>
+<p class="tldr">A map looks a value up by its key in one step. A missing key never errors: you get the zero value.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> A coat check. You hand over a ticket (the key) and get your coat (the value) straight away, with no searching through the racks. Ask for a ticket nobody has, and you get an empty hanger, not an alarm.</div>
+<pre class="language-go"><code class="language-go">type user struct {
+	name  string
+	phone int
+}
+
+func main() {
+	ages := map[string]int{"John": 37, "Mary": 21} // literal
+	ages["Mary"] = 24                              // insert or overwrite
+	delete(ages, "John")                           // safe even if missing
+	fmt.Println(ages, len(ages))                   // map[Mary:24] 1
+
+	age, ok := ages["Bob"]   // the "comma ok" idiom
+	fmt.Println(age, ok)     // 0 false  (missing key = zero value)
+	fmt.Println(ages["Bob"]) // 0  (no panic, no error)
+
+	users := make(map[string]user) // make before you write
+	users["ana"] = user{name: "ana", phone: 555}
+	if u, ok := users["ana"]; ok {
+		fmt.Println(u.phone) // 555
+	}
+
+	counts := map[string]int{}
+	for _, w := range []string{"go", "is", "go"} {
+		counts[w]++ // a missing key starts at 0
+	}
+	fmt.Println(counts) // map[go:2 is:1]  (fmt sorts keys when printing)
+}</code></pre>
+<h3>🔑 Struct keys, sets and maps of maps</h3>
+<pre class="language-go"><code class="language-go">type key struct{ path, country string } // a struct can be a key
+
+func main() {
+	hits := map[key]int{}
+	hits[key{"/", "in"}]++
+	hits[key{"/", "in"}]++
+	fmt.Println(hits[key{"/", "in"}]) // 2
+
+	seen := map[string]struct{}{} // a set: struct{} takes 0 bytes
+	for _, w := range strings.Fields("Hello world hello") {
+		seen[strings.ToLower(w)] = struct{}{}
+	}
+	_, has := seen["hello"]
+	fmt.Println(len(seen), has) // 2 true
+
+	nested := map[rune]map[string]int{} // map of maps
+	for _, name := range []string{"billy", "billy", "bob", "joe"} {
+		first := []rune(name)[0]
+		if nested[first] == nil { // make each inner map first
+			nested[first] = map[string]int{}
+		}
+		nested[first][name]++
+	}
+	fmt.Println(nested['b']["billy"], nested['j']["joe"]) // 2 1
+}</code></pre>
+<table>
+  <tr><th>You want</th><th>Write</th></tr>
+  <tr><td>Insert or overwrite</td><td><code>m[k] = v</code></td></tr>
+  <tr><td>Read (zero value if missing)</td><td><code>v := m[k]</code></td></tr>
+  <tr><td>Is it there?</td><td><code>v, ok := m[k]</code></td></tr>
+  <tr><td>Remove</td><td><code>delete(m, k)</code></td></tr>
+  <tr><td>A set</td><td><code>map[string]struct{}</code></td></tr>
+</table>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li>A <code>nil</code> map reads fine but panics on write: <code>assignment to entry in nil map</code>. Create it with <code>make</code> or <code>{}</code> first.</li>
+  <li>Keys must work with <code>==</code>. Slices, maps and functions can't be keys. Structs and arrays of comparable things can.</li>
+  <li>Maps are shared like slices. A function that changes a map changes the caller's map.</li>
+  <li>In a map of maps, each inner map needs its own <code>make</code> before you write to it.</li>
+  <li><span class="pill">➕</span> <code>range</code> over a map comes in a random order. Sort the keys if order matters.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> <code>if v, ok := m[k]; ok { … }</code> when "missing" and "zero" mean different things. One map with a struct key beats a map of maps.</div>
+
+<!-- ───────────────────────── 11 ───────────────────────── -->
+<h2 id="g11">11 · 👉 Pointers</h2>
+<p class="tldr">A pointer holds the address of a value. <code>&amp;x</code> makes one, <code>*p</code> reads or writes the value it points to.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> A value is a house; a pointer is its street address on a sticky note. Copying the note is cheap, and anyone holding it can walk in and move the furniture. A <code>nil</code> pointer is a blank note: try to visit and you crash.</div>
+<pre class="language-go"><code class="language-go">type analytics struct{ total, failed int }
+
+func increment(x *int) { *x++ } // * in a type: "pointer to int"
+
+func track(a *analytics, ok bool) {
+	a.total++ // no (*a).total needed: Go dereferences for you
+	if !ok {
+		a.failed++
+	}
+}
+
+func main() {
+	x := 5
+	p := &amp;x            // &amp; gives the address of x
+	*p = 10            // * follows the pointer and writes through it
+	fmt.Println(x, *p) // 10 10
+	increment(&amp;x)      // pass the address, not a copy
+	fmt.Println(x)     // 11
+
+	var a analytics
+	track(&amp;a, true)
+	track(&amp;a, false)
+	fmt.Println(a) // {2 1}
+
+	var np *int            // zero value of a pointer is nil
+	fmt.Println(np == nil) // true. *np here would panic
+}</code></pre>
+<h3>🎯 Pointer receivers</h3>
+<pre class="language-go"><code class="language-go">type car struct{ color string }
+
+func (c car) paintCopy(col string) { c.color = col } // value receiver: changes a copy
+func (c *car) paint(col string)    { c.color = col } // pointer receiver: changes the car
+
+func clean(msg *string) {
+	if msg == nil { // check before you dereference
+		return
+	}
+	*msg = strings.ReplaceAll(*msg, "darn", "****")
+}
+
+func main() {
+	c := car{color: "white"}
+	c.paintCopy("red")
+	fmt.Println(c.color) // white
+	c.paint("blue")      // Go turns this into (&amp;c).paint for you
+	fmt.Println(c.color) // blue
+
+	m := "oh darn"
+	clean(&amp;m)
+	clean(nil)     // no panic, thanks to the nil check
+	fmt.Println(m) // oh ****
+}</code></pre>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li>Dereferencing a <code>nil</code> pointer panics. Check <code>p == nil</code> before <code>*p</code>.</li>
+  <li>A value receiver changes a copy. If the method must change the struct, use <code>(c *car)</code>.</li>
+  <li>Through a struct pointer write <code>a.total</code>, not <code>*a.total</code>. Go adds the <code>(*a)</code> for you.</li>
+  <li>Go has no pointer arithmetic, unlike C.</li>
+  <li>"Pointers are faster" is a myth. Small values on the stack are quick to copy; a pointer often pushes data to the slower heap.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Use a pointer when something must be shared or changed in place. Otherwise pass values. Clear code first, measure before you optimise.</div>
+
+<!-- ───────────────────────── 12 ───────────────────────── -->
+<h2 id="g12">12 · 🏗️ Packages &amp; modules</h2>
+<p class="tldr">A folder of <code>.go</code> files is a package. A <code>go.mod</code> file turns a tree of packages into a module.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> Russian dolls: a repo holds a module, a module holds packages, a package (one folder) holds files. Inside one package every file sees every name, as if it were one big file.</div>
+<pre><code>workspace/
+├── hellogo/            ← module example.com/ana/hellogo
+│   ├── go.mod
+│   └── main.go         ← package main + func main() = a program
+└── mystrings/          ← module example.com/ana/mystrings
+    ├── go.mod
+    └── mystrings.go    ← package mystrings = a library</code></pre>
+<pre class="language-go"><code class="language-go">// Package mystrings is a library: no main, nothing to run.
+package mystrings
+
+// Reverse is exported: capital R means other packages can call it.
+func Reverse(s string) string {
+	out := ""
+	for _, r := range s { // runes, so "héllo" stays readable
+		out = string(r) + out
+	}
+	return out
+}
+
+func helper() {} // lowercase: private to this package</code></pre>
+<p>Using it from <code>hellogo/main.go</code> with <code>import "example.com/ana/mystrings"</code> and <code>mystrings.Reverse("hello world")</code> prints <code>dlrow olleh</code>. For a local copy, <code>hellogo/go.mod</code> points at the folder:</p>
+<pre><code>module example.com/ana/hellogo
+
+go 1.27.5
+
+replace example.com/ana/mystrings v0.0.0 =&gt; ../mystrings
+
+require example.com/ana/mystrings v0.0.0</code></pre>
+<table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>go mod init example.com/ana/hellogo</code></td><td>Starts a module: writes <code>go.mod</code></td></tr>
+  <tr><td><code>go run main.go</code></td><td>Compiles and runs, keeps no binary. For trying things</td></tr>
+  <tr><td><code>go build</code></td><td>One static binary you can ship. On a library it only checks it compiles</td></tr>
+  <tr><td><code>go install</code></td><td>Builds and puts the binary in <code>$GOPATH/bin</code></td></tr>
+  <tr><td><code>go get github.com/wagslane/go-tinytime</code></td><td>Downloads a remote package and adds it to <code>go.mod</code></td></tr>
+</table>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li>Lowercase names don't leave their package. <code>mystrings.helper</code> won't compile from <code>hellogo</code>.</li>
+  <li>All files in one folder must say the same <code>package</code> name.</li>
+  <li>Never <code>go run</code> on a production server. <code>go build</code> and ship the binary.</li>
+  <li><code>replace … =&gt; ../folder</code> only works on your machine. Publish the module so others can <code>go get</code> it.</li>
+  <li>Don't put projects inside <code>$GOPATH</code>. Guides that tell you to set it up are out of date.</li>
+  <li><span class="pill">➕</span> If <code>go build</code> says <code>updates to go.mod needed</code>, run <code>go mod tidy</code>. Here it raised the <code>go</code> line to match <code>mystrings</code>.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Name the package after its folder (<code>math/rand</code> is <code>package rand</code>). Export a small, stable API and keep the rest lowercase. A package never knows who uses it, and <code>main</code> exports nothing.</div>
+
+<!-- ───────────────────────── 13 ───────────────────────── -->
+<h2 id="g13">13 · 📡 Channels</h2>
+<p class="tldr"><code>go f()</code> runs <code>f</code> alongside your code. A channel is a typed, safe queue that lets goroutines hand values to each other.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> An unbuffered channel is a hand-to-hand pass: the giver waits until someone takes it. A buffered channel is a mailbox with <code>n</code> slots: you only wait when it's full. <code>close</code> is the sign on the box saying "no more post".</div>
+<pre class="language-go"><code class="language-go">func produce(n int, out chan&lt;- int) { // chan&lt;- : this function can only send
+	for i := range n {
+		out &lt;- i * i
+	}
+	close(out) // only the sender closes: "no more values"
+}
+
+func main() {
+	done := make(chan struct{}) // unbuffered: a send waits for a receiver
+	go func() {                 // go = run this concurrently
+		fmt.Println("working")
+		done &lt;- struct{}{} // an empty struct is a pure signal
+	}()
+	&lt;-done // block until the signal arrives
+
+	sq := make(chan int)
+	go produce(4, sq)
+	for v := range sq { // receives until the channel is closed
+		fmt.Print(v, " ")
+	}
+	fmt.Println() // 0 1 4 9
+
+	buf := make(chan string, 2) // buffered: sends block only when full
+	buf &lt;- "a"
+	buf &lt;- "b"
+	close(buf)
+	fmt.Println(len(buf), &lt;-buf, &lt;-buf) // 2 a b
+
+	v, ok := &lt;-buf           // closed and empty
+	fmt.Println(v == "", ok) // true false
+}</code></pre>
+<h3>🔀 <code>select</code>: wait on several channels</h3>
+<pre class="language-go"><code class="language-go">func main() {
+	emails := make(chan string)
+	sms := make(chan string)
+	go func() {
+		emails &lt;- "hi by email"
+		close(emails)
+	}()
+
+	for {
+		select { // waits on many channels; the first ready one wins
+		case e, ok := &lt;-emails:
+			if !ok {
+				fmt.Println("emails closed, stop")
+				return
+			}
+			fmt.Println(e)
+		case s := &lt;-sms:
+			fmt.Println(s)
+		case &lt;-time.After(time.Second): // a timeout is just one more channel
+			fmt.Println("timeout")
+			return
+		}
+	}
+}</code></pre>
+<h3>🚪 <code>default</code>: don't wait at all</h3>
+<pre class="language-go"><code class="language-go">func main() {
+	ch := make(chan int, 1)
+	for i := range 3 {
+		select {
+		case v := &lt;-ch:
+			fmt.Println("got", v)
+		default: // runs at once if nothing is ready: select never blocks
+			fmt.Println("nothing yet", i)
+			ch &lt;- i
+		}
+	}
+}</code></pre>
+<table>
+  <tr><th>Channel is…</th><th>Send</th><th>Receive</th></tr>
+  <tr><td><code>nil</code> (declared, never made)</td><td>blocks forever</td><td>blocks forever</td></tr>
+  <tr><td>open</td><td>waits for room or a receiver</td><td>waits for a value</td></tr>
+  <tr><td>closed</td><td>💥 panic</td><td>buffered values first, then zero value and <code>ok == false</code></td></tr>
+</table>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li>When <code>main</code> returns, every goroutine dies silently. Wait for them with a channel (or a <code>sync.WaitGroup</code>).</li>
+  <li>A send with nobody to receive blocks forever: a deadlock. Send from its own goroutine.</li>
+  <li>Only the sender closes, and only once. Sending on a closed channel panics.</li>
+  <li>Closing is optional. Do it to tell a <code>range</code> loop to stop.</li>
+  <li>If several <code>select</code> cases are ready, Go picks one at random.</li>
+  <li><code>time.Tick(500)</code> is 500 nanoseconds. Write <code>500 * time.Millisecond</code>.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Producer sends and closes, consumer does <code>for v := range ch</code>. Use <code>chan struct{}</code> for a pure signal. Mark direction in signatures: <code>&lt;-chan T</code> receives only, <code>chan&lt;- T</code> sends only. <code>time.After</code> gives you a timeout case for free.</div>
+
+<!-- ───────────────────────── 14 ───────────────────────── -->
+<h2 id="g14">14 · 🔐 Mutexes</h2>
+<p class="tldr">A mutex lets one goroutine at a time touch shared data. Maps are not safe for concurrent writes.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> A single-key bathroom. <code>Lock()</code> takes the key, everyone else queues, <code>Unlock()</code> hands it back. An <code>RWMutex</code> is a museum room: any number of visitors can look at once (<code>RLock</code>), but the cleaner needs it empty (<code>Lock</code>).</div>
+<pre class="language-go"><code class="language-go">type safeCounter struct {
+	mu     sync.RWMutex // the zero value is ready to use
+	counts map[string]int
+}
+
+func (c *safeCounter) inc(key string) { // pointer receiver: never copy a mutex
+	c.mu.Lock()         // writers get the room alone
+	defer c.mu.Unlock() // defer means you can't forget to unlock
+	c.counts[key]++
+}
+
+func (c *safeCounter) val(key string) int {
+	c.mu.RLock() // many readers at once, but no writer
+	defer c.mu.RUnlock()
+	return c.counts[key]
+}
+
+func main() {
+	c := safeCounter{counts: map[string]int{}}
+	var wg sync.WaitGroup // waits for goroutines to finish
+	for range 100 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c.inc("ana@textio.com")
+		}()
+	}
+	wg.Wait()
+	fmt.Println(c.val("ana@textio.com")) // 100, every time
+}</code></pre>
+<table>
+  <tr><th>Already held</th><th>New <code>RLock()</code></th><th>New <code>Lock()</code></th></tr>
+  <tr><td>nothing</td><td>✅ goes</td><td>✅ goes</td></tr>
+  <tr><td><code>RLock</code> (1 or more)</td><td>✅ goes</td><td>⏳ waits</td></tr>
+  <tr><td><code>Lock</code></td><td>⏳ waits</td><td>⏳ waits</td></tr>
+</table>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li>Writing a map from many goroutines without a lock crashes the program: <code>fatal error: concurrent map writes</code>. It's not a panic you can recover.</li>
+  <li>Reading while another goroutine writes is just as bad. Lock the readers too.</li>
+  <li>Never change data while holding only an <code>RLock</code>.</li>
+  <li>Once a writer is waiting, new <code>RLock</code> calls wait too.</li>
+  <li><span class="pill">➕</span> Never copy a struct that holds a mutex. Use pointer receivers; <code>go vet</code> warns you.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Put the mutex next to the data it guards, name it <code>mu</code>, and write <code>mu.Lock(); defer mu.Unlock()</code> as the first two lines. Run tests with <code>go test -race</code>.</div>
+
+<!-- ───────────────────────── 15 ───────────────────────── -->
+<h2 id="g15">15 · 🧬 Generics</h2>
+<p class="tldr">A type parameter <code>[T any]</code> lets one function or type work for many types, and the compiler still checks every use.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> A cookie cutter. The shape (the code) is written once, and you choose the dough (<code>int</code>, <code>string</code>, <code>user</code>) each time. The constraint says which doughs the cutter accepts.</div>
+<pre class="language-go"><code class="language-go">func getLast[T any](s []T) T { // T is a type parameter, any is its constraint
+	var zero T // the zero value of whatever T turns out to be
+	if len(s) == 0 {
+		return zero
+	}
+	return s[len(s)-1]
+}
+
+type stringer interface{ String() string } // a constraint is just an interface
+
+func concat[T stringer](vals []T) string {
+	out := ""
+	for _, v := range vals {
+		out += v.String() // allowed because T must have String()
+	}
+	return out
+}
+
+type number interface { // a type list: only usable as a constraint
+	~int | ~int64 | ~float64 // ~int also matches "type userID int"
+}
+
+func sum[T number](nums []T) T {
+	var total T
+	for _, n := range nums {
+		total += n // + works because every type in the list has it
+	}
+	return total
+}
+
+type userID int
+
+type cents int // no methods, just an int underneath
+
+func (u userID) String() string { return "#" + strconv.Itoa(int(u)) }
+
+func main() {
+	fmt.Println(getLast([]string{"a", "b"}), getLast([]int{})) // b 0  (T is inferred)
+	fmt.Println(concat([]userID{7, 8}))                        // #7#8
+	fmt.Println(sum([]cents{1, 2}), sum([]float64{0.5, 1}))    // 3 1.5
+}</code></pre>
+<h3>📦 Generic structs and generic methods</h3>
+<pre class="language-go"><code class="language-go">type batch[T any] struct { // a generic struct
+	owner string
+	items []T
+}
+
+type repeater struct{ count int }
+
+func (r repeater) Repeat[T any](v T) []T { // Go 1.27: a generic method
+	out := make([]T, r.count)
+	for i := range out {
+		out[i] = v
+	}
+	return out
+}
+
+func main() {
+	b := batch[string]{owner: "ana", items: []string{"hi"}} // struct literal: write [string]
+	fmt.Println(b.owner, b.items)                           // ana [hi]
+
+	r := repeater{count: 3}
+	fmt.Println(r.Repeat("Go"), r.Repeat(42)) // [Go Go Go] [42 42 42]
+}</code></pre>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li><code>any</code> means "I won't use anything special about <code>T</code>". To call a method or use <code>+</code> and <code>&lt;</code>, the constraint has to allow it.</li>
+  <li>A type-list interface like <code>number</code> is only a constraint. <code>var n number</code> doesn't compile.</li>
+  <li>Function calls infer <code>T</code>; struct literals don't. Write <code>batch[string]{…}</code>.</li>
+  <li>A generic method does not satisfy an interface. <code>Repeat[T any](T) []T</code> is not <code>Repeat(string) []string</code>. Put <code>T</code> on the struct instead: <code>typedRepeater[T]</code>.</li>
+  <li>Generic methods on a plain struct need Go 1.27 or newer.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Write the concrete version first. Reach for generics when you copy the same logic for a second type, which happens most in libraries. <code>T</code>, <code>K</code>, <code>V</code> are fine names.</div>
+
+<!-- ───────────────────────── 16 ───────────────────────── -->
+<h2 id="g16">16 · 🏷️ Enums</h2>
+<p class="tldr">Go has no real enums. A named type with a <code>const</code> block (often with <code>iota</code>) gets you most of the way.</p>
+<div class="box"><b class="tag">🧩 Picture it</b> A labelled drawer rather than a locked safe. The labels (<code>Email</code>, <code>SMS</code>) make the right choice easy, but nothing stops someone pushing in a hand-written "slack" card.</div>
+<pre class="language-go"><code class="language-go">type channel string // a named type: closest thing Go has to a union
+
+const (
+	Email channel = "email"
+	SMS   channel = "sms"
+)
+
+type status int
+
+const (
+	Bounced   status = iota // 0
+	Invalid                 // 1  (iota counts up for each line)
+	Delivered               // 2
+	Opened                  // 3
+)
+
+func send(ch channel) string { return "via " + string(ch) }
+
+func bounce() error {
+	err := errors.New("db down")
+	return fmt.Errorf("error updating user status: %w", err) // %w wraps
+}
+
+func main() {
+	fmt.Println(send(SMS), Delivered) // via sms 2
+	fmt.Println(send("slack"))        // via slack  (an untyped constant slips in!)
+	// s := "slack"; send(s)          // compile error: string is not channel
+
+	err := bounce()
+	fmt.Println(err) // error updating user status: db down
+}</code></pre>
+<div class="box warn"><b class="tag">🪤 Traps</b><ul>
+  <li>An untyped constant like <code>"slack"</code> fits any string type, so it gets past the check. A <code>string</code> variable doesn't.</li>
+  <li><code>channel(s)</code> converts any string, valid or not.</li>
+  <li><code>iota</code> starts at 0 in every new <code>const</code> block.</li>
+  <li>The compiler won't make you check an error. You still have to.</li>
+</ul></div>
+<div class="box key"><b class="tag">✅ The Go way</b> Make the constants easy to reach for and the raw value awkward. Wrap errors with context: <code>fmt.Errorf("doing X: %w", err)</code>.</div>
+
+<!-- ───────────────────────── 17 ───────────────────────── -->
+<h2 id="g17">17 · 📜 Go proverbs</h2>
+<p class="tldr">Rob Pike's short rules for writing Go. The ones that change your code every day:</p>
+<table>
+  <tr><th>Proverb</th><th>What it means for you</th></tr>
+  <tr><td>Don't communicate by sharing memory, share memory by communicating.</td><td>Pass data over channels instead of having goroutines poke the same variable.</td></tr>
+  <tr><td>Concurrency is not parallelism.</td><td>Structure first. Running on many cores is a bonus.</td></tr>
+  <tr><td>Channels orchestrate; mutexes serialize.</td><td>Channels for workflow, a mutex to guard one piece of state.</td></tr>
+  <tr><td>The bigger the interface, the weaker the abstraction.</td><td>One or two methods. Think <code>io.Reader</code>.</td></tr>
+  <tr><td>Make the zero value useful.</td><td>A fresh <code>sync.Mutex</code> or <code>bytes.Buffer</code> works with no setup.</td></tr>
+  <tr><td>A little copying is better than a little dependency.</td><td>Copy ten lines rather than import a package for them.</td></tr>
+  <tr><td>Clear is better than clever.</td><td>Boring code is easy to review and debug.</td></tr>
+  <tr><td>Errors are values.</td><td>Check them, wrap them, pass them on. Don't panic.</td></tr>
+</table>
+<div class="box key"><b class="tag">✅ The Go way</b> When two options both work, pick the one a teammate understands in five seconds.</div>
+
 <!-- ───────────────────────── self-test ───────────────────────── -->
-<h2 id="g10">🧠 Self-test (tap to check)</h2>
+<h2 id="g18">🧠 Self-test (tap to check)</h2>
 <details><summary>1. What is <code>int(9.99)</code>?</summary><code>9</code>. Converting to <code>int</code> cuts the decimals off; it never rounds.</details>
 <details><summary>2. Can you write <code>x := 5</code> outside a function?</summary>No. At package level it has to be <code>var x = 5</code>.</details>
 <details><summary>3. What does <code>len("🐻")</code> return?</summary><code>4</code>, the number of bytes. The bear is one rune.</details>
@@ -559,7 +1038,18 @@ func main() {
 <details><summary>9. <code>i := make([]int, 3, 8)</code>, then <code>j := append(i, 4)</code> and <code>g := append(i, 5)</code>. What is <code>j</code>?</summary><code>[0 0 0 5]</code>. Both share <code>i</code>'s array, so the second append overwrote the 4.</details>
 <details><summary>10. <code>for _, m := range msgs { m.read = true }</code>. Did <code>msgs</code> change?</summary>No. <code>m</code> is a copy. Write <code>msgs[i].read = true</code>.</details>
 
-<p class="hint">Source: Boot.dev Learn Go, chapters 1 to 9. Checked with Go 1.27.</p>
+<details><summary>11. You read <code>m["bob"]</code> from a <code>map[string]int</code> with no "bob". What happens?</summary>You get <code>0</code>, with no panic. Use <code>v, ok := m["bob"]</code> to know it was missing.</details>
+<details><summary>12. <code>var m map[string]int; m["a"] = 1</code>. What happens?</summary>Panic: <code>assignment to entry in nil map</code>. Make it first: <code>m := map[string]int{}</code>.</details>
+<details><summary>13. Can a <code>[]string</code> be a map key?</summary>No. Slices can't be compared with <code>==</code>. A struct or array of comparable fields can.</details>
+<details><summary>14. <code>func (c car) paint(col string) { c.color = col }</code>. Does the caller's car change?</summary>No. A value receiver gets a copy. Use <code>(c *car)</code>.</details>
+<details><summary>15. How do you ship a Go program to a server?</summary><code>go build</code> and copy the single binary. Never <code>go run</code> in production.</details>
+<details><summary>16. You receive from a closed channel that still holds 7. Then again?</summary>First <code>7, true</code>, then <code>0, false</code>. Sending to it would panic.</details>
+<details><summary>17. What does a receive from a <code>nil</code> channel do?</summary>It blocks forever. So does a send.</details>
+<details><summary>18. Why write <code>defer mu.Unlock()</code> right after <code>mu.Lock()</code>?</summary>So every return path unlocks, even the early ones. A forgotten unlock freezes every other goroutine.</details>
+<details><summary>19. Can <code>interface{ ~int | ~float64 }</code> be the type of a variable?</summary>No. An interface with a type list is only a constraint for <code>[T …]</code>.</details>
+<details><summary>20. <code>const ( Email ch = iota; SMS; Phone )</code>. What is <code>Phone</code>?</summary><code>2</code>. <code>iota</code> starts at 0 and adds 1 for each line.</details>
+
+<p class="hint">Source: Boot.dev Learn Go, all 17 chapters (148 lessons). Lesson-by-lesson notes are on the Go lesson notes page. Checked with Go 1.27.</p>
 
 <script src="../vendor/prism/components/prism-core.min.js"></script>
 <script src="../vendor/prism/components/prism-clike.min.js"></script>
