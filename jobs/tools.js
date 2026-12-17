@@ -68,7 +68,8 @@
   }
 
   // ── 3. Location reader ──────────────────────────────────────────────────────
-  const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|kochi|jaipur)\b/
+  // More tech cities and the states that boards sometimes give instead of a city ("Remote - Karnataka").
+  const INDIA = /\b(india|indian|bengaluru|bangalore|hyderabad|secunderabad|pune|mumbai|navi mumbai|thane|delhi|ncr|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|gandhinagar|kochi|cochin|jaipur|thiruvananthapuram|trivandrum|coimbatore|indore|chandigarh|mohali|bhubaneswar|visakhapatnam|vizag|mysore|mysuru|nagpur|vadodara|lucknow|mangalore|mangaluru|karnataka|telangana|maharashtra|tamil nadu|haryana|kerala)\b/
   const ANY = /\b(anywhere|worldwide|world-wide|global(ly)?|any (time ?zone|country|location)|work from anywhere)\b/
   const REGION = /\b(apac|asia(-pacific)?|emea|latam)\b/
   const INDIA_BLOCK = /\b(india (?:is )?(?:excluded|not eligible|not available|not supported|not permitted)|(?:excluding|except|not open to|not available in|not eligible in|not permitted in) india|no hiring in india|no india)\b/

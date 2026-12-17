@@ -34,7 +34,7 @@ function roleFit(title) {
   if (NOT_TARGET_AREA.test(t) && !adjacentEngineering && !SWE_TITLE.test(t)) return null
   if (/\bforward[ -]deployed\b/i.test(t)) return { category: 'Forward-deployed', reason: 'Forward-deployed engineering: customer-facing software role; review the scope.' }
   if (/\b(solutions?|customer) engineer\b/i.test(t)) return { category: 'Customer / Solutions engineering', reason: 'Customer-facing technical engineering role; review the software and implementation scope.' }
-  if (/\b(?:qa|quality assurance|test automation|software test)\b.*\bengineer\b|\bquality engineer\b/i.test(t)) return { category: 'Quality engineering', reason: 'Quality or test engineering role; review the software automation scope.' }
+  if (/\b(?:qa|quality assurance|test automation|software test)\b.*\bengineer\b|\bquality engineer\b|\bsdet\b/i.test(t)) return { category: 'Quality engineering', reason: 'Quality or test engineering role; review the software automation scope.' }
   if (/\b(site reliability|sre|devops|network|cloud) (?:engineer|developer)\b/i.test(t)) return { category: 'Infra / Platform', reason: 'Infrastructure, SRE, DevOps or network engineering role.' }
   if (/\bfull[ -]?stack\b/i.test(t)) return { category: 'Full-stack', reason: 'Title explicitly matches full-stack engineering.' }
   if (/\b(ai|a\.i\.|ml|machine learning|llm|genai|generative ai|applied scientist|research engineer|deep learning|nlp|computer vision)\b/i.test(t) && ENGINEERING_WORD.test(t)) return { category: 'AI / ML', reason: 'AI/ML engineering title; check how much is research vs product code.' }
@@ -45,7 +45,7 @@ function roleFit(title) {
   if (/\b(platform|infrastructure|cloud|systems?) (?:engineer|developer)\b/i.test(t)) return { category: 'Infra / Platform', reason: 'Platform or infrastructure engineering; may fit backend experience.' }
   if (/\b(security|application security|appsec) (?:engineer|developer)\b/i.test(t)) return { category: 'Security', reason: 'Security engineering title; check the scope.' }
   if (/\bproduct engineer\b|\bfounding engineer\b/i.test(t)) return { category: 'Product engineering', reason: 'Product or founding engineering; review the stack.' }
-  if (/\b(?:software|member of technical staff|mts)\b|\bsde\s*(?:[123]|i{1,3})?\b|\bswe\s*(?:[123]|i{1,3})?\b|\b(?:engineer|developer|programmer)\b/i.test(t)) return { category: 'Software engineering', reason: 'General engineering title; inspect the role description and stack.' }
+  if (/\b(?:software|member of technical staff|mts)\b|\bsde\s*(?:[123]|i{1,3})?\b|\bswe\s*(?:[123]|i{1,3})?\b|\b(?:engineer|developer|programmer)\b|\btech(?:nical)? lead\b/i.test(t)) return { category: 'Software engineering', reason: 'General engineering title; inspect the role description and stack.' }
   return null
 }
 const REMOTE_LEAD = /\b(remote|work from home|wfh|distributed|worldwide|world-wide|anywhere|apac|asia(?:-pacific)?)\b/i
@@ -62,7 +62,10 @@ const OFF_LEVEL = /\b(staff|principal|distinguished|fellow|architect|head of|vic
 function levelFit(title) {
   return !OFF_LEVEL.test(String(title || '').replace(/technical staff/ig, 'mts'))
 }
-const MAX_JOBS = 500
+// 500 was too small: on 2026-12-17 626 roles passed every filter, so the 126 oldest India roles
+// (Meesho, Zeta, Sarvam AI, PubMatic, Tekion and 42 more companies) never reached the feed, and a
+// role that came back later lost its firstSeen and showed as new. 1,000 keeps them all with room to grow.
+const MAX_JOBS = 1000
 // Slots always held for worldwide leads, so the verify bucket is never starved by India roles.
 const WW_SLOTS = 100
 
@@ -77,7 +80,10 @@ const SR_MAX_PAGES = 10
 
 // One company's raw board data. Greenhouse, Lever and Ashby send every job in one answer;
 // SmartRecruiters pages, so its pages are joined into one { content: [...] }.
-async function fetchBoard(fetchImpl, ats, token, init) {
+// country (SmartRecruiters only, from the watchlist): read only that country's postings. Global
+// boards such as Bosch post thousands of roles, more than SR_MAX_PAGES pages, so India roles past
+// the first 1,000 would be lost; with country "in" they all fit.
+async function fetchBoard(fetchImpl, ats, token, init, country) {
   if (ats !== 'smartrecruiters') {
     const res = await fetchImpl(API[ats](token), init)
     if (!res.ok) return { error: 'HTTP ' + res.status }
@@ -85,7 +91,7 @@ async function fetchBoard(fetchImpl, ats, token, init) {
   }
   const content = []
   for (let page = 0; page < SR_MAX_PAGES; page++) {
-    const res = await fetchImpl(API.smartrecruiters(token) + '&offset=' + page * 100, init)
+    const res = await fetchImpl(API.smartrecruiters(token) + (country ? '&country=' + encodeURIComponent(country) : '') + '&offset=' + page * 100, init)
     if (!res.ok) return { error: 'HTTP ' + res.status }
     const body = await res.json()
     const batch = (body && body.content) || []
@@ -105,10 +111,17 @@ function normalize(ats, data) {
   if (ats === 'lever') return (Array.isArray(data) ? data : []).map(j => {
     const c = j.categories || {}
     const locs = [c.location].concat(c.allLocations || []).filter(Boolean)
+    // A "Remote" role can name India only in Lever's country code ("IN"). Only India is added:
+    // another code could turn a real worldwide lead into a country-locked one.
+    if (/^in$/i.test(j.country || '')) locs.push('India')
     return { title: j.text, location: [...new Set(locs)].join(' · ') + (j.workplaceType === 'remote' ? ' · Remote' : ''), url: j.hostedUrl, posted: j.createdAt ? new Date(j.createdAt).toISOString() : '' }
   })
   if (ats === 'ashby') return (data && data.jobs || []).filter(j => j.isListed !== false).map(j => {
     const locs = [j.location].concat((j.secondaryLocations || []).map(s => s.location)).filter(Boolean)
+    // Same for Ashby: "Remote" in location, India only in the structured address. India only, as above.
+    const countries = [j.address].concat((j.secondaryLocations || []).map(s => s.address))
+      .map(a => a && a.postalAddress && a.postalAddress.addressCountry)
+    if (countries.some(c => /^(india|in|ind)$/i.test(String(c || '').trim()))) locs.push('India')
     return { title: j.title, location: locs.join(' · ') + (j.isRemote || j.workplaceType === 'Remote' ? ' · Remote' : ''), url: j.jobUrl, posted: j.publishedAt || '' }
   })
   if (ats === 'smartrecruiters') return (data && data.content || []).map(j => {
@@ -240,7 +253,7 @@ async function main() {
   try { previous = JSON.parse(fs.readFileSync(prevPath, 'utf8')) } catch {}
   const results = await Promise.all(companies.map(async c => {
     try {
-      return await fetchBoard(fetch, c.ats, c.token, { headers: { 'User-Agent': 'interview-prep-hub-jobs-feed' }, signal: AbortSignal.timeout(20000) })
+      return await fetchBoard(fetch, c.ats, c.token, { headers: { 'User-Agent': 'interview-prep-hub-jobs-feed' }, signal: AbortSignal.timeout(20000) }, c.country)
     } catch (e) { return { error: e.name === 'TimeoutError' ? 'timeout' : 'network' } }
   }))
   const feed = build(companies, results, previous, new Date().toISOString())
@@ -256,5 +269,5 @@ async function main() {
   console.log(feed.jobs.length + ' jobs from ' + feed.sources.filter(s => s.ok).length + '/' + companies.length + ' companies; feed changed')
 }
 
-module.exports = { API, fetchBoard, normalize, roleFit, levelFit, globalOnly, keep, build, rss }
+module.exports = { MAX_JOBS, WW_SLOTS, API, fetchBoard, normalize, roleFit, levelFit, globalOnly, keep, build, rss }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1) })

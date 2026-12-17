@@ -38,6 +38,9 @@ test('location reader: India, worldwide, region-locked and unclear', () => {
   assert.equal(v('Remote IST hours'), 'unclear', 'a time-zone requirement does not prove India hiring eligibility')
   assert.equal(v('Remote, come join us'), 'unclear', '"us" as a word is not the US')
   assert.equal(T.readLocation('  '), null)
+  // 2026-12-17: more tech cities, and states given instead of a city.
+  for (const p of ['Coimbatore', 'Thiruvananthapuram, Kerala', 'Indore', 'Chandigarh', 'Mohali', 'Remote - Karnataka', 'Telangana, Hybrid']) assert.notEqual(v(p), 'unclear', p)
+  assert.equal(v('Remote - Karnataka'), 'in')
 })
 
 test('link checker: hiring systems, boards, unknown sites and red flags', () => {
