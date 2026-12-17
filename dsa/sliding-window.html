@@ -2,26 +2,75 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Sliding Window — Learning Sheet</title>
+<title>Sliding Window — Cheat Sheet</title>
+<link rel="icon" href="../icons/sliding-window.svg" type="image/svg+xml"/>
 <link href="../vendor/prism/themes/prism.min.css" rel="stylesheet"/><link href="../css/prism-contrast.css" rel="stylesheet"/>
 <link href="../css/notes.css" rel="stylesheet"/>
 <style>
-  :root{ --accent:#0e7490; --accent-soft:#0891b214; --accent-line:#0891b240; --ink:#37352f; --muted:#6b675e; --rule:#ebe9e4; --code-bg:#f6f8f8; --warn:#c2410c; }
+  :root{ --accent:#0e7490; --accent-soft:#0891b214; --accent-line:#0891b240; --ink:#37352f; --muted:#6b675e; --rule:#ebe9e4; --code-bg:#f6f7f9; --warn:#c2410c; }
   body{margin:2.2em auto;max-width:900px;padding:0 18px;color:var(--ink);
     font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;}
   h2{font-size:1.5rem;font-weight:700;margin:2.2em 0 .2em;letter-spacing:-.01em;padding-top:.5em;border-top:1px solid var(--rule)}
-  h3{font-size:1.13rem;font-weight:700;margin:1.4em 0 .15em}
-  h4{margin:1.2em 0 .2em;font-size:1.02rem}
+  h3{font-size:1.13rem;font-weight:700;margin:1.6em 0 .15em}
+  h3 .cx{font-size:.8rem;font-weight:600;color:var(--muted);margin-left:.4em;white-space:nowrap}
+  p.trick{margin:.2em 0 .4em;color:var(--ink)}
   code:not([class*=language]){background:var(--code-bg);padding:.08em .38em;border-radius:5px;font-size:.88em;font-family:"SF Mono",SFMono-Regular,Consolas,monospace}
-  .nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:1.4em 0 0}
+  .nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:1.4em 0 0}
   .nav a{display:block;padding:9px 12px;border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:7px;color:var(--ink);font-size:.92rem;background:#fff;transition:.12s}
   .nav a b{display:block;font-size:.7rem;color:var(--muted);font-weight:600;letter-spacing:.04em}
   .tldr{font-style:italic;color:var(--accent);font-weight:600;font-size:1.04rem;margin:.1em 0 .7em}
-  pre[class*=language]{border:1px solid var(--rule);border-radius:9px;font-size:.86rem;margin:.9em 0;line-height:1.5}
-  figure{margin:1.2em 0;text-align:center} figure svg{max-width:100%;height:auto}
-  figcaption{color:var(--muted);font-size:.84rem;margin-top:.4em}
+  pre[class*=language]{border:1px solid var(--rule);border-radius:9px;font-size:.86rem;margin:.6em 0 .9em;line-height:1.5;overflow-x:auto}
+  details{margin:.8em 0} details summary{cursor:pointer;font-weight:600}
+  @media (max-width:600px){table{display:block;overflow-x:auto}}
   .qa td.a{filter:blur(4.5px);transition:filter .1s;cursor:pointer} .qa td.a:hover,.qa td.a:active{filter:none}
+  .box.thought{border-left-color:#0d9488;background:#0d94880f}
+  .box.idea{border-left-color:#d97706;background:#f59e0b12}
+  .box.thought ul{margin:.25em 0 0;padding-left:1.1em} .box.thought li{margin:.15em 0}
+  figure.diag .panes{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  figure.diag .pane{flex:1 1 260px;max-width:340px}
+  figure.diag{margin:1em 0;padding:.8em .6em;border:1px solid var(--rule);border-radius:9px;background:#fff}
+  figure.diag svg{display:block;width:100%;height:auto;margin:0 auto}
+  figure.diag figcaption{color:var(--muted);font-size:.86rem;margin-top:.5em;text-align:center}
+  table.must tr.grp td{background:var(--accent-soft);color:var(--accent);font-weight:700;border-top:2px solid var(--accent-line)}
+  table.must tr.grp td a{color:var(--accent)} table.must tr.grp span{color:var(--muted);font-weight:600}
   .pill{display:inline-block;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);border-radius:20px;padding:.05em .6em;font-size:.78rem;font-weight:600;margin:.1em .15em}
+  /* ▶ sliding-window animations (still frame = state 0; notes.css stops them for reduced motion) */
+  figure.anim .sf-w{transform-box:fill-box;transform-origin:left center;animation:sfW 8s ease-in-out infinite}@keyframes sfW{0.0%,25.0%{transform:translate(0px,0) scaleX(1.0000)}33.33%,58.33%{transform:translate(40px,0) scaleX(1.0000)}66.67%,91.67%{transform:translate(80px,0) scaleX(1.0000)}100%{transform:translate(0px,0) scaleX(1.0000)}}
+  figure.anim .sf-L{animation:sfL 8s ease-in-out infinite}@keyframes sfL{0.0%,25.0%{transform:translate(0px,0)}33.33%,58.33%{transform:translate(40px,0)}66.67%,91.67%{transform:translate(80px,0)}100%{transform:translate(0px,0)}}
+  figure.anim .sf-R{animation:sfR 8s ease-in-out infinite}@keyframes sfR{0.0%,25.0%{transform:translate(0px,0)}33.33%,58.33%{transform:translate(40px,0)}66.67%,91.67%{transform:translate(80px,0)}100%{transform:translate(0px,0)}}
+  figure.anim .sf-l0{animation:sfL0 8s linear infinite}@keyframes sfL0{0%,33.13%{opacity:1}33.33%,100%{opacity:0}}
+  figure.anim .sf-l1{animation:sfL1 8s linear infinite}@keyframes sfL1{0%,33.13%{opacity:0}33.33%,66.47%{opacity:1}66.67%,100%{opacity:0}}
+  figure.anim .sf-l2{animation:sfL2 8s linear infinite}@keyframes sfL2{0%,66.47%{opacity:0}66.67%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .sl-w{transform-box:fill-box;transform-origin:left center;animation:slW 10s ease-in-out infinite}@keyframes slW{0.0%,15.0%{transform:translate(0px,0) scaleX(1.0000)}20.0%,35.0%{transform:translate(0px,0) scaleX(1.9524)}40.0%,55.0%{transform:translate(0px,0) scaleX(2.9048)}60.0%,75.0%{transform:translate(40px,0) scaleX(2.9048)}80.0%,95.0%{transform:translate(80px,0) scaleX(2.9048)}100%{transform:translate(0px,0) scaleX(1.0000)}}
+  figure.anim .sl-L{animation:slL 10s ease-in-out infinite}@keyframes slL{0.0%,15.0%{transform:translate(0px,0)}20.0%,35.0%{transform:translate(0px,0)}40.0%,55.0%{transform:translate(0px,0)}60.0%,75.0%{transform:translate(40px,0)}80.0%,95.0%{transform:translate(80px,0)}100%{transform:translate(0px,0)}}
+  figure.anim .sl-R{animation:slR 10s ease-in-out infinite}@keyframes slR{0.0%,15.0%{transform:translate(0px,0)}20.0%,35.0%{transform:translate(40px,0)}40.0%,55.0%{transform:translate(80px,0)}60.0%,75.0%{transform:translate(120px,0)}80.0%,95.0%{transform:translate(160px,0)}100%{transform:translate(0px,0)}}
+  figure.anim .sl-l0{animation:slL0 10s linear infinite}@keyframes slL0{0%,19.80%{opacity:1}20.0%,100%{opacity:0}}
+  figure.anim .sl-l1{animation:slL1 10s linear infinite}@keyframes slL1{0%,19.80%{opacity:0}20.0%,39.80%{opacity:1}40.0%,100%{opacity:0}}
+  figure.anim .sl-l2{animation:slL2 10s linear infinite}@keyframes slL2{0%,39.80%{opacity:0}40.0%,59.80%{opacity:1}60.0%,100%{opacity:0}}
+  figure.anim .sl-l3{animation:slL3 10s linear infinite}@keyframes slL3{0%,59.80%{opacity:0}60.0%,79.80%{opacity:1}80.0%,100%{opacity:0}}
+  figure.anim .sl-l4{animation:slL4 10s linear infinite}@keyframes slL4{0%,79.80%{opacity:0}80.0%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .ss-w{transform-box:fill-box;transform-origin:left center;animation:ssW 16s ease-in-out infinite}@keyframes ssW{0.0%,6.82%{transform:translate(0px,0) scaleX(1.0000)}9.09%,15.91%{transform:translate(0px,0) scaleX(1.9524)}18.18%,25.0%{transform:translate(0px,0) scaleX(2.9048)}27.27%,34.09%{transform:translate(0px,0) scaleX(3.8571)}36.36%,43.18%{transform:translate(40px,0) scaleX(2.9048)}45.45%,52.27%{transform:translate(40px,0) scaleX(3.8571)}54.55%,61.36%{transform:translate(80px,0) scaleX(2.9048)}63.64%,70.45%{transform:translate(120px,0) scaleX(1.9524)}72.73%,79.55%{transform:translate(120px,0) scaleX(2.9048)}81.82%,88.64%{transform:translate(160px,0) scaleX(1.9524)}90.91%,97.73%{transform:translate(200px,0) scaleX(1.0000)}100%{transform:translate(0px,0) scaleX(1.0000)}}
+  figure.anim .ss-L{animation:ssL 16s ease-in-out infinite}@keyframes ssL{0.0%,6.82%{transform:translate(0px,0)}9.09%,15.91%{transform:translate(0px,0)}18.18%,25.0%{transform:translate(0px,0)}27.27%,34.09%{transform:translate(0px,0)}36.36%,43.18%{transform:translate(40px,0)}45.45%,52.27%{transform:translate(40px,0)}54.55%,61.36%{transform:translate(80px,0)}63.64%,70.45%{transform:translate(120px,0)}72.73%,79.55%{transform:translate(120px,0)}81.82%,88.64%{transform:translate(160px,0)}90.91%,97.73%{transform:translate(200px,0)}100%{transform:translate(0px,0)}}
+  figure.anim .ss-R{animation:ssR 16s ease-in-out infinite}@keyframes ssR{0.0%,6.82%{transform:translate(0px,0)}9.09%,15.91%{transform:translate(40px,0)}18.18%,25.0%{transform:translate(80px,0)}27.27%,34.09%{transform:translate(120px,0)}36.36%,43.18%{transform:translate(120px,0)}45.45%,52.27%{transform:translate(160px,0)}54.55%,61.36%{transform:translate(160px,0)}63.64%,70.45%{transform:translate(160px,0)}72.73%,79.55%{transform:translate(200px,0)}81.82%,88.64%{transform:translate(200px,0)}90.91%,97.73%{transform:translate(200px,0)}100%{transform:translate(0px,0)}}
+  figure.anim .ss-l0{animation:ssL0 16s linear infinite}@keyframes ssL0{0%,8.89%{opacity:1}9.09%,100%{opacity:0}}
+  figure.anim .ss-l1{animation:ssL1 16s linear infinite}@keyframes ssL1{0%,8.89%{opacity:0}9.09%,17.98%{opacity:1}18.18%,100%{opacity:0}}
+  figure.anim .ss-l2{animation:ssL2 16s linear infinite}@keyframes ssL2{0%,17.98%{opacity:0}18.18%,27.07%{opacity:1}27.27%,100%{opacity:0}}
+  figure.anim .ss-l3{animation:ssL3 16s linear infinite}@keyframes ssL3{0%,27.07%{opacity:0}27.27%,36.16%{opacity:1}36.36%,100%{opacity:0}}
+  figure.anim .ss-l4{animation:ssL4 16s linear infinite}@keyframes ssL4{0%,36.16%{opacity:0}36.36%,45.25%{opacity:1}45.45%,100%{opacity:0}}
+  figure.anim .ss-l5{animation:ssL5 16s linear infinite}@keyframes ssL5{0%,45.25%{opacity:0}45.45%,54.35%{opacity:1}54.55%,100%{opacity:0}}
+  figure.anim .ss-l6{animation:ssL6 16s linear infinite}@keyframes ssL6{0%,54.35%{opacity:0}54.55%,63.44%{opacity:1}63.64%,100%{opacity:0}}
+  figure.anim .ss-l7{animation:ssL7 16s linear infinite}@keyframes ssL7{0%,63.44%{opacity:0}63.64%,72.53%{opacity:1}72.73%,100%{opacity:0}}
+  figure.anim .ss-l8{animation:ssL8 16s linear infinite}@keyframes ssL8{0%,72.53%{opacity:0}72.73%,81.62%{opacity:1}81.82%,100%{opacity:0}}
+  figure.anim .ss-l9{animation:ssL9 16s linear infinite}@keyframes ssL9{0%,81.62%{opacity:0}81.82%,90.71%{opacity:1}90.91%,100%{opacity:0}}
+  figure.anim .ss-l10{animation:ssL10 16s linear infinite}@keyframes ssL10{0%,90.71%{opacity:0}90.91%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .sd-l0{animation:sdL0 9s linear infinite}@keyframes sdL0{0%,24.80%{opacity:1}25.0%,100%{opacity:0}}
+  figure.anim .sd-l1{animation:sdL1 9s linear infinite}@keyframes sdL1{0%,24.80%{opacity:0}25.0%,49.80%{opacity:1}50.0%,100%{opacity:0}}
+  figure.anim .sd-l2{animation:sdL2 9s linear infinite}@keyframes sdL2{0%,49.80%{opacity:0}50.0%,74.80%{opacity:1}75.0%,100%{opacity:0}}
+  figure.anim .sd-l3{animation:sdL3 9s linear infinite}@keyframes sdL3{0%,74.80%{opacity:0}75.0%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .sd-a,figure.anim .sd-b,figure.anim .sd-c,figure.anim .sd-n{animation:9s ease-in-out infinite}
+  figure.anim .sd-a{animation-name:sdA}@keyframes sdA{0%,25%{opacity:1;transform:translate(0,0)}35%,96%{opacity:0;transform:translate(-40px,0)}100%{opacity:1;transform:translate(0,0)}}
+  figure.anim .sd-b,figure.anim .sd-c{animation-name:sdB}@keyframes sdB{0%,50%{opacity:1;transform:translate(0,0)}60%,96%{opacity:0;transform:translate(0,-30px)}100%{opacity:1;transform:translate(0,0)}}
+  figure.anim .sd-n{animation-name:sdN}@keyframes sdN{0%,75%{opacity:0;transform:translate(124px,0)}76%{opacity:1;transform:translate(124px,0)}87%,96%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(0,0)}}
   @media print{
     .nav{display:none}
     body{margin:0;max-width:100%;padding:0;font-size:12px;line-height:1.4}
@@ -29,378 +78,989 @@
     h2{font-size:1.15rem;margin-top:1em;page-break-after:avoid}
     h3{font-size:1rem;page-break-after:avoid}
     pre[class*=language]{font-size:.7rem;line-height:1.35}
-    figure,tr,.box{page-break-inside:avoid}
+    tr,.box,pre,figure.diag{page-break-inside:avoid}
     .qa td.a{filter:none}
+    details{display:block} details>*{display:block}
+    figure.anim *{animation:none!important}
     @page{size:A4;margin:8mm}
   }
-  /* collapsible (fold) sections */
-  details.fold{margin:1em 0;border:1px solid var(--rule);border-radius:9px;overflow:hidden}
-  details.fold>summary{cursor:pointer;list-style:none;font-weight:600;color:var(--accent);padding:.55em .85em;background:var(--accent-soft)}
-  details.fold>summary::-webkit-details-marker{display:none}
-  details.fold>summary::before{content:"▸  ";font-weight:700}
-  details.fold[open]>summary{border-bottom:1px solid var(--rule)}
-  details.fold[open]>summary::before{content:"▾  "}
-  details.fold>*:not(summary){margin-left:.9em;margin-right:.9em}
-  details.fold .box{border:0;background:none;padding-left:0;padding-right:0}
 </style>
 <script src="../js/analytics.js" defer></script>
+<script src="../js/sheet-stepper.js" defer></script>
 </head>
 <body>
-
 <h1 class="title">🪟 Sliding Window</h1>
-<p class="sub">A learning sheet — turn O(n²) subarray scans into one linear pass by reusing the window you already built.</p>
+<p class="sub">The night-before sheet: spot "contiguous subarray or substring", pick the window shape, write it the way you already wrote it.</p>
+<p class="hint">💭 From your DSA thoughts: <a href="dsa-thoughts.html#arr-2">Array #2</a> (window or prefix sum?), <a href="dsa-thoughts.html#arr-3">Array #3</a> (count with <code>atMost()</code>) and <a href="dsa-thoughts.html#arr-9">Array #9</a> (a rule on two prefixes). Each is linked where it's used.</p>
 
 <nav class="nav">
-  <a href="#think"><b>01 · MINDSET</b>How to think &amp; invent it</a>
-  <a href="#plan"><b>02 · DECIDE</b>Attack plan &amp; anti-patterns</a>
-  <a href="#recognize"><b>03 · SPOT IT</b>Recognition map</a>
-  <a href="#patterns"><b>04 · CORE</b>The 5 patterns</a>
-  <a href="#complexity"><b>05 · COST</b>Complexity</a>
-  <a href="#pitfalls"><b>06 · BUGS</b>Pitfalls + the test that catches each</a>
-  <a href="#selfcheck"><b>07 · TEST</b>Self-check</a>
+  <a href="#think"><b>00 · THINK</b>Two pointers, one direction</a>
+  <a href="#spot"><b>01 · SPOT IT</b>Signal → shape</a>
+  <a href="#p-fixed"><b>02 · FIXED SIZE</b>Size k, one if</a>
+  <a href="#p-long"><b>03 · LONGEST</b>Grow, shrink while bad</a>
+  <a href="#p-short"><b>04 · SHORTEST</b>Squeeze while good</a>
+  <a href="#p-count"><b>05 · COUNT</b>right − left + 1, atMost</a>
+  <a href="#p-deque"><b>06 · DEQUE</b>Max / min of the window</a>
+  <a href="#p-prefix"><b>07 · PREFIX + MAP</b>Negatives, sum = k</a>
+  <a href="#must"><b>08 · MUST-KNOW</b>All 45, one line each</a>
+  <a href="#pitfalls"><b>09 · TRAPS</b>Bugs + the input that shows them</a>
+  <a href="#selfcheck"><b>10 · TEST</b>Self-check</a>
 </nav>
 
+<!-- ───────────────────────── 0 ───────────────────────── -->
+<h2 id="think">🧠 0 · How to think</h2>
+<p class="tldr">"Don't rebuild every subarray. Slide one window and fix it up at both ends."</p>
+<div class="box idea"><b class="tag">🧩 The idea</b> 🖼️ A window is a frame over the array. <b>right</b> walks forward and adds one item. <b>left</b> walks forward and removes one. Neither ever goes back, so the work is about 2n moves instead of n² subarrays.</div>
+<figure class="diag"><svg viewBox="0 0 360 156" role="img" aria-label="Sliding window: right adds, left removes, both only move forward" style="max-width:360px"><defs><marker id="s0-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="s0-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="s0-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="s0-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="s0-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="180" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">both pointers only move right →</text><g transform="translate(33,0)"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">5</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#e0f2fe" stroke="#0e7490" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#e0f2fe" stroke="#0e7490" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">4</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#e0f2fe" stroke="#0e7490" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">6</text><rect x="260" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="277.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="96" y="26" width="122" height="38" rx="8" fill="none" stroke="#0e7490" stroke-width="2"/><path d="M117,74 l-6,10 h12 z" fill="#dc2626"/><text x="117" y="100" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">L</text><path d="M197,74 l-6,10 h12 z" fill="#16a34a"/><text x="197" y="100" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">R</text><text x="117" y="118" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="600">➖ remove</text><text x="197" y="118" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="600">➕ add</text></g><text x="180" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">each index joins once, leaves once → O(n)</text></svg><figcaption>Everything you need about the window (a sum, a count map, a set, a deque) is updated by one add on the right and one remove on the left.</figcaption></figure>
+<div class="box key"><b class="tag">Before coding, answer 3 things</b> <b>1.</b> What does the window hold? (a sum, counts, a <code>Set</code>, a deque) <b>2.</b> When is it <b>bad</b>? That's your <code>while</code>. <b>3.</b> Where do I record? Longest → after the while. Shortest → inside it. Fixed → inside the <code>if</code>.</div>
+<div class="box key"><b class="tag">🔑 Why the while doesn't make it O(n²)</b> The inner <code>while</code> moves <code>left</code> forward, and <code>left</code> never goes back. Over the whole run it moves at most n times in total, not n times per step.</div>
+
 <!-- ───────────────────────── 1 ───────────────────────── -->
-<h2 id="think">🧠 1 · How to think (and invent it)</h2>
-
-<p><b>The one idea:</b> a <b>contiguous</b> sub-array/sub-string answer depends on a window <code>[left, right]</code>.
-Instead of rebuilding every window from scratch (<code>O(n²)</code>), <b>slide</b>: when <code>right</code> moves one step, you only
-<i>add</i> one element; when you must shrink, <code>left</code> only ever moves <b>forward</b>. Each index enters and leaves the window once ⇒ <code>O(n)</code>.</p>
-
-<p>The whole topic is one question: <b>"when is my window valid, and which end do I move to fix it?"</b> Answer that with an invariant and the template writes itself.</p>
-
-<figure>
-<svg viewBox="0 0 640 150" role="img" aria-label="A window sliding across a string">
-  <g font-size="14" text-anchor="middle">
-    <g transform="translate(30,55)">
-      <rect x="0"   width="40" height="38" fill="#fff" stroke="#cbd5d1" rx="5"/><text x="20" y="24">a</text>
-      <rect x="44"  width="40" height="38" fill="#0891b220" stroke="#0891b2" rx="5"/><text x="64" y="24">b</text>
-      <rect x="88"  width="40" height="38" fill="#0891b220" stroke="#0891b2" rx="5"/><text x="108" y="24">c</text>
-      <rect x="132" width="40" height="38" fill="#0891b220" stroke="#0891b2" rx="5"/><text x="152" y="24">a</text>
-      <rect x="176" width="40" height="38" fill="#fff" stroke="#cbd5d1" rx="5"/><text x="196" y="24">b</text>
-      <rect x="220" width="40" height="38" fill="#fff" stroke="#cbd5d1" rx="5"/><text x="240" y="24">c</text>
-      <text x="64"  y="-12" fill="#0891b2" font-weight="700" font-size="12">left</text>
-      <text x="152" y="-12" fill="#0891b2" font-weight="700" font-size="12">right</text>
-      <path d="M44 50 H172" stroke="#0891b2" stroke-width="2"/>
-      <text x="108" y="68" fill="#6b675e" font-size="11">the live window</text>
-    </g>
-    <g transform="translate(420,55)" font-size="13" text-anchor="start">
-      <text x="0" y="-2" fill="#0891b2" font-weight="700">right++</text><text x="55" y="-2" fill="#6b675e">→ add one element</text>
-      <text x="0" y="22" fill="#c2410c" font-weight="700">left++</text><text x="55" y="22" fill="#6b675e">→ only when forced</text>
-      <text x="0" y="48" fill="#6b675e" font-size="11">left never goes backward → O(n)</text>
-    </g>
-  </g>
-</svg>
-<figcaption>The window breathes: <code>right</code> always advances; <code>left</code> only catches up when validity demands it.</figcaption>
-</figure>
-
-<div class="box key"><b class="tag">Mental checklist</b> <b>(1)</b> what does the window <b>state</b> track (a sum? a frequency map? a distinct count?) <b>(2)</b> what makes it <b>invalid</b>? <b>(3)</b> when invalid, you shrink from <code>left</code>; when do you <b>record</b> the answer — while valid, or after restoring validity? That last choice is the whole difference between "longest" and "shortest."</div>
-
-<h3>Watch it get invented — Longest Substring Without Repeating Characters</h3>
-<ol>
-<li><b>Start brute.</b> Check every substring for uniqueness → <code>O(n²)</code> or worse.</li>
-<li><b>Spot the waste.</b> If <code>[left, right]</code> has no repeat and you push <code>right</code>, you don't re-scan the whole thing — you only need to know if the <i>new</i> char already sits in the window. And when it does, sliding <code>left</code> <i>backward</i> is pointless: any earlier start contains the duplicate too. <b><code>left</code> only moves forward.</b></li>
-<li><b>The leap.</b> Keep <code>lastSeen[char]</code>. On each <code>right</code>, jump <code>left</code> to <code>max(left, lastSeen[c] + 1)</code> — past the previous copy. Record <code>right − left + 1</code>.</li>
-<li><b>Payoff.</b> Each index is visited by <code>right</code> once and by <code>left</code> once ⇒ <code>O(n)</code>.</li>
-</ol>
+<h2 id="spot">🧭 1 · Spot it</h2>
+<p>The word to look for first is <b>contiguous</b> (subarray, substring, "in a row"). Then match the rest:</p>
 <table>
-<tr><th>right</th><th>char</th><th>lastSeen[c] ≥ left?</th><th>left</th><th>window</th><th>maxLen</th></tr>
-<tr><td>2</td><td>c</td><td>—</td><td>0</td><td><code>abc</code></td><td>3</td></tr>
-<tr><td>3</td><td>a</td><td>yes (0)</td><td>1</td><td><code>bca</code></td><td>3</td></tr>
-<tr><td>6</td><td>b</td><td>yes (4)</td><td>5</td><td><code>cb</code></td><td>3</td></tr>
+<tr><th>The problem says…</th><th>Shape</th><th>The window holds…</th></tr>
+<tr><td>size k, every k in a row, length k</td><td><a href="#p-fixed">🪟 Fixed size k</a></td><td>exactly k items: a sum or a count · 🖼️ a picture frame sliding along a wall</td></tr>
+<tr><td>longest / max length with at most k …, without repeating, after k changes</td><td><a href="#p-long">🪗 Longest valid</a></td><td>counts of what's inside; shrinks only when a rule breaks · 🪗 an accordion that stretches until it squeaks</td></tr>
+<tr><td>shortest / min length with sum ≥ target, containing all of t</td><td><a href="#p-short">🎯 Shortest valid</a></td><td>a running total or have / need; shrinks while it still works · 🍋 squeeze the lemon while juice comes out</td></tr>
+<tr><td>number of subarrays with at most / exactly / at least k</td><td><a href="#p-count">🔢 Count subarrays</a></td><td>a window that is always valid · 🎟️ each new right hands out right − left + 1 tickets</td></tr>
+<tr><td>max / min of every window, max − min ≤ limit</td><td><a href="#p-deque">📉 Monotonic deque</a></td><td>indices with values kept in order · 🏙️ a skyline: a tall new building hides the short ones behind it</td></tr>
+<tr><td>sum equals k, divisible by k, and the numbers can be negative</td><td><a href="#p-prefix">🗃️ Prefix sum + map</a></td><td>no window: a map of earlier prefix sums · 🧾 a running receipt: now − then = k</td></tr>
 </table>
-<p class="hint">Input <code>"abcabcbb"</code> → answer 3. Watch <code>left</code> jump forward on each repeat, never back.</p>
+
+<div class="box warn"><b class="tag">⚠️ Wrong tool when…</b> numbers can be negative and you need a sum (adding can shrink the sum, so use prefix sums) · it's a subsequence, not a subarray (usually DP) · you need pairs from a sorted array (two pointers from both ends).</div>
+
+<div class="box iv"><b class="tag">🎤 Say this before coding</b> "All numbers are positive, so making the window bigger only grows the sum. That means I can grow on the right and shrink on the left, and each pointer moves at most n times: O(n) time, O(1) space."</div>
 
 <!-- ───────────────────────── 2 ───────────────────────── -->
-<h2 id="plan">🎯 2 · Attack plan</h2>
-<table>
-<tr><th>Ask</th><th>If yes →</th><th>Pattern</th></tr>
-<tr><td><b>Contiguous</b> subarray/substring? (not a subsequence)</td><td>sliding window is in play</td><td>—</td></tr>
-<tr><td>Window size is <b>given</b> (k)?</td><td>add new, drop the one that fell off</td><td><b><a href="#p-fixed">Fixed</a></b> (§4.1)</td></tr>
-<tr><td>Find the <b>longest</b> window satisfying a constraint?</td><td>grow; shrink only while <b>invalid</b>; record after</td><td><b><a href="#p-long">Variable · longest</a></b> (§4.2)</td></tr>
-<tr><td>Find the <b>shortest</b> window satisfying a constraint?</td><td>grow until valid; shrink while <b>valid</b>; record during</td><td><b><a href="#p-short">Variable · shortest</a></b> (§4.3)</td></tr>
-<tr><td><b>Count</b> subarrays with an <b>exact</b> property?</td><td><code>exactly(K) = atMost(K) − atMost(K−1)</code></td><td><b><a href="#p-count">Counting</a></b> (§4.4)</td></tr>
-<tr><td>Need the <b>max/min within</b> each window?</td><td>monotonic deque of indices</td><td><b><a href="#p-deque">Monotonic deque</a></b> (§4.5)</td></tr>
+<h2 id="p-fixed">🪟 2 · Fixed size k</h2>
+<p class="tldr">"Add right. Once the window has k, record, then drop left."</p>
+<figure class="diag anim"><svg viewBox="0 0 300 178" role="img" aria-label="Animation: a window of size 4 slides right; add the new number, drop the old one" style="max-width:260px"><defs><marker id="sf-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="sf-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="sf-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="sf-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="sf-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="150" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">643 · k = 4 · fixed frame</text><g transform="translate(20,0)"><g class="sf-w"><rect x="16" y="28" width="162" height="38" rx="8" fill="#0e749022" stroke="none"/></g><rect x="20" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><text x="37.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">0</text><rect x="60" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">12</text><text x="77.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">1</text><rect x="100" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">-5</text><text x="117.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">2</text><rect x="140" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">-6</text><text x="157.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">3</text><rect x="180" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">50</text><text x="197.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">4</text><rect x="220" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="237.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">5</text><g class="sf-L"><path d="M37.0,92 l-6,10 h12 z" fill="#dc2626"/><text x="37.0" y="116" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">L</text></g><g class="sf-R"><path d="M157.0,92 l-6,10 h12 z" fill="#16a34a"/><text x="157.0" y="116" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">R</text></g></g><g class="sf-l0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum = 1 + 12 − 5 − 6 = 2</text></g><g class="sf-l1" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">+ 50 − 1 → sum 51 ⭐ best</text></g><g class="sf-l2" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">+ 3 − 12 → sum 42</text></g><text x="150" y="168" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">answer = 51 ÷ 4 = 12.75</text></svg><figcaption>▶ The frame keeps 4 items. Each step adds the new number on the right and removes the oldest on the left.</figcaption></figure>
+<div class="box key"><b class="tag">🔑 The rule</b> <code>if(right - left + 1 === k)</code>: record, remove <code>left</code>, <code>left++</code>. It's an <code>if</code>, never a <code>while</code>, because the window only ever has one extra item.</div>
+
+<h3>643 · Maximum Average Subarray I (the template) <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 Keep the window sum; the best sum ÷ k is the answer.</p>
+<pre class="language-tsx"><code class="language-tsx">function findMaxAverage(nums: number[], k: number): number {
+    const n = nums.length;
+    let left = 0;
+    let sum = 0;
+    let maxSum = Number.MIN_SAFE_INTEGER;
+    for(let right = 0; right &lt; n; right++) {
+        sum += nums[right];
+
+        if(right - left + 1 === k) {
+            maxSum = Math.max(maxSum, sum);
+
+            sum -= nums[left];
+            left++;
+        }
+    }
+
+    return Number((maxSum / k).toFixed(5));
+};</code></pre>
+<p class="hint">✂️ Trimmed from your code: the <code>if(k === n)</code> early return. When k = n the loop reaches size k once, at the last index, and records the whole sum anyway. The same branch in your 1456, 1052 and 239 can go too.</p>
+<table class="step">
+<tr><th>right ([1,12,−5,−6,50,3], k = 4)</th><th>sum after adding</th><th>size = 4?</th><th>best</th><th>then drop</th></tr>
+<tr><td>0 → 1</td><td>1</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>1 → 12</td><td>13</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>2 → −5</td><td>8</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>3 → −6</td><td>2</td><td>✓</td><td>2</td><td>1 → sum 1</td></tr>
+<tr><td>4 → 50</td><td>51</td><td>✓</td><td>51</td><td>12 → sum 39</td></tr>
+<tr><td>5 → 3</td><td>42</td><td>✓</td><td>51</td><td>−5 → 51 ÷ 4 = <b>12.75</b> ✅</td></tr>
 </table>
 
-<div class="box warn"><b class="tag">When sliding window is the WRONG tool</b>
-<b>·</b> The answer is a <b>subsequence</b>, not contiguous — that's usually DP, not a window.<br/>
-<b>·</b> <b>Negative numbers</b> break the monotonicity you're relying on: "shortest subarray with sum ≥ K" with negatives <i>cannot</i> use a naive window (growing doesn't only-increase the sum) → use prefix sums + a monotonic deque.<br/>
-<b>·</b> Validity <b>isn't monotonic</b> — if adding an element can turn an invalid window valid again, the "shrink once" logic is unsafe.</div>
+<h3>567 · Permutation in String <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 Count s1 into 26 slots. Each char that enters the window subtracts; each that leaves adds back. All zeros → a permutation is in the window. 438 is the same loop, pushing <code>left</code> instead of returning.</p>
+<pre class="language-tsx"><code class="language-tsx">function checkInclusion(s1: string, s2: string): boolean {
+    const m = s1.length;
+    const n = s2.length;
+
+    if(m &gt; n) return false;
+
+    const freq = Array(26).fill(0);
+
+    for(let i = 0; i &lt; m; i++) {
+        const idx = s1[i].charCodeAt(0) - 'a'.charCodeAt(0);
+        freq[idx]++;
+    }
+
+    let left = 0;
+
+    for(let right = 0; right &lt; n; right++) {
+        const idx = s2[right].charCodeAt(0) - 'a'.charCodeAt(0);
+        freq[idx]--;
+
+        if(right - left + 1 === m) {
+            if(freq.every((x) =&gt; x === 0)) return true;
+
+            const idx = s2[left].charCodeAt(0) - 'a'.charCodeAt(0);
+            freq[idx]++;
+            left++;
+        }
+    }
+
+    return false;
+};</code></pre>
+
+<h3>2461 · Maximum Sum of Distinct Subarrays With Length K <span class="cx">⏱️ O(n) · 📦 O(k)</span></h3>
+<p class="trick">💡 A count map next to the sum. The window is all distinct exactly when <code>freq.size === k</code>.</p>
+<pre class="language-tsx"><code class="language-tsx">function maximumSubarraySum(nums: number[], k: number): number {
+    const n = nums.length;
+    const freq = new Map&lt;number, number&gt;();
+
+    let left = 0;
+    let currSum = 0;
+    let maxSum = Number.MIN_SAFE_INTEGER;
+
+    for(let right = 0; right &lt; n; right++) {
+        const currVal = nums[right];
+        currSum += currVal;
+        freq.set(currVal, (freq.get(currVal) ?? 0) + 1);
+
+        if(right - left + 1 === k) {
+            if(freq.size === k) {
+                maxSum = Math.max(maxSum, currSum);
+            }
+
+            const val = nums[left];
+            freq.set(val, freq.get(val) - 1);
+            if(freq.get(val) === 0) {
+                freq.delete(val);
+            }
+
+            currSum -= nums[left];
+            left++;
+        }
+    }
+
+    return maxSum === Number.MIN_SAFE_INTEGER ? 0: maxSum;
+};</code></pre>
+
+<h3>1052 · Grumpy Bookstore Owner <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 Customers in calm minutes are already happy. The k-minute trick only matters for grumpy minutes, so find the size-k window with the most grumpy customers.</p>
+<pre class="language-tsx"><code class="language-tsx">function maxSatisfied(cust: number[], grumpy: number[], min: number): number {
+    const n = grumpy.length;
+
+    // satisfied customers
+    let baseSat = 0;
+    for(let i = 0; i &lt; n; i++) {
+        if(grumpy[i] === 0) baseSat += cust[i];
+    }
+
+    let left = 0;
+    let currUnsat = 0;
+    let maxUnsat = 0;
+
+    for(let right = 0; right &lt; n; right++) {
+        if(grumpy[right] === 1) currUnsat += cust[right];
+
+        if(right - left + 1 === min) {
+            maxUnsat = Math.max(maxUnsat, currUnsat);
+
+            if(grumpy[left] === 1) currUnsat -= cust[left];
+            left++;
+        }
+    }
+
+    return baseSat + maxUnsat;
+};</code></pre>
+
+<h3>1423 · Maximum Points You Can Obtain from Cards <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 Taking k cards from the ends leaves a middle block of n − k. Smallest middle block → biggest score. The <code>n === k</code> guard is needed here: the middle window would have size 0.</p>
+<pre class="language-tsx"><code class="language-tsx">function maxScore(cardPoints: number[], k: number): number {
+    const n = cardPoints.length;
+    const total = cardPoints.reduce((acc, val) =&gt; acc + val, 0)
+    if(n === k) return total;
+
+    let minScore = Number.MAX_SAFE_INTEGER;
+    let left = 0;
+    let currScore = 0;
+
+    for(let right = 0; right &lt; n; right++) {
+        currScore += cardPoints[right];
+
+        if(right - left + 1 === n - k) {
+            minScore = Math.min(minScore, currScore);
+
+            currScore -= cardPoints[left];
+            left++;
+        }
+    }
+
+    return total - minScore;
+};</code></pre>
 
 <!-- ───────────────────────── 3 ───────────────────────── -->
-<h2 id="recognize">🔎 3 · Recognition map</h2>
-<table>
-<tr><th>Words in the prompt</th><th>Reach for</th></tr>
-<tr><td>"subarray/substring <b>of size k</b>", "every window of length k", "average of k"</td><td><a href="#p-fixed">Fixed §4.1</a></td></tr>
-<tr><td>"<b>longest</b>/maximum substring with…", "no repeating", "at most k distinct", "≤ k replacements/flips"</td><td><a href="#p-long">Longest §4.2</a></td></tr>
-<tr><td>"<b>shortest</b>/minimum window/subarray that contains… / sums to ≥…"</td><td><a href="#p-short">Shortest §4.3</a></td></tr>
-<tr><td>"<b>number of</b> subarrays with <b>exactly</b> k distinct / sum = goal / k odds"</td><td><a href="#p-count">Counting §4.4</a></td></tr>
-<tr><td>"<b>maximum/minimum in</b> each window", "sliding window maximum"</td><td><a href="#p-deque">Deque §4.5</a></td></tr>
-</table>
+<h2 id="p-long">🪗 3 · Longest valid window</h2>
+<p class="tldr">"Grow every step. Shrink only while the rule is broken. Record after the while."</p>
+<figure class="diag anim"><svg viewBox="0 0 380 156" role="img" aria-label="Animation: the window grows to the right and shrinks from the left when a letter repeats" style="max-width:340px"><defs><marker id="sl-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="sl-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="sl-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="sl-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="sl-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="190" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3 · grow R, shrink L on a repeat</text><g transform="translate(20,0)"><g class="sl-w"><rect x="16" y="28" width="42" height="38" rx="8" fill="#0e749022" stroke="none"/></g><rect x="20" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">a</text><text x="37.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">0</text><rect x="60" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">b</text><text x="77.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">1</text><rect x="100" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">c</text><text x="117.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">2</text><rect x="140" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">a</text><text x="157.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">3</text><rect x="180" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">b</text><text x="197.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">4</text><rect x="220" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">c</text><text x="237.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">5</text><rect x="260" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="277.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">b</text><text x="277.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">6</text><rect x="300" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="317.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">b</text><text x="317.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">7</text><g class="sl-L"><path d="M37.0,92 l-6,10 h12 z" fill="#dc2626"/><text x="37.0" y="116" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">L</text></g><g class="sl-R"><path d="M37.0,92 l-6,10 h12 z" fill="#16a34a"/><text x="37.0" y="116" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">R</text></g></g><g class="sl-l0"><text x="190" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">"a" · best 1</text></g><g class="sl-l1" opacity="0"><text x="190" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">"ab" · best 2</text></g><g class="sl-l2" opacity="0"><text x="190" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">"abc" · best 3 ⭐</text></g><g class="sl-l3" opacity="0"><text x="190" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">a again → drop a → "bca" · best 3</text></g><g class="sl-l4" opacity="0"><text x="190" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">b again → drop b → "cab" · best 3</text></g></svg><figcaption>▶ R always moves. L moves only when the new letter is already inside, and only as far as it must.</figcaption></figure>
 
-<!-- ───────────────────────── 4 ───────────────────────── -->
-<h2 id="patterns">🧩 4 · The five core patterns</h2>
-<p class="hint">Each = a one-line model, a 🔑 invariant, a template, a picture, and a 🎤 interview lens. The two variable templates differ in <i>one line</i> — where you record the answer.</p>
+<h3>3 · Longest Substring Without Repeating Characters <span class="cx">⏱️ O(n) · 📦 O(min(n, σ))</span></h3>
+<p class="trick">💡 A <code>Set</code> of the window. While the new char is already in it, drop from the left, then add it.</p>
+<pre class="language-tsx"><code class="language-tsx">function lengthOfLongestSubstring(s: string): number {
+    const n = s.length;
+    const set = new Set&lt;string&gt;();
+    let left = 0;
+    let maxLen = 0;
 
-<!-- 4.1 -->
-<h3 id="p-fixed">4.1 · Fixed window — size k</h3>
-<p class="tldr">“Add the newcomer, drop the one that fell off the back.”</p>
-<p><b>Setup:</b> maintain a running window state for exactly <code>k</code> elements. Each step is <code>O(1)</code>: add <code>a[right]</code>, and once the window is full, subtract <code>a[right−k]</code>.</p>
+    for(let right = 0; right &lt; n; right++) {
+        while(set.has(s[right])) {
+            set.delete(s[left]);
+            left++;
+        }
 
-<figure>
-<svg viewBox="0 0 560 130" role="img" aria-label="Fixed window of size 3 sliding">
-  <g font-size="14" text-anchor="middle">
-    <g transform="translate(30,45)">
-      <rect x="0" width="40" height="38" fill="#fff" stroke="#cbd5d1" rx="5"/><text x="20" y="24">2</text>
-      <rect x="44" width="40" height="38" fill="#0891b220" stroke="#0891b2" rx="5"/><text x="64" y="24">1</text>
-      <rect x="88" width="40" height="38" fill="#0891b220" stroke="#0891b2" rx="5"/><text x="108" y="24">5</text>
-      <rect x="132" width="40" height="38" fill="#0891b220" stroke="#0891b2" rx="5"/><text x="152" y="24">1</text>
-      <rect x="176" width="40" height="38" fill="#fff" stroke="#cbd5d1" rx="5"/><text x="196" y="24">3</text>
-      <rect x="220" width="40" height="38" fill="#fff" stroke="#cbd5d1" rx="5"/><text x="240" y="24">2</text>
-      <text x="20" y="60" fill="#c2410c" font-size="11" font-weight="700">drop</text>
-      <text x="196" y="60" fill="#0891b2" font-size="11" font-weight="700">add</text>
-      <text x="108" y="-10" fill="#6b675e" font-size="11">k = 3 · slide right</text>
-    </g>
-  </g>
-</svg>
-<figcaption>The window never re-sums from scratch — one subtract, one add per step.</figcaption>
-</figure>
-
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> After processing index <code>right</code>, the window state describes exactly <code>a[right−k+1 .. right]</code>. Because you remove precisely the element leaving and add the one entering, the state is always a faithful summary of the current <code>k</code>-window.</div>
-
-<pre class="language-tsx"><code class="language-tsx">// Maximum sum of any size-k subarray
-function maxSumK(a: number[], k: number): number {
-  let sum = 0, best = -Infinity;
-  for (let right = 0; right &lt; a.length; right++) {
-    sum += a[right];                 // add newcomer
-    if (right &gt;= k) sum -= a[right - k];  // drop the one that fell off
-    if (right &gt;= k - 1) best = Math.max(best, sum); // window is full
-  }
-  return best;
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>Probed:</b> each slide must be <code>O(1)</code> — no re-summing the window. <b>· Escalation:</b> sum → average → "permutation/anagram in string" (a fixed window with a 26-length frequency match) → "first negative in every window" (a queue of negatives).</div>
-
-<!-- 4.2 -->
-<h3 id="p-long">4.2 · Variable window — longest valid</h3>
-<p class="tldr">“Grow greedily; shrink only while broken; measure after.”</p>
-<p><b>Setup:</b> expand <code>right</code> every step. If the window became <b>invalid</b>, shrink from <code>left</code> until it's valid again — <i>then</i> record the length.</p>
-
-<figure>
-<svg viewBox="0 0 560 120" role="img" aria-label="Longest variable window grow and shrink">
-  <g font-size="13" text-anchor="start">
-    <text x="20" y="30" fill="#0891b2" font-weight="700">right++</text><text x="95" y="30" fill="#6b675e">always — try to grow the window</text>
-    <text x="20" y="58" fill="#c2410c" font-weight="700">while invalid:</text><text x="150" y="58" fill="#6b675e">left++ (remove a[left] from state)</text>
-    <text x="20" y="86" fill="#7c3aed" font-weight="700">best = max(best, right−left+1)</text><text x="280" y="86" fill="#6b675e">window is valid here</text>
-  </g>
-</svg>
-<figcaption>Record <i>after</i> restoring validity — the window is guaranteed valid at the bottom of the loop.</figcaption>
-</figure>
-
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> At the end of each iteration, <code>[left, right]</code> is the <b>longest valid window ending at <code>right</code></b>. Since <code>left</code> only moves forward, a window that became invalid can't be fixed by an earlier <code>left</code> — so we never miss a longer valid window.</div>
-
-<pre class="language-tsx"><code class="language-tsx">// Longest substring with at most K distinct characters
-function longestKDistinct(s: string, k: number): number {
-  const count = new Map&lt;string, number&gt;();
-  let left = 0, best = 0;
-  for (let right = 0; right &lt; s.length; right++) {
-    count.set(s[right], (count.get(s[right]) ?? 0) + 1);  // grow
-    while (count.size &gt; k) {                               // shrink WHILE invalid
-      const c = s[left++];
-      const n = count.get(c)! - 1;
-      if (n === 0) count.delete(c); else count.set(c, n);
+        set.add(s[right]);
+        maxLen = Math.max(maxLen, right - left + 1);
     }
-    best = Math.max(best, right - left + 1);               // record (now valid)
-  }
-  return best;
-}</code></pre>
-<div class="box warn"><b class="tag">The famous trap — Longest Repeating Character Replacement</b> Window is valid when <code>windowLen − maxFreq ≤ k</code>. The <i>intentional</i> bug everyone questions: <code>maxFreq</code> is never decreased on shrink. It can go stale — and that's <b>fine</b>, because a longer answer needs a larger <code>maxFreq</code> anyway, so a stale value never lets the window grow falsely.</div>
 
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>Probed:</b> why does <code>left</code> never move backward (prove the amortized <code>O(n)</code>)? <b>· Escalation:</b> no-repeat → at-most-K-distinct → "Max Consecutive Ones III" (≤ k zeros) → "Longest Repeating Char Replacement" (the stale-<code>maxFreq</code> argument above).</div>
+    return maxLen;
+};</code></pre>
+<p class="hint">✂️ Trimmed: <code>if(n &lt; 2) return n</code>. For "" the loop doesn't run (0), and for one char it gives 1.</p>
 
-<!-- 4.3 -->
-<h3 id="p-short">4.3 · Variable window — shortest valid</h3>
-<p class="tldr">“Grow until valid; then squeeze as much as it stays valid.”</p>
-<p><b>Setup:</b> mirror of 4.2. Expand until the window is <b>valid</b>; then shrink from <code>left</code> <i>while still valid</i>, recording the length <b>during</b> the shrink.</p>
+<h3>1004 · Max Consecutive Ones III (the skeleton) <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 "Flip at most k zeros" = "a window with at most k zeros". This is the cleanest longest-window shape; 1493, 487, 1208 and 2024 are the same loop.</p>
+<pre class="language-tsx"><code class="language-tsx">function longestOnes(nums: number[], k: number): number {
+    const n = nums.length;
 
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> Every time the window first becomes valid, the inner loop shrinks it to the <b>shortest valid window ending at (or before) <code>right</code></b> before <code>right</code> moves again. Recording inside that loop catches every minimal window.</div>
+    let left = 0;
+    let zeroCount = 0;
+    let maxLen = 0;
 
-<pre class="language-tsx"><code class="language-tsx">// Minimum Size Subarray Sum ≥ target  (positives only)
-function minSubArrayLen(target: number, a: number[]): number {
-  let left = 0, sum = 0, best = Infinity;
-  for (let right = 0; right &lt; a.length; right++) {
-    sum += a[right];
-    while (sum &gt;= target) {                       // shrink WHILE valid
-      best = Math.min(best, right - left + 1);    // record DURING
-      sum -= a[left++];
+    for(let right = 0; right &lt; n; right++) {
+        if(nums[right] === 0) zeroCount++;
+
+        while(zeroCount &gt; k) {
+            if(nums[left] === 0) zeroCount--;
+            left++;
+        }
+
+        maxLen = Math.max(maxLen, right - left + 1);
     }
-  }
-  return best === Infinity ? 0 : best;
-}</code></pre>
-<p class="hint"><b>The one-line difference vs §4.2:</b> longest shrinks <i>while invalid</i> and records <i>after</i>; shortest shrinks <i>while valid</i> and records <i>during</i>. Same skeleton, opposite trigger.</p>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>Probed:</b> when exactly do you record, and how do you report "no valid window"? <b>· Escalation:</b> min subarray sum → "Minimum Window Substring" (a <code>need</code> frequency map + a <code>formed</code> counter that tracks how many required chars are fully satisfied).</div>
 
-<!-- 4.4 -->
-<h3 id="p-count">4.4 · Counting — "exactly K" via "at most K"</h3>
-<p class="tldr">“You can't window ‘exactly’; window ‘at most’ twice and subtract.”</p>
-<p><b>Why:</b> "exactly K" isn't monotonic (a valid window can become invalid <i>and</i> valid again as you grow), so a single window can't count it. But "<b>at most</b> K" <i>is</i> monotonic. So:
-<code>exactly(K) = atMost(K) − atMost(K−1)</code>.</p>
+    return maxLen;
+};</code></pre>
 
-<div class="box key"><b class="tag">🔑 Invariant — the counting trick</b> In an <code>atMost</code> window <code>[left, right]</code> that's valid, <b>every</b> subarray ending at <code>right</code> and starting in <code>[left, right]</code> is also valid. That's <code>right − left + 1</code> new subarrays — add it each step.</div>
+<h3>424 · Longest Repeating Character Replacement <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 Letters to change = window − most common letter. Shrink while that's more than k.</p>
+<pre class="language-tsx"><code class="language-tsx">function characterReplacement(s: string, k: number): number {
+    const n = s.length;
 
-<pre class="language-tsx"><code class="language-tsx">// Subarrays with exactly K distinct integers
-function subarraysKDistinct(a: number[], k: number): number {
-  const atMost = (k: number): number =&gt; {
-    if (k &lt; 0) return 0;
-    const count = new Map&lt;number, number&gt;();
-    let left = 0, res = 0;
-    for (let right = 0; right &lt; a.length; right++) {
-      count.set(a[right], (count.get(a[right]) ?? 0) + 1);
-      while (count.size &gt; k) {
-        const n = count.get(a[left])! - 1;
-        if (n === 0) count.delete(a[left]); else count.set(a[left], n);
-        left++;
-      }
-      res += right - left + 1;      // # of valid subarrays ending at right
+    const freq = new Map&lt;string, number&gt;();
+
+    let left = 0;
+    let maxLen = 0;
+    let maxFreq = 0;
+
+    for(let right = 0; right &lt; n; right++) {
+        freq.set(s[right], (freq.get(s[right]) ?? 0) + 1);
+        maxFreq = Math.max(freq.get(s[right]), maxFreq);
+
+        while(right - left + 1 - maxFreq &gt; k) {
+            freq.set(s[left], freq.get(s[left]) - 1);
+
+            if(freq.get(s[left]) === 0) {
+                freq.delete(s[left]);
+            }
+
+            left++;
+        }
+
+        maxLen = Math.max(maxLen, right - left + 1);
     }
-    return res;
-  };
-  return atMost(k) - atMost(k - 1);
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>Probed:</b> derive <code>exactly = atMost(K) − atMost(K−1)</code>, and justify <code>res += right−left+1</code>. <b>· Escalation:</b> K distinct → "Binary Subarrays With Sum = goal" → "Count Number of Nice Subarrays" (exactly k odd numbers; same trick on parity).</div>
 
-<!-- 4.5 -->
-<h3 id="p-deque">4.5 · Monotonic deque — max/min in each window</h3>
-<p class="tldr">“Keep a deque of candidates in decreasing order; the front is the answer.”</p>
-<p><b>Setup:</b> store <b>indices</b> in a deque whose values are strictly decreasing. The front is always the window max. Pop the back while it's ≤ the newcomer (it can never be the max again); pop the front when it slides out of the window.</p>
-
-<figure>
-<svg viewBox="0 0 560 130" role="img" aria-label="Monotonic deque holding decreasing values">
-  <g font-size="13" text-anchor="middle">
-    <text x="120" y="20" fill="#6b675e">values entering →</text>
-    <g transform="translate(40,40)">
-      <rect x="0" width="44" height="34" fill="#0891b220" stroke="#0891b2" rx="5"/><text x="22" y="22">8</text>
-      <rect x="48" width="44" height="34" fill="#0891b220" stroke="#0891b2" rx="5"/><text x="70" y="22">5</text>
-      <rect x="96" width="44" height="34" fill="#0891b220" stroke="#0891b2" rx="5"/><text x="118" y="22">3</text>
-      <text x="22" y="50" fill="#7c3aed" font-weight="700" font-size="11">front = max</text>
-      <text x="118" y="50" fill="#c2410c" font-size="11">back: popped when ≤ newcomer</text>
-    </g>
-    <text x="430" y="58" fill="#6b675e" font-size="12">deque: indices, values ↓</text>
-  </g>
-</svg>
-<figcaption>Each index is pushed once and popped once → amortized <code>O(n)</code> for all windows combined.</figcaption>
-</figure>
-
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> The deque holds, in order, the indices that <i>could still be</i> the max of some future window — strictly decreasing by value, all inside <code>[right−k+1, right]</code>. A smaller-or-equal value behind a newer larger one is dominated forever, so dropping it loses nothing.</div>
-
-<pre class="language-tsx"><code class="language-tsx">// Sliding Window Maximum — max of every size-k window
-function maxSlidingWindow(a: number[], k: number): number[] {
-  const dq: number[] = [];   // indices; a[dq] strictly decreasing
-  let head = 0;               // ⭐ head pointer — never shift(), O(1) evict
-  const res: number[] = [];
-  for (let i = 0; i &lt; a.length; i++) {
-    while (dq.length &gt; head &amp;&amp; a[dq[dq.length - 1]] &lt;= a[i]) dq.pop();  // keep decreasing
-    dq.push(i);
-    if (dq[head] &lt;= i - k) head++;          // evict out-of-window front — O(1), no shift
-    if (i &gt;= k - 1) res.push(a[dq[head]]);  // front = current max
-  }
-  return res;
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>Probed:</b> prove amortized <code>O(n)</code> (each index pushed/popped once), and why <code>Array.shift()</code> would silently make this <code>O(n²)</code> — a head pointer keeps front-eviction <code>O(1)</code> since this deque only ever pops from the back and evicts from the front, never inserts at the front. <b>· Escalation:</b> max → min (mirror the comparison) → "Longest subarray with abs(max−min) ≤ limit" (run two deques at once).</div>
-
-<!-- ───────────────────────── 5 ───────────────────────── -->
-<h2 id="complexity">⏱️ 5 · Complexity</h2>
-<table>
-<tr><th>Pattern</th><th>Time</th><th>Space</th><th>Note</th></tr>
-<tr><td>Fixed window</td><td><code>O(n)</code></td><td><code>O(1)</code> / <code>O(σ)</code></td><td>σ = alphabet if a frequency map is needed</td></tr>
-<tr><td>Variable — longest / shortest</td><td><code>O(n)</code></td><td><code>O(σ)</code></td><td><code>left</code> + <code>right</code> each traverse ≤ n</td></tr>
-<tr><td>Counting (at-most ×2)</td><td><code>O(n)</code></td><td><code>O(σ)</code></td><td>two linear passes, still linear</td></tr>
-<tr><td>Monotonic deque</td><td><code>O(n)</code></td><td><code>O(k)</code></td><td>each index pushed/popped once</td></tr>
+    return maxLen;
+};</code></pre>
+<table class="step">
+<tr><th>right ("AABABBA", k = 1)</th><th>maxFreq</th><th>window after the while</th><th>best</th></tr>
+<tr><td>0 → A</td><td>1</td><td>A</td><td>1</td></tr>
+<tr><td>1 → A</td><td>2</td><td>AA</td><td>2</td></tr>
+<tr><td>2 → B</td><td>2</td><td>AAB</td><td>3</td></tr>
+<tr><td>3 → A</td><td>3</td><td>AABA</td><td>4</td></tr>
+<tr><td>4 → B</td><td>3 (really 2)</td><td>ABAB (drop A)</td><td>4</td></tr>
+<tr><td>5 → B</td><td>3</td><td>BABB (drop A)</td><td>4</td></tr>
+<tr><td>6 → A</td><td>3 (really 2)</td><td>ABBA (drop B)</td><td><b>4</b> ✅</td></tr>
 </table>
-<div class="box"><b class="tag">The amortized argument</b> <code>right</code> advances n times; <code>left</code> advances at most n times total across the <i>whole</i> run (never resets). So even though there's an inner <code>while</code>, the combined work is <code>O(n)</code> — say this explicitly, don't let the nested loop scare you into <code>O(n²)</code>.</div>
+<div class="box key"><b class="tag">🔑 Why a stale maxFreq is fine</b> You never lower <code>maxFreq</code> when letters leave. That can keep a window like ABAB that needs 2 changes, but it is never longer than the best you already have. The best only grows when some letter beats the old <code>maxFreq</code>, so the answer stays right.</div>
 
-<!-- ───────────────────────── 6 ───────────────────────── -->
-<h2 id="pitfalls">⚠️ 6 · Pitfalls — and the test that catches each</h2>
-<table>
-<tr><th>Bug</th><th>The input that exposes it</th></tr>
-<tr><td>Shrinking with <code>if</code> instead of <code>while</code> (longest) — one removal may not restore validity.</td><td><code>"aaab"</code>, k=1 distinct → an <code>if</code> leaves 2 distinct in the window.</td></tr>
-<tr><td>Recording the answer at the wrong moment (longest = after; shortest = during).</td><td>Min-window on <code>[2,3,1,2,4,3]</code>, target 7 → recording after the shrink loop misses length 2 (<code>[4,3]</code>).</td></tr>
-<tr><td>Off-by-one window length (<code>right − left</code> vs <code>+ 1</code>).</td><td>Any single-element answer, e.g. target = <code>a[i]</code> exactly → should report length 1.</td></tr>
-<tr><td>Fixed window: forgetting to subtract the element that left.</td><td><code>[1,1,1,1]</code>, k=2 → window sum keeps growing past 2 elements.</td></tr>
-<tr><td>Using a naive window with <b>negative numbers</b>.</td><td><code>[2,-1,2]</code>, target 3 → growing doesn't monotonically raise the sum; misses / mis-shrinks.</td></tr>
-<tr><td>Deque stores <b>values</b>, not indices — can't evict by position.</td><td>Any window where the max repeats, e.g. <code>[5,3,5]</code>, k=2.</td></tr>
-<tr><td>Frequency map keeps <b>zero</b> entries → <code>size</code> overcounts distinct.</td><td>at-most-k on <code>"aba"</code>, k=1 → stale <code>a:0</code> inflates <code>size</code>.</td></tr>
-</table>
+<h3>904 · Fruit Into Baskets <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 At most 2 kinds. Your <code>if</code> drops one fruit per step, so the window never gets shorter than its best: it slides at the best length until it can grow again. 340 is this with k kinds, 159 with 2.</p>
+<pre class="language-tsx"><code class="language-tsx">function totalFruit(fruits: number[]): number {
+    const n = fruits.length;
 
-<div class="box"><b class="tag">🔗 This pattern, elsewhere</b>
-<b>Sliding window <i>is</i> a same-direction two-pointer</b> — it's the Read/Write cousin from <a href="two-pointers.html#p-rw">two-pointers.html</a> with a shrink rule (and the converging vs. window distinction is sorting-vs-contiguity).
-<b>Fixed windows</b> are often replaceable by <b>prefix sums</b>.
-<b>The monotonic deque</b> is the <a href="stack.html#p-mono">monotonic-stack</a> idea applied to a moving range — a stack open at both ends.
-<b>Negative-number variant</b> ("Shortest Subarray with Sum ≥ K") needs <b>prefix sums + a monotonic deque</b> — the bridge from this sheet to that one.</div>
+    const basket = new Map&lt;number, number&gt;();
 
-<!-- ───────────────────────── 7 ───────────────────────── -->
-<details class="fold" open>
-<summary>➕ Beyond the window — Subarray Sum = K (560) · Contains Duplicate II (219) · Min Window Subsequence (727)</summary>
-<div class="box"><b>560</b> is the "why sliding window fails" question: with negative numbers a longer window does not mean a bigger sum, so there is no shrink rule — use prefix sums + a hash map instead. <b>219</b> is the fixed-window-with-a-set warm-up. <b>727</b> looks like 76, but <i>order</i> matters (subsequence), so there is no count to shrink on: it is 2D string DP, see the <a href="dp.html">DP sheet</a>.</div>
-<pre class="language-tsx"><code class="language-tsx">// 560 Subarray Sum Equals K — NEGATIVES break the window → prefix sums + counts
-function subarraySum(nums: number[], k: number): number {
-  const freq = new Map&lt;number, number&gt;([[0, 1]]);        // empty prefix, so subarrays starting at 0 count
-  let sum = 0, count = 0;
-  for (const x of nums) {
-    sum += x;
-    count += freq.get(sum - k) ?? 0;                     // earlier prefixes that leave exactly k
-    freq.set(sum, (freq.get(sum) ?? 0) + 1);             // insert AFTER the lookup
-  }
-  return count;
-}
+    let left = 0;
+    let max = 0;
 
-// 219 Contains Duplicate II — fixed window of the last k values
-function containsNearbyDuplicate(nums: number[], k: number): boolean {
-  const win = new Set&lt;number&gt;();
-  for (let i = 0; i &lt; nums.length; i++) {
-    if (win.has(nums[i])) return true;
-    win.add(nums[i]);
-    if (win.size &gt; k) win.delete(nums[i - k]);           // evict AFTER adding
-  }
-  return false;
-}</code></pre>
-<div class="box warn"><b class="tag">⚠️ Traps</b> <b>560:</b> seed the map with <code>{0: 1}</code> and look up <i>before</i> inserting the current prefix. <b>219:</b> the window holds at most <code>k</code> elements.</div>
+    for(let right = 0; right &lt; n; right++) {
+        basket.set(fruits[right], (basket.get(fruits[right]) ?? 0) + 1);
+
+        if(basket.size &gt; 2) {
+            basket.set(fruits[left], basket.get(fruits[left]) - 1);
+
+            if(basket.get(fruits[left]) === 0) {
+                basket.delete(fruits[left]);
+            }
+
+            left++;
+        }
+
+        max = Math.max(right - left + 1, max);   // ✂️ was: sum of basket values (same number)
+    }
+
+    return max;
+};</code></pre>
+<p class="hint">✂️ Suggestion: your line was <code>const totalFruits = [...basket.values()].reduce((acc, v) =&gt; acc + v);</code>. Every fruit in the window is in the basket, so that sum is always <code>right - left + 1</code>. Same answer, no array copy each step.</p>
+
+<h3>1838 · Frequency of the Most Frequent Element <span class="cx">⏱️ O(n log n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Sort. Raise everyone in the window to the top value <code>sorted[right]</code>: cost = top × length − window sum. Shrink while the cost is over k.</p>
+<pre class="language-tsx"><code class="language-tsx">function maxFrequency(nums: number[], k: number): number {
+    const sorted = [...nums].sort((a, b) =&gt; a - b);
+    const n = sorted.length;
+
+    let left = 0;
+    let windowSum = 0;
+    let maxFreq = 0;
+
+    for(let right = 0; right &lt; n; right++) {
+        windowSum += sorted[right];
+
+        while(sorted[right] * (right - left + 1) - windowSum &gt; k) {
+            windowSum -= sorted[left];
+            left++;
+        }
+
+        maxFreq = Math.max(maxFreq, right - left + 1);
+    }
+
+    return maxFreq;
+};</code></pre>
+
+<details><summary>📚 Deep dive: 395 · Longest Substring with At Least K Repeating Characters</summary>
+<p class="trick">💡 "At least k of each" can't be shrunk by a rule, because removing a letter can make the window better or worse. So fix one more thing: try every number of unique letters from 1 to 26, and run a normal window for each. ⏱️ O(26 · n) · 📦 O(1)</p>
+<pre class="language-tsx"><code class="language-tsx">function longestSubstring(s: string, k: number): number {
+    const n = s.length;
+    let best = 0;
+
+    for(let targetUnique = 1; targetUnique &lt;= 26; targetUnique++) {
+        const count = Array(26).fill(0);
+        let left = 0;
+        let unique = 0; // num of unique ele
+        let atleastK = 0; // num of ele with atleast k freq
+
+        for(let right = 0; right &lt; n; right++) {
+            const r = s.charCodeAt(right) - 97;
+            if(count[r] === 0) unique++;
+            count[r]++;
+            if(count[r] === k) atleastK++;
+
+            while(unique &gt; targetUnique) {
+                const l = s.charCodeAt(left) - 97;
+                if(count[l] === k) atleastK--;
+                count[l]--;
+                if(count[l] === 0) unique--;
+                left++;
+            }
+
+            if(unique === targetUnique &amp;&amp; atleastK === targetUnique) {
+                best = Math.max(best, right - left + 1);
+            }
+        }
+    }
+
+    return best;
+};</code></pre>
 </details>
 
-<h2 id="coverage">📊 Coverage — pattern → LeetCode (medium &amp; hard)</h2>
-<p class="hint">Own each pattern and these are in range. <b>Bold</b> = Hard tier.</p>
-<table>
-<tr><th>Pattern</th><th>Representative LeetCode</th><th>Tier</th></tr>
-<tr><td><a href="#p-fixed">Fixed window</a></td><td>643 Max Average · 567 Permutation in String · 438 Find All Anagrams · 219 Contains Duplicate II</td><td>Med</td></tr>
-<tr><td><a href="#p-long">Longest variable</a></td><td>3 Longest Substring No Repeat · 424 Char Replacement · 340 K Distinct</td><td>Med</td></tr>
-<tr><td><a href="#p-short">Shortest variable</a></td><td>209 Min Size Subarray Sum · <b>76 Minimum Window Substring</b></td><td>Med → <b>Hard</b></td></tr>
-<tr><td><a href="#p-count">Exactly-K (atMost trick)</a></td><td>930 Binary Subarrays · <b>992 Subarrays w/ K Distinct</b> · 1248 · 560 Subarray Sum = K (negatives → prefix sums)</td><td>Med → <b>Hard</b></td></tr>
-<tr><td><a href="#p-deque">Monotonic deque</a></td><td><b>239 Sliding Window Maximum</b> · 1438 Limit ≤ abs diff</td><td>Med → <b>Hard</b></td></tr>
+<!-- ───────────────────────── 4 ───────────────────────── -->
+<h2 id="p-short">🎯 4 · Shortest valid window</h2>
+<p class="tldr">"Grow until it works. Then squeeze while it still works, recording every time."</p>
+<figure class="diag anim"><svg viewBox="0 0 300 178" role="img" aria-label="Animation: the window grows until the sum reaches 7, then shrinks from the left while it stays 7 or more" style="max-width:260px"><defs><marker id="ss-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="ss-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="ss-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="ss-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="ss-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="150" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">209 · target 7 · squeeze while ≥ 7</text><g transform="translate(20,0)"><g class="ss-w"><rect x="16" y="28" width="42" height="38" rx="8" fill="#0e749022" stroke="none"/></g><rect x="20" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><text x="37.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">0</text><rect x="60" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="77.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">1</text><rect x="100" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><text x="117.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">2</text><rect x="140" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><text x="157.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">3</text><rect x="180" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">4</text><text x="197.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">4</text><rect x="220" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="237.0" y="78" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">5</text><g class="ss-L"><path d="M37.0,92 l-6,10 h12 z" fill="#dc2626"/><text x="37.0" y="116" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">L</text></g><g class="ss-R"><path d="M37.0,92 l-6,10 h12 z" fill="#16a34a"/><text x="37.0" y="116" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">R</text></g></g><g class="ss-l0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum 2</text></g><g class="ss-l1" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum 5</text></g><g class="ss-l2" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum 6</text></g><g class="ss-l3" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum 8 ≥ 7 ✓ len 4</text></g><g class="ss-l4" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum 6</text></g><g class="ss-l5" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum 10 ≥ 7 ✓ len 4</text></g><g class="ss-l6" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum 7 ≥ 7 ✓ len 3</text></g><g class="ss-l7" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum 6</text></g><g class="ss-l8" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum 9 ≥ 7 ✓ len 3</text></g><g class="ss-l9" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum 7 ≥ 7 ✓ len 2 ⭐</text></g><g class="ss-l10" opacity="0"><text x="150" y="146" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">sum 3</text></g><text x="150" y="168" font-size="12" fill="#d97706" text-anchor="middle" font-weight="700">record INSIDE the while, then shrink</text></svg><figcaption>▶ Each ✓ is a valid window. Record it, then drop from the left and check again.</figcaption></figure>
+<div class="box key"><b class="tag">🔑 Longest vs shortest, one line apart</b> Longest: <code>while(bad)</code> shrink, then record. Shortest: <code>while(good)</code> record, then shrink. Swap them and you'll miss the answer (see Traps).</div>
+
+<h3>209 · Minimum Size Subarray Sum (the template) <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 While the sum is still ≥ target: record the length, then drop from the left.</p>
+<pre class="language-tsx"><code class="language-tsx">function minSubArrayLen(target: number, nums: number[]): number {
+    const n = nums.length;
+
+    let left = 0;
+    let minLen = Number.MAX_SAFE_INTEGER;
+    let currSum = 0;
+
+    for(let right = 0; right &lt; n; right++) {
+        currSum += nums[right];
+
+        while(currSum &gt;= target) {
+            minLen = Math.min(minLen, right - left + 1);
+            currSum -= nums[left];
+            left++;
+        }
+    }
+
+    return minLen === Number.MAX_SAFE_INTEGER ? 0: minLen;
+};</code></pre>
+<table class="step">
+<tr><th>right ([2,3,1,2,4,3], target 7)</th><th>sum</th><th>while sum ≥ 7: record, drop</th><th>best</th></tr>
+<tr><td>0 → 2</td><td>2</td><td>–</td><td>–</td></tr>
+<tr><td>1 → 3</td><td>5</td><td>–</td><td>–</td></tr>
+<tr><td>2 → 1</td><td>6</td><td>–</td><td>–</td></tr>
+<tr><td>3 → 2</td><td>8</td><td>len 4, drop 2 → 6</td><td>4</td></tr>
+<tr><td>4 → 4</td><td>10</td><td>len 4, drop 3 → 7 · len 3, drop 1 → 6</td><td>3</td></tr>
+<tr><td>5 → 3</td><td>9</td><td>len 3, drop 2 → 7 · len 2, drop 4 → 3</td><td><b>2</b> ✅</td></tr>
 </table>
-<h2 id="selfcheck">✅ 7 · Self-check</h2>
-<p class="hint">Cover the right column (blurred — hover/tap to reveal). Say your answer out loud first.</p>
+
+<h3>76 · Minimum Window Substring <span class="cx">⏱️ O(m + n) · 📦 O(σ)</span></h3>
+<p class="trick">💡 <code>need</code> = how many different letters t has. <code>have</code> goes up when a letter's count in the window <b>reaches</b> its count in t (<code>===</code>, not <code>&gt;=</code>), and down when it drops below.</p>
+<figure class="diag"><svg viewBox="0 0 540 144" role="img" aria-label="Minimum window substring: count letters that meet their need, shrink while all are met" style="max-width:540px"><defs><marker id="s76-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="s76-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="s76-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="s76-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="s76-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="270" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">76 · t = "ABC" · need = 3 different letters</text><rect x="14" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="31.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">A</text><rect x="54" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="71.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">D</text><rect x="94" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="111.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">O</text><rect x="134" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="151.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">B</text><rect x="174" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="191.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">E</text><rect x="214" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="231.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">C</text><rect x="254" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="271.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">O</text><rect x="294" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="311.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">D</text><rect x="334" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="351.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">E</text><rect x="374" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="391.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">B</text><rect x="414" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="431.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">A</text><rect x="454" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="471.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">N</text><rect x="494" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="511.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">C</text><text x="270" y="90" font-size="12" fill="#37352f" text-anchor="middle" font-weight="600">have = how many letters reach their count in t</text><text x="270" y="112" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">have === need → record, then shrink from the left</text><text x="270" y="134" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">smallest window = "BANC" ✅</text></svg><figcaption>Once all of A, B, C are covered, shrink from the left as long as they stay covered.</figcaption></figure>
+<pre class="language-tsx"><code class="language-tsx">function minWindow(s: string, t: string): string {
+    const freqT = new Map&lt;string, number&gt;();
+
+    for(const c of t) {
+        freqT.set(c, (freqT.get(c) ?? 0) + 1);
+    }
+
+    let need = freqT.size;
+    let start = 0;
+    let have = 0;
+    let minLen = Number.MAX_SAFE_INTEGER;
+    let minStart = 0;
+    const window = new Map&lt;string, number&gt;();
+
+    for(let end = 0; end &lt; s.length; end++) {
+        const c = s[end];
+        window.set(c, (window.get(c) ?? 0) + 1);
+
+        // check in both maps with equal freq
+        // and check freq
+        if(freqT.has(c) &amp;&amp; window.get(c) === freqT.get(c)) {
+            have++;
+        }
+
+        while(have === need) {
+            if(end - start + 1 &lt; minLen) {
+                minLen = end - start + 1;
+                minStart = start;
+            }
+
+            // shrink the window
+            const c = s[start];
+
+            if(freqT.has(c) &amp;&amp; window.get(c) === freqT.get(c)) have--;
+            window.set(c, window.get(c) - 1);
+            if(window.get(c) === 0) window.delete(c);
+
+            start++;
+        }
+    }
+
+    if(minLen === Number.MAX_SAFE_INTEGER) return '';
+
+    return s.slice(minStart, minStart + minLen);
+};</code></pre>
+
+<h3>1658 · Minimum Operations to Reduce X to Zero <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 Removing from both ends is hard. Flip it: what stays is one middle block with sum = total − x. Longest such block → fewest removals.</p>
+<figure class="diag"><svg viewBox="0 0 340 146" role="img" aria-label="Remove from both ends: instead, keep the longest middle part whose sum is total minus x" style="max-width:260px"><defs><marker id="sx-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="sx-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="sx-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="sx-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="sx-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="170" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">1658 · x = 10 · total = 30</text><g transform="translate(40,0)"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="37.0" y="76" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">0</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><text x="77.0" y="76" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">1</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">20</text><text x="117.0" y="76" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">2</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><text x="157.0" y="76" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">3</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><text x="197.0" y="76" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">4</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="237.0" y="76" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">5</text><text x="57" y="92" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="600">⬅ removed</text><text x="197" y="92" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="600">removed ➡</text></g><text x="170" y="116" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">keep the LONGEST middle, sum = 30 − 10 = 20</text><text x="170" y="136" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">middle [20], length 1 → 6 − 1 = 5 operations</text></svg><figcaption>Same flip as 1423: when you take from both ends, look at the middle that's left.</figcaption></figure>
+<pre class="language-tsx"><code class="language-tsx">function minOperations(nums: number[], x: number): number {
+    // 👉 Keep a middle subarray whose sum = totalSum - x
+    // So problem now becomes find longest subarray with target
+    const n = nums.length;
+    const total = nums.reduce((a, b) =&gt; a + b, 0);
+    const target = total - x;
+
+    if(target === 0) return n;
+    if(target &lt; 0) return -1;
+
+    let start = 0;
+    let maxLen = -1;
+    let currSum = 0;
+
+    for(let end = 0; end &lt; n; end++) {
+        currSum += nums[end];
+
+        while(currSum &gt; target) {
+            currSum -= nums[start];
+            start++;
+        }
+
+        if(currSum === target) {
+            maxLen = Math.max(maxLen, end - start + 1);
+        }
+    }
+
+    return maxLen === -1 ? -1: n - maxLen;
+};</code></pre>
+
+<!-- ───────────────────────── 5 ───────────────────────── -->
+<h2 id="p-count">🔢 5 · Count subarrays</h2>
+<p class="tldr">"If the window is valid, every shorter window ending at right is valid too. Add right − left + 1."</p>
+<figure class="diag"><svg viewBox="0 0 330 190" role="img" aria-label="Counting: when the window is valid, every subarray ending at right inside it is valid too" style="max-width:220px"><defs><marker id="sc-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="sc-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="sc-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="sc-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="sc-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="165" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">713 · k = 100 · right = 3</text><g transform="translate(58,0)"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">10</text><text x="37.0" y="76" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">0</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#e0f2fe" stroke="#0e7490" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">5</text><text x="77.0" y="76" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">1</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#e0f2fe" stroke="#0e7490" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><text x="117.0" y="76" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">2</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#e0f2fe" stroke="#0e7490" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">6</text><text x="157.0" y="76" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">3</text><rect x="144" y="96" width="26" height="10" rx="5" fill="#16a34a"/><rect x="104" y="112" width="66" height="10" rx="5" fill="#16a34a"/><rect x="64" y="128" width="106" height="10" rx="5" fill="#16a34a"/></g><text x="165" y="160" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">window [5, 2, 6] → 3 subarrays end at 6</text><text x="165" y="180" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">count += right − left + 1 → total 8</text></svg><figcaption>Each green bar is one valid subarray that ends at right. There are right − left + 1 of them.</figcaption></figure>
+
+<h3>713 · Subarray Product Less Than K <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 Shrink while the product is ≥ k, then count. The <code>k &lt;= 1</code> guard matters: no product of positive numbers is below 1.</p>
+<pre class="language-tsx"><code class="language-tsx">function numSubarrayProductLessThanK(nums: number[], k: number): number {
+    if(k &lt;= 1) return 0;
+
+    const n = nums.length;
+
+    let left = 0;
+    let count = 0;
+    let currProd = 1;
+
+    for(let right = 0; right &lt; n; right++) {
+        currProd *= nums[right];
+
+        while(currProd &gt;= k) {
+            currProd /= nums[left];
+            left++;
+        }
+
+        count += right - left + 1;
+    }
+
+    return count;
+};</code></pre>
+
+<div class="box idea"><b class="tag">🧮 Exactly and at least → turn them into atMost()</b> A window can only count "at most k" (shrink while &gt; k). Everything else is built from it. Your own note from 2962:</div>
+<pre class="language-tsx"><code class="language-tsx">// 🧮 COUNT SUBARRAYS: turn everything into atMost()
+// 📏 atMost(k) → shrink while &gt; k → count += right - left + 1
+// ⬆️ atLeast(k) = total - atMost(k - 1) total = n * (n + 1) / 2
+// 🎯 exactly(k) = atMost(k) - atMost(k - 1)
+//
+// 🔑 Why: every subarray is ≥ k OR ≤ k - 1, never both
+// → all = atLeast(k) + atMost(k - 1)
+// 🎓 5 students: (≥ 60) 3 + (≤ 59) 2 = 5 → atLeast(60) = 5 - 2 = 3</code></pre>
+<figure class="diag"><svg viewBox="0 0 370 176" role="img" aria-label="Exactly k equals atMost k minus atMost k minus 1; at least k equals all subarrays minus atMost k minus 1" style="max-width:370px"><defs><marker id="se-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="se-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="se-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="se-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="se-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="185" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">992 · [1,2,1,2,3] · 15 subarrays in all</text><text x="20" y="46" font-size="12" fill="#37352f" text-anchor="start" font-weight="700">🎯 exactly 2 distinct</text><rect x="20" y="54" width="264" height="22" rx="5" fill="#94a3b8"/><text x="152.0" y="70" font-size="12" fill="#fff" text-anchor="middle" font-weight="700">atMost(2) = 12</text><rect x="20" y="84" width="110" height="22" rx="5" fill="#94a3b8"/><text x="75.0" y="100" font-size="12" fill="#fff" text-anchor="middle" font-weight="700">atMost(1) = 5</text><rect x="130" y="84" width="154" height="22" rx="5" fill="#16a34a"/><text x="207.0" y="100" font-size="12" fill="#fff" text-anchor="middle" font-weight="700">exactly 2 = 7</text><text x="20" y="134" font-size="12" fill="#37352f" text-anchor="start" font-weight="700">⬆️ at least 2 distinct</text><rect x="20" y="142" width="330" height="22" rx="5" fill="#cbd5e1"/><text x="185.0" y="158" font-size="12" fill="#fff" text-anchor="middle" font-weight="700"></text><rect x="20" y="142" width="110" height="22" rx="5" fill="#94a3b8"/><text x="75.0" y="158" font-size="12" fill="#fff" text-anchor="middle" font-weight="700">atMost(1) = 5</text><rect x="130" y="142" width="220" height="22" rx="5" fill="#0e7490"/><text x="240.0" y="158" font-size="12" fill="#fff" text-anchor="middle" font-weight="700">atLeast(2) = 15 − 5 = 10</text></svg><figcaption>Gray = atMost, green = exactly 2 distinct, teal = at least 2 distinct. Numbers from your 992 code on [1,2,1,2,3].</figcaption></figure>
+
+<h3>992 · Subarrays with K Different Integers <span class="cx">⏱️ O(n) · 📦 O(k)</span></h3>
+<p class="trick">💡 exactly(k) = atMost(k) − atMost(k − 1), with a count map of distinct values.</p>
+<pre class="language-tsx"><code class="language-tsx">function subarraysWithKDistinct(nums: number[], k: number): number {
+    // exactly K = atMost(K) - atMost(K - 1)
+    return atMost(nums, k) - atMost(nums, k - 1);
+};
+
+function atMost(nums: number[], k: number): number {
+    let start = 0;
+    // invariant is unique number &lt;= k
+    const map = new Map&lt;number, number&gt;();
+    let count = 0;
+
+    for(let end = 0; end &lt; nums.length; end++) {
+        map.set(nums[end], (map.get(nums[end]) ?? 0) + 1);
+
+        // we want less and equal to k hence the condition is &gt; k
+        while(map.size &gt; k) {
+            const val = nums[start];
+
+            map.set(val, map.get(val) - 1);
+
+            if(map.get(val) === 0) map.delete(val);
+            start++;
+        }
+
+        // since the condition is &lt;= k hence every subarray is valid
+        count += end - start + 1;
+    }
+
+    return count;
+}</code></pre>
+<p class="hint">✂️ Trimmed: an <code>if(map.has(val))</code> around the decrement. The left value is always inside the window, so it's always in the map.</p>
+
+<h3>2962 · Count Subarrays Where Max Element Appears at Least K Times <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 atLeast(k) = all subarrays − atMost(k − 1), counting only the max value.</p>
+<pre class="language-tsx"><code class="language-tsx">function countSubarrays(nums: number[], k: number): number {
+    const n = nums.length;
+    const total = n * (n + 1) / 2;
+    return total - atMost(nums, k - 1);
+};
+
+function atMost(nums: number[], k: number): number {
+    const n = nums.length;
+    const maxVal = Math.max(...nums);
+    let left = 0;
+    let maxCount = 0;
+    let count = 0;
+
+    for(let right = 0; right &lt; n; right++) {
+        if(nums[right] === maxVal) maxCount++;
+
+        while(maxCount &gt; k) {
+            if(nums[left] === maxVal) maxCount--;
+            left++;
+        }
+
+        count += right - left + 1;
+    }
+
+    return count;
+};</code></pre>
+
+<h3>1358 · Number of Substrings Containing All Three Characters <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 "Contains all three" = "at least 3 distinct" = all − atMost(2).</p>
+<pre class="language-tsx"><code class="language-tsx">function numberOfSubstrings(s: string): number {
+    const n = s.length;
+    const total = (n * (n + 1)) / 2;
+    return total - atMost(s, 2);
+};
+
+function atMost(s: string, k: number): number {
+    const freq = new Map&lt;string, number&gt;();
+    let left = 0;
+    let count = 0;
+    const n = s.length;
+
+    for(let right = 0; right &lt; n; right++) {
+        const val = s[right];
+        freq.set(val, (freq.get(val) ?? 0) + 1);
+
+        while(freq.size &gt; k) {
+            const lVal = s[left];
+            freq.set(lVal, (freq.get(lVal) ?? 0) - 1);
+
+            if(freq.get(lVal) === 0) freq.delete(lVal);
+
+            left++;
+        }
+
+        count += right - left + 1;
+    }
+
+    return count;
+}</code></pre>
+
+<!-- ───────────────────────── 6 ───────────────────────── -->
+<h2 id="p-deque">📉 6 · Monotonic deque: max / min of the window</h2>
+<p class="tldr">"Keep indices with values in order. Pop from the back what can never win. Drop the front once it leaves."</p>
+<figure class="diag anim"><svg viewBox="0 0 340 156" role="img" aria-label="Animation: the monotonic deque when 5 arrives: the old front leaves the window, smaller values are popped from the back, 5 is pushed and becomes the max" style="max-width:340px"><defs><marker id="sd-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="sd-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="sd-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="sd-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="sd-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="170" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">239 · k = 3 · right = 4, value 5 arrives</text><text x="20" y="52" font-size="12" fill="#6b675e" text-anchor="start" font-weight="600">deque</text><text x="20" y="66" font-size="10" fill="#6b675e" text-anchor="start" font-weight="600">(index:value)</text><rect x="96" y="32" width="200" height="44" rx="9" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/><text x="110" y="94" font-size="10" fill="#d97706" text-anchor="start" font-weight="600">front = max</text><text x="282" y="94" font-size="10" fill="#6b675e" text-anchor="end" font-weight="600">back</text><g class="sd-a"><rect x="104" y="39" width="56" height="30" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="132.0" y="59.0" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">1:3</text></g><g class="sd-b"><rect x="166" y="39" width="56" height="30" rx="5" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/><text x="194.0" y="59.0" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">2:−1</text></g><g class="sd-c"><rect x="228" y="39" width="56" height="30" rx="5" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/><text x="256.0" y="59.0" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3:−3</text></g><g class="sd-n" opacity="0"><rect x="104" y="39" width="56" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="132.0" y="59.0" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">4:5</text></g><g class="sd-l0"><text x="170" y="122" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">before: window was 1..3, max 3</text></g><g class="sd-l1" opacity="0"><text x="170" y="122" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">① index 1 ≤ 4 − 3 → out of the window</text></g><g class="sd-l2" opacity="0"><text x="170" y="122" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">② −3 and −1 ≤ 5 → pop from the back</text></g><g class="sd-l3" opacity="0"><text x="170" y="122" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">③ push 5 → front 5 = window max ✅</text></g><text x="170" y="146" font-size="12" fill="#6b675e" text-anchor="middle" font-weight="600">values stay decreasing front → back</text></svg><figcaption>▶ When 5 arrives, −1 and −3 can never be a max again (5 is bigger and stays longer), so they're popped. The front is always the window max.</figcaption></figure>
+<div class="box key"><b class="tag">🔑 Store indices, not values</b> The index tells you when an item has left the window (<code>index ≤ right − k</code>). Use a head index (<code>left</code>, <code>front</code>, <code>head1</code>) instead of <code>shift()</code>: shift moves every item, O(n) each time.</div>
+
+<h3>239 · Sliding Window Maximum (the template) <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Four steps per index: drop old front, pop smaller from the back, push, record once the window is full.</p>
+<pre class="language-tsx"><code class="language-tsx">function maxSlidingWindow(nums: number[], k: number): number[] {
+    const n = nums.length;
+
+    // descending order -&gt; store indices
+    const dq: number[] = [];
+    let left = 0;
+    const res: number[] = [];
+
+    for(let right = 0; right &lt; n; right++) {
+        // 1. remove the elements out of the window
+        while(left &lt; dq.length &amp;&amp; dq[left] &lt;= right - k) left++;
+
+        // 2. maintain the order
+        let lastIdx = dq[dq.length - 1];
+        while(left &lt; dq.length &amp;&amp; nums[lastIdx] &lt;= nums[right]) {
+            dq.pop();
+            lastIdx = dq[dq.length - 1];
+        }
+
+        // 3. insert the element
+        dq.push(right);
+
+        // 4. store the answer
+        if(right &gt;= k - 1) res.push(nums[dq[left]]);
+    }
+
+    return res;
+};</code></pre>
+<table class="step">
+<tr><th>right ([1,3,−1,−3,5,3,6,7], k = 3)</th><th>deque (index:value)</th><th>output</th></tr>
+<tr><td>0 → 1</td><td>0:1</td><td>–</td></tr>
+<tr><td>1 → 3</td><td>pop 1 · 1:3</td><td>–</td></tr>
+<tr><td>2 → −1</td><td>1:3, 2:−1</td><td>3</td></tr>
+<tr><td>3 → −3</td><td>1:3, 2:−1, 3:−3</td><td>3</td></tr>
+<tr><td>4 → 5</td><td>front 1 left · pop −3, −1 · 4:5</td><td>5</td></tr>
+<tr><td>5 → 3</td><td>4:5, 5:3</td><td>5</td></tr>
+<tr><td>6 → 6</td><td>pop 3, 5 · 6:6</td><td>6</td></tr>
+<tr><td>7 → 7</td><td>pop 6 · 7:7</td><td>7 → <b>[3,3,5,5,6,7]</b> ✅</td></tr>
+</table>
+
+<h3>1438 · Longest Continuous Subarray With Absolute Diff ≤ Limit <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Two deques: decreasing (front = max) and increasing (front = min). Shrink while max − min &gt; limit. 2762 is this with limit 2, counting <code>right − left + 1</code>.</p>
+<pre class="language-tsx"><code class="language-tsx">function longestSubarray(nums: number[], limit: number): number {
+    let start = 0;
+    // at any window I need to keep the max and min of that window
+    let maxDq: number[] = []; // in decreasing order
+    let minDq: number[] = []; // in increasing order
+    let head1 = 0;
+    let head2 = 0;
+    let res = 0;
+
+    for(let end = 0; end &lt; nums.length; end++) {
+        // 1. maintain order
+        while(maxDq.length &gt; head1 &amp;&amp; nums[maxDq[maxDq.length - 1]] &lt;= nums[end]) maxDq.pop();
+        while(minDq.length &gt; head2 &amp;&amp; nums[minDq[minDq.length - 1]] &gt;= nums[end]) minDq.pop();
+
+        // 2. push element
+        maxDq.push(end);
+        minDq.push(end);
+
+        // shrink window if the absolute difference is greater than limit
+        while(nums[maxDq[head1]] - nums[minDq[head2]] &gt; limit) {
+            start++
+
+            if(maxDq[head1] &lt; start) head1++;
+            if(minDq[head2] &lt; start) head2++;
+        }
+
+        res = Math.max(res, end - start + 1);
+    }
+
+    return res;
+};</code></pre>
+
+<h3>2398 · Maximum Number of Robots Within Budget <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Max deque for charge times, a running sum for costs. Shrink while max + length × sum &gt; budget.</p>
+<pre class="language-tsx"><code class="language-tsx">function maximumRobots(chargeTimes: number[], runningCosts: number[], budget: number): number {
+    const n = chargeTimes.length;
+    // decreasing order -&gt; indices
+    const maxDq: number[] = [];
+    let front = 0;
+    let left = 0;
+    let sumRun = 0;
+    let maxLen = 0;
+
+    for(let right = 0; right &lt; n; right++) {
+        // 1. maintain order
+        while(maxDq.length &gt; front &amp;&amp; chargeTimes[maxDq[maxDq.length - 1]] &lt;= chargeTimes[right]) maxDq.pop();
+
+        // 2. insert
+        maxDq.push(right);
+        sumRun += runningCosts[right];
+
+        // 3. check if over budget
+        while(chargeTimes[maxDq[front]] + (right - left + 1) * sumRun &gt; budget) {
+            sumRun -= runningCosts[left];
+            left++;
+            if(maxDq[front] &lt; left) front++;
+        }
+
+        // 4. record
+        maxLen = Math.max(maxLen, right - left + 1);
+    }
+
+    return maxLen;
+};</code></pre>
+
+<details><summary>📚 Deep dive: 862 · Shortest Subarray with Sum at Least K (negatives allowed)</summary>
+<p class="trick">💡 Negatives break 209's window. Work on prefix sums instead: keep an increasing deque of prefix indices. While <code>prefix[right] − prefix[front] ≥ k</code>, record <code>right − dq[front]</code> (no +1: prefix indices are one apart) and drop the front. A larger earlier prefix is popped from the back, because a smaller, later one is always a better start. ⏱️ O(n) · 📦 O(n)</p>
+<pre class="language-tsx"><code class="language-tsx">function shortestSubarray(nums: number[], k: number): number {
+    const n = nums.length;
+
+    const prefix = Array(n + 1).fill(0);
+
+    for(let i = 1; i &lt;= n; i++) {
+        prefix[i] = prefix[i - 1] + nums[i - 1];
+    }
+
+    let front = 0;
+    let minLen = Number.MAX_SAFE_INTEGER;
+    // increasing order -&gt; indices
+    const dq: number[] = [];
+
+    for(let right = 0; right &lt;= n; right++) {
+        // 1. maintain the order
+        while(front &lt; dq.length &amp;&amp; prefix[dq[dq.length - 1]] &gt;= prefix[right]) dq.pop();
+
+        // 2. insert the element
+        dq.push(right);
+
+        // 3. find the min len
+        while(prefix[right] - prefix[dq[front]] &gt;= k) {
+            // ⚠️ Reminder: use right - dq[front] (no +1).
+            minLen = Math.min(minLen, right - dq[front]);
+
+            front++;
+        }
+    }
+
+    return minLen === Number.MAX_SAFE_INTEGER ? -1: minLen;
+};</code></pre>
+</details>
+
+<!-- ───────────────────────── 7 ───────────────────────── -->
+<h2 id="p-prefix">🗃️ 7 · Prefix sum + map (when the window breaks)</h2>
+<p class="tldr">"Negatives? Stop sliding. Sum of a subarray = now − then. Look up then in a map."</p>
+<figure class="diag"><svg viewBox="0 0 340 158" role="img" aria-label="Prefix sum and a map: count earlier sums equal to the current sum minus k" style="max-width:300px"><defs><marker id="sp-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="sp-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="sp-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="sp-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="sp-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="170" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">560 · [2, 1, −1, 3] · k = 3</text><g transform="translate(20,0)"><text x="14" y="52" font-size="12" fill="#6b675e" text-anchor="start" font-weight="600">sum</text><rect x="60" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">0</text><rect x="106" y="32" width="34" height="30" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="123.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="152" y="32" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="169.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="198" y="32" width="34" height="30" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="215.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="244" y="32" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="261.0" y="52.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">5</text><text x="77" y="82" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">seed</text><path d="M261,66 Q192.0,110 123,68" fill="none" stroke="#d97706" stroke-width="1.6" marker-end="url(#sp-d97706)"/><path d="M261,66 Q238.0,96 215,68" fill="none" stroke="#d97706" stroke-width="1.6" marker-end="url(#sp-d97706)"/></g><text x="170" y="128" font-size="12" fill="#0e7490" text-anchor="middle" font-weight="700">at 5: need 5 − 3 = 2 · seen twice</text><text x="170" y="148" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">→ 2 subarrays: [1, −1, 3] and [3] ✅</text></svg><figcaption>The map remembers how many times each prefix sum was seen. Seen twice = two different starts.</figcaption></figure>
+<p class="hint">💭 <a href="dsa-thoughts.html#arr-2">Array #2</a>: all positive → window; any negative → prefix sum + map.</p>
+
+<h3>560 · Subarray Sum Equals K (the template) <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Seed <code>{0: 1}</code>, look up <code>currSum − k</code> first, then save <code>currSum</code>.</p>
+<pre class="language-tsx"><code class="language-tsx">function subarraySum(nums: number[], k: number): number {
+    const n = nums.length;
+
+    const prefixSum = new Map&lt;number, number&gt;();
+    prefixSum.set(0, 1);
+    let currSum = 0;
+    let count = 0;
+
+    for(let i = 0; i &lt; n; i++) {
+        currSum += nums[i];
+        const val = prefixSum.get(currSum - k);
+
+        if(val !== undefined) {
+            count += val;
+        }
+
+        prefixSum.set(currSum, (prefixSum.get(currSum) ?? 0) + 1);
+    }
+
+    return count;
+};</code></pre>
+<div class="box thought"><b class="tag">📝 Your note</b></div>
+<pre class="language-tsx"><code class="language-tsx">// 🗃️ SUBARRAY SUM = K (prefix sum + map)
+// 🔑 now − then = k → look for then = sum − k
+// 🔢 map: sum → how many times seen (seed {0: 1} = empty start)
+// 🔁 Seen sum − k twice → 2 different starts → 2 subarrays end here
+// 🔎 [2, 1, −1, 3], k = 3 → sums 0, 2, 3, 2, 5
+// at 5: need 2, seen 2× → [1, −1, 3] and [3] ✅
+// ⚠️ Look up first, then save (else k = 0 matches itself)
+// 🚫 No sliding window: negatives break "too much → shrink"</code></pre>
+
+<details><summary>📚 Deep dive: 3026 · Maximum Good Subarray Sum</summary>
+<p class="trick">💡 <a href="dsa-thoughts.html#arr-9">Array #9</a>: the rule is on the two ends (<code>|first − last| = k</code>), so fix the end and look up the best start. For each value keep the start index with the smallest prefix sum; at i, look up <code>nums[i] − k</code> and <code>nums[i] + k</code>. ⏱️ O(n) · 📦 O(n)</p>
+<pre class="language-tsx"><code class="language-tsx">function maximumSubarraySum(nums: number[], k: number): number {
+    const n = nums.length;
+
+    const prefixSum: number[] = Array(n + 1).fill(0);
+    // val → index of the start with the smallest prefix before it
+    const bestStartIdxByVal = new Map&lt;number, number&gt;();
+    let maxSum = Number.MIN_SAFE_INTEGER;
+
+    for (let i = 1; i &lt;= n; i++) {
+        prefixSum[i] = prefixSum[i - 1] + nums[i - 1];
+    }
+
+    for (let i = 0; i &lt; n; i++) {
+        const nxtVals = [nums[i] - k, nums[i] + k];
+
+        for (const next of nxtVals) {
+            const startIdx = bestStartIdxByVal.get(next);
+            if (startIdx === undefined) continue;
+            maxSum = Math.max(maxSum, prefixSum[i + 1] - prefixSum[startIdx]); // 👈 read the prefix via the index
+        }
+
+        const savedIdx = bestStartIdxByVal.get(nums[i]);
+        if (savedIdx === undefined || prefixSum[i] &lt; prefixSum[savedIdx]) bestStartIdxByVal.set(nums[i], i);
+    }
+
+    return maxSum === Number.MIN_SAFE_INTEGER ? 0 : maxSum;
+}</code></pre>
+</details>
+
+<!-- ───────────────────────── 8 ───────────────────────── -->
+<h2 id="must">⭐ 8 · Must-know: all 45, one line each</h2>
+<p class="hint">If you can say the trick for each in one sentence, you're ready. 🧾 = your code is on this page.</p>
+<table class="must">
+<tr><th>#</th><th>Problem</th><th>The trick</th></tr>
+<tr class="grp"><td colspan="3"><a href="#p-fixed">🪟 Fixed size k</a> <span>· 12</span></td></tr>
+<tr><td>643</td><td>Maximum Average Subarray I 🧾</td><td>Window sum of size k; best sum ÷ k at the end.</td></tr>
+<tr><td>1456</td><td>Max Vowels in Substring of Given Length</td><td>643 with "+1 if vowel" instead of the value.</td></tr>
+<tr><td>2379</td><td>Minimum Recolors to Get K Consecutive Black Blocks</td><td>Count B in each size-k window; answer = k − most B.</td></tr>
+<tr><td>2090</td><td>K Radius Subarray Averages</td><td>Window size 2k + 1; write the average at the center <code>right − k</code>.</td></tr>
+<tr><td>1876</td><td>Substrings of Size Three with Distinct Characters</td><td>Size 3 is tiny: your code just compares a, b, c at each i.</td></tr>
+<tr><td>567</td><td>Permutation in String 🧾</td><td>26-slot count of s1, minus each char that enters; all zeros = a match.</td></tr>
+<tr><td>438</td><td>Find All Anagrams in a String</td><td>567, but push <code>left</code> on every match instead of returning.</td></tr>
+<tr><td>219</td><td>Contains Duplicate II</td><td>A Set of the last k numbers; a repeat inside it → true.</td></tr>
+<tr><td>2461</td><td>Maximum Sum of Distinct Subarrays With Length K 🧾</td><td>Count map + sum; record only when <code>freq.size === k</code>.</td></tr>
+<tr><td>1052</td><td>Grumpy Bookstore Owner 🧾</td><td>Always-happy total + the best size-k window of grumpy customers.</td></tr>
+<tr><td>1423</td><td>Maximum Points You Can Obtain from Cards 🧾</td><td>Flip it: the smallest middle window of size n − k; total − that.</td></tr>
+<tr><td>30</td><td>Substring with Concatenation of All Words</td><td>Run one window per start offset (0 … wordLen − 1), stepping a whole word at a time with a word count map; shrink when a word is over-used.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-long">🪗 Longest valid</a> <span>· 13</span></td></tr>
+<tr><td>3</td><td>Longest Substring Without Repeating Characters 🧾</td><td>Set of the window; while the new char is in it, drop from the left.</td></tr>
+<tr><td>1004</td><td>Max Consecutive Ones III 🧾</td><td>Count zeros; shrink while zeros &gt; k.</td></tr>
+<tr><td>487</td><td>Max Consecutive Ones II (LintCode 883)</td><td>1004 with k = 1.</td></tr>
+<tr><td>1493</td><td>Longest Subarray of 1s After Deleting One Element</td><td>1004 with k = 1, but the answer is <code>right − left</code> (one must go).</td></tr>
+<tr><td>2024</td><td>Maximize the Confusion of an Exam</td><td>424 with two letters, T and F.</td></tr>
+<tr><td>424</td><td>Longest Repeating Character Replacement 🧾</td><td>Window − most common letter ≤ k; maxFreq may go stale and that's fine.</td></tr>
+<tr><td>904</td><td>Fruit Into Baskets 🧾</td><td>At most 2 kinds; your window never shrinks below its best length.</td></tr>
+<tr><td>340</td><td>Longest Substring with At Most K Distinct Characters (LintCode 386)</td><td>3's shape with a count map; shrink while <code>map.size &gt; k</code>.</td></tr>
+<tr><td>159</td><td>Longest Substring with At Most Two Distinct Characters (LintCode 928)</td><td>340 with k = 2 (same as 904).</td></tr>
+<tr><td>1695</td><td>Maximum Erasure Value</td><td>3 with numbers, tracking the window sum instead of the length.</td></tr>
+<tr><td>1208</td><td>Get Equal Substrings Within Budget</td><td>Cost per index = |s[i] − t[i]|; shrink while cost &gt; budget.</td></tr>
+<tr><td>1838</td><td>Frequency of the Most Frequent Element 🧾</td><td>Sort; raise all to <code>sorted[right]</code>: cost = top × len − sum ≤ k.</td></tr>
+<tr><td>395</td><td>Longest Substring with At Least K Repeating Characters 🧾</td><td>Fix the number of unique letters (1 … 26), one window each.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-short">🎯 Shortest valid</a> <span>· 4</span></td></tr>
+<tr><td>209</td><td>Minimum Size Subarray Sum 🧾</td><td>Grow; while sum ≥ target, record and shrink.</td></tr>
+<tr><td>76</td><td>Minimum Window Substring 🧾</td><td>have / need on letter counts; while have === need, record and shrink.</td></tr>
+<tr><td>1658</td><td>Minimum Operations to Reduce X to Zero 🧾</td><td>Flip it: the longest middle with sum = total − x; answer n − that.</td></tr>
+<tr><td>1234</td><td>Replace the Substring for Balanced String</td><td>Window = the part you replace; shrink while every letter outside it is ≤ n ÷ 4; shortest such window.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-count">🔢 Count subarrays</a> <span>· 6</span></td></tr>
+<tr><td>713</td><td>Subarray Product Less Than K 🧾</td><td>Valid window → <code>count += right − left + 1</code>; k ≤ 1 → 0.</td></tr>
+<tr><td>930</td><td>Binary Subarrays With Sum</td><td>exactly(goal) = atMost(goal) − atMost(goal − 1); atMost of a negative is 0.</td></tr>
+<tr><td>1248</td><td>Count Number of Nice Subarrays</td><td>930 with "odd = 1, even = 0".</td></tr>
+<tr><td>992</td><td>Subarrays with K Different Integers 🧾</td><td>atMost(k) − atMost(k − 1) on distinct counts.</td></tr>
+<tr><td>2962</td><td>Count Subarrays Where Max Element Appears at Least K Times 🧾</td><td>atLeast(k) = all − atMost(k − 1).</td></tr>
+<tr><td>1358</td><td>Number of Substrings Containing All Three Characters 🧾</td><td>All − substrings with at most 2 distinct letters.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-deque">📉 Monotonic deque</a> <span>· 5</span></td></tr>
+<tr><td>239</td><td>Sliding Window Maximum 🧾</td><td>Deque of indices, values decreasing; front = max; drop the front once it leaves.</td></tr>
+<tr><td>1438</td><td>Longest Continuous Subarray With Absolute Diff ≤ Limit 🧾</td><td>Two deques (max and min); shrink while max − min &gt; limit.</td></tr>
+<tr><td>2762</td><td>Continuous Subarrays</td><td>1438 with limit 2, and count <code>right − left + 1</code> instead of the best length.</td></tr>
+<tr><td>2398</td><td>Maximum Number of Robots Within Budget 🧾</td><td>Max deque for charge + a running-cost sum; shrink while over budget.</td></tr>
+<tr><td>862</td><td>Shortest Subarray with Sum at Least K 🧾</td><td>Negatives → prefix sums + an increasing deque; length is <code>right − dq[front]</code>.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-prefix">🗃️ Prefix sum + map</a> <span>· 5</span></td></tr>
+<tr><td>560</td><td>Subarray Sum Equals K 🧾</td><td>Map of sum → times seen, seed <code>{0: 1}</code>; look up <code>sum − k</code> before you save.</td></tr>
+<tr><td>525</td><td>Contiguous Array</td><td>Turn 0 into −1, then the longest subarray with sum 0: map of sum → first index, seed <code>{0: −1}</code>.</td></tr>
+<tr><td>974</td><td>Subarray Sums Divisible by K</td><td>560 on <code>sum % k</code>; fix negatives with <code>((s % k) + k) % k</code>.</td></tr>
+<tr><td>523</td><td>Continuous Subarray Sum</td><td>Map of <code>sum % k</code> → first index, seed <code>{0: −1}</code>; a repeat 2+ apart → true.</td></tr>
+<tr><td>3026</td><td>Maximum Good Subarray Sum 🧾</td><td>For each value keep the start with the smallest prefix; look up <code>nums[i] ± k</code>.</td></tr>
+</table>
+
+<!-- ───────────────────────── 9 ───────────────────────── -->
+<h2 id="pitfalls">⚠️ 9 · Traps, and the input that shows each one</h2>
+<p class="hint">Each wrong answer below came from running your code with that one line changed.</p>
+<table>
+<tr><th>Bug</th><th>Input that exposes it</th></tr>
+<tr><td>209: recording after the <code>while</code> instead of inside it</td><td><code>[2,3,1,2,4,3]</code>, target 7 → 1 instead of 2</td></tr>
+<tr><td>76: <code>&gt;=</code> instead of <code>===</code> when raising <code>have</code></td><td>s = "aab", t = "ab" → "a" instead of "ab"</td></tr>
+<tr><td>1493: <code>right - left + 1</code> (forgets the deleted element)</td><td><code>[1,1,1]</code> → 3 instead of 2</td></tr>
+<tr><td>713: no <code>if(k &lt;= 1) return 0</code></td><td><code>[1,2,3]</code>, k = 0 → −6 instead of 0</td></tr>
+<tr><td>930: <code>atMost</code> without <code>if(goal &lt; 0) return 0</code></td><td><code>[0,0,0,0,0]</code>, goal 0 → 30 instead of 15</td></tr>
+<tr><td>560: saving <code>currSum</code> before the lookup</td><td><code>[1]</code>, k = 0 → 1 instead of 0 (it matches itself)</td></tr>
+<tr><td>862: using 209's window when numbers can be negative</td><td><code>[84,−37,32,40,95]</code>, k = 167 → 5 instead of 3</td></tr>
+<tr><td>239: <code>dq.shift()</code> instead of a head index</td><td>big n and k → each shift moves the whole deque, so it slows toward O(n·k)</td></tr>
+</table>
+
+<h3>Complexity</h3>
+<table>
+<tr><th>Shape</th><th>Time</th><th>Space</th></tr>
+<tr><td>Fixed, longest, shortest, count</td><td>O(n): each pointer moves at most n times</td><td>O(1), or O(σ) for a count map</td></tr>
+<tr><td>Exactly k with atMost</td><td>O(n): two passes</td><td>O(k)</td></tr>
+<tr><td>Monotonic deque</td><td>O(n): each index pushed and removed once</td><td>O(n) with a head index (the array never shrinks)</td></tr>
+<tr><td>Prefix sum + map</td><td>O(n)</td><td>O(n)</td></tr>
+<tr><td>Sort first (1838)</td><td>O(n log n)</td><td>O(n)</td></tr>
+</table>
+
+<!-- ───────────────────────── 10 ───────────────────────── -->
+<h2 id="selfcheck">✅ 10 · Self-check</h2>
+<p class="hint">Cover the right column (it's blurred; hover or tap to reveal). Say the answer out loud first.</p>
 <table class="qa">
-<tr><th style="width:52%">Prompt</th><th>Answer</th></tr>
-<tr><td>What is the <b>one-line</b> difference between the longest and shortest variable templates?</td><td class="a">Longest shrinks <i>while invalid</i> and records <i>after</i>; shortest shrinks <i>while valid</i> and records <i>during</i>.</td></tr>
-<tr><td>Why is the whole scan <code>O(n)</code> despite a nested <code>while</code>?</td><td class="a"><code>left</code> only moves forward and never resets, so it advances ≤ n times total across the run. Amortized linear.</td></tr>
-<tr><td>How do you count subarrays with <b>exactly</b> K distinct?</td><td class="a"><code>atMost(K) − atMost(K−1)</code>. "Exactly" isn't monotonic; "at most" is.</td></tr>
-<tr><td>In an <code>atMost</code> window, why add <code>right − left + 1</code>?</td><td class="a">Every subarray ending at <code>right</code> and starting anywhere in <code>[left,right]</code> is also valid — that's how many new ones end at <code>right</code>.</td></tr>
-<tr><td>Why does the monotonic deque store indices, not values?</td><td class="a">To evict the front when it slides out of the window (a position check) — values alone can't tell you that.</td></tr>
-<tr><td>When does sliding window <b>fail</b>?</td><td class="a">Negative numbers (sum not monotonic) or non-contiguous (subsequence) problems; the shrink-once invariant breaks.</td></tr>
-<tr><td>Longest Repeating Char Replacement: why is the stale <code>maxFreq</code> not a bug?</td><td class="a">A longer answer needs a larger <code>maxFreq</code>; a stale (too-small) value can only <i>under</i>-grow the window, never falsely grow it.</td></tr>
-<tr><td>Why can't you use a sliding window for Subarray Sum Equals K?</td><td class="a">Negative numbers: extending the window can <i>lower</i> the sum, so shrinking has no monotone rule. Use prefix sums and count earlier prefixes equal to <code>sum − k</code>.</td></tr>
-<tr><td>Min Window Subsequence — why scan backward after the forward pass?</td><td class="a">The forward pass fixes the earliest <b>end</b>; walking backward matching <code>t</code> in reverse finds the tightest <b>start</b> for that end.</td></tr>
+<tr><th style="width:50%">Prompt</th><th>Answer</th></tr>
+<tr><td>Fixed window: <code>if</code> or <code>while</code>?</td><td class="a"><code>if(right - left + 1 === k)</code>: record, drop one, move on.</td></tr>
+<tr><td>Longest window: where does the record line go?</td><td class="a">After the <code>while</code>. The window is valid there.</td></tr>
+<tr><td>Shortest window: where?</td><td class="a">Inside the <code>while</code>, before you drop <code>left</code>.</td></tr>
+<tr><td>Valid window: how many subarrays end at right?</td><td class="a"><code>right - left + 1</code></td></tr>
+<tr><td>exactly(k)? atLeast(k)?</td><td class="a">atMost(k) − atMost(k − 1). All − atMost(k − 1), with all = n(n + 1) ÷ 2.</td></tr>
+<tr><td>Why can't 560 use a window?</td><td class="a">Negatives: adding a number can make the sum smaller, so "too big → shrink" stops being true.</td></tr>
+<tr><td>560: why seed <code>{0: 1}</code>?</td><td class="a">The empty prefix, so a subarray that starts at index 0 is counted.</td></tr>
+<tr><td>424: why can <code>maxFreq</code> stay stale?</td><td class="a">It can only keep a window as long as the best so far, never longer. The best grows only when a letter really beats it.</td></tr>
+<tr><td>Max deque: what do you pop from the back?</td><td class="a">Values ≤ the new one. They are older and not bigger, so they can never be the max again.</td></tr>
+<tr><td>Why a head index instead of <code>shift()</code>?</td><td class="a"><code>shift()</code> moves every item, O(n) each time. A head index is O(1).</td></tr>
+<tr><td>1658 and 1423: the trick?</td><td class="a">Flip it: work on the middle block that stays.</td></tr>
+<tr><td>76: when does <code>have</code> go up?</td><td class="a">When a letter's count in the window becomes exactly its count in t.</td></tr>
 </table>
 
 <h3>Write these cold (no peeking)</h3>
 <ul>
-<li><span class="pill">fixed</span> <code>maxSumK</code> and anagram-in-string (26-freq match)</li>
-<li><span class="pill">longest</span> <code>longestKDistinct</code> + the replacement-trap variant</li>
-<li><span class="pill">shortest</span> <code>minSubArrayLen</code> and minimum-window-substring</li>
-<li><span class="pill">counting</span> <code>subarraysKDistinct</code> via <code>atMost</code></li>
-<li><span class="pill">deque</span> <code>maxSlidingWindow</code></li>
+<li><span class="pill">Fixed</span> 643, 567</li>
+<li><span class="pill">Longest</span> 3, 1004, 424</li>
+<li><span class="pill">Shortest</span> 209, 76</li>
+<li><span class="pill">Count</span> 713, 992</li>
+<li><span class="pill">Deque</span> 239</li>
+<li><span class="pill">Prefix + map</span> 560</li>
 </ul>
-<p class="hint">For each: write the validity condition and where you record the answer <i>as a comment first</i>, then the loop.</p>
+<p class="hint">The code on this page is your own accepted LeetCode code, trimmed (header comments and the redundant lines named above are removed) and re-tested on the LeetCode examples. 30, 340, 159, 487, 1234, 525, 974 and 523 have no TypeScript solution in your submissions yet, so they get one line and no code.</p>
 
 <script src="../vendor/prism/components/prism-core.min.js"></script>
 <!-- TSX and what it builds on, loaded with the core in one go: the autoloader would fetch them one after another (4 rounds) -->
