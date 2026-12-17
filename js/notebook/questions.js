@@ -194,6 +194,7 @@ function buildQuestionAccordionItem(lcKey, q, groupId, index) {
   const gotchaRow  = q.gotcha    ? '<div class="gotcha-box mb-2 small"><strong class="text-danger">⚠ Gotcha:</strong> '  + escHtml(q.gotcha)    + '</div>' : ''
   const faangRow   = q.faangNote ? '<div class="faang-box mb-2 small"><strong class="text-success">★ FAANG:</strong> '  + escHtml(q.faangNote) + '</div>' : ''
   const altRow     = altApproaches ? '<div class="mb-2 small d-flex flex-wrap align-items-center gap-1"><span class="q-section-label me-1">🔀 Alt approaches</span><span>' + altApproaches + '</span></div>' : ''
+  const videoRow   = _videoRowHtml(q)
   const subsRow    = '<div class="q-section" id="subs-' + lcKey + '">' + _subsRowHtml(lcKey) + '</div>'
   const noteRow    = '<div class="q-section"><p class="mb-2"><span class="q-section-label">📝 My notes</span></p>' +
     '<textarea class="note-area" placeholder="Add your attempt notes, observations, or reminders here…" id="note-' + lcKey + '"' +
@@ -218,6 +219,7 @@ function buildQuestionAccordionItem(lcKey, q, groupId, index) {
     ' title="Open on LeetCode"' +
     ' aria-label="Open ' + escHtml(q.title) + ' on LeetCode"' +
     ' data-click="open" data-args="' + Actions.attrArgs([q.link, '_blank']) + '">↗</span>' +
+    _videoBtnHtml(q) +
     _subBtnHtml(lcKey) +
     _animBtnHtml(lcKey) +
     _pinBtnHtml(lcKey) +
@@ -245,7 +247,7 @@ function buildQuestionAccordionItem(lcKey, q, groupId, index) {
     '<div class="accordion-body small">' +
     (tags ? '<div class="mb-3 d-flex flex-wrap gap-1">' + tags + '</div>' : '') +
     companyRow +
-    insightRow + (SHOW_QUESTION_EXTRAS ? shrinkRow + complexityRow + gotchaRow + faangRow : '') + altRow + subsRow + noteRow +
+    insightRow + (SHOW_QUESTION_EXTRAS ? shrinkRow + complexityRow + gotchaRow + faangRow : '') + altRow + videoRow + subsRow + noteRow +
     '</div></div></div>'
   )
 }
@@ -421,6 +423,35 @@ function _refreshSubsRow(lcKey) {
   host.innerHTML = _subsRowHtml(lcKey)
   // Keep the 🔗 button in the question header in step without a full re-render
   _refreshSubBtn(lcKey)
+}
+
+// ─── ▶ VIDEO SOLUTION (question header + body) ─────────────────────────────────
+// One YouTube walkthrough per problem, from js/videos.js. Picked in Adi's channel order
+// (codestorywithMIK, Striver, Aryan Mittal, NeetCode, Destination Engineer). Opened on
+// YouTube rather than embedded, so the CSP needs no new frame or image host.
+const VIDEO_PLAY_SVG = '<svg viewBox="0 0 24 18" width="18" height="14" aria-hidden="true"><rect width="24" height="18" rx="5" fill="#ff3b30"/><path d="M9.5 5v8l6.5-4z" fill="#fff"/></svg>'
+function getQuestionVideo(q) {
+  const v = q && ((q.leetcode && VIDEOS[String(q.leetcode)]) || VIDEOS[q.link])
+  return v && /^[A-Za-z0-9_-]{11}$/.test(v.id) && VIDEO_CHANNELS[v.ch] ? v : null
+}
+function _videoUrl(v) { return 'https://www.youtube.com/watch?v=' + v.id }
+function _videoBtnHtml(q) {
+  const v = getQuestionVideo(q)
+  if (!v) return ''
+  const label = 'Watch the solution: ' + VIDEO_CHANNELS[v.ch].name
+  return '<span class="status-cycle-btn yt-btn" role="button" title="' + escHtml(label) + '" aria-label="' + escHtml(label) + '"' +
+    ' data-click="open" data-args="' + Actions.attrArgs([_videoUrl(v), '_blank']) + '" data-stop>' + VIDEO_PLAY_SVG + '</span>'
+}
+function _videoRowHtml(q) {
+  const v = getQuestionVideo(q)
+  if (!v) return ''
+  const ch = VIDEO_CHANNELS[v.ch]
+  const why = v.ch === 'mik' ? '' : '<span class="yt-why">' + escHtml(VIDEO_FALLBACK_NOTE) + '</span>'
+  return '<div class="q-section"><p class="mb-2"><span class="q-section-label">📺 Video solution</span></p>' +
+    '<a class="yt-card" href="' + escHtml(_videoUrl(v)) + '" target="_blank" rel="noopener noreferrer">' +
+    '<span class="yt-thumb">' + VIDEO_PLAY_SVG + '</span>' +
+    '<span class="yt-info"><span class="yt-title">Watch the walkthrough on YouTube</span>' +
+    '<span class="yt-meta"><span class="yt-ch yt-ch-' + v.ch + '">' + escHtml(ch.name) + '</span>' + why + '</span></span></a></div>'
 }
 
 // ─── 🔗 MY-SOLUTION BUTTON (question header) ─────────────────────────────────
