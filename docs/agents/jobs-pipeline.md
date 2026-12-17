@@ -10,7 +10,7 @@ This file maps **what exists today** (audited 2026-12-06). Proposed changes live
 
 ```text
 Discover companies → Verify board → Watchlist → Fetch (~every 2.5-3 h) → Feed → Today → Save → Apply → Follow up
-   (Cline + AI Studio)   (API 200 +      (157)      (GitHub Action)     (≤500)  (daily 15 min)  (localStorage + gist)
+   (Cline + AI Studio)   (API 200 +      (177)      (GitHub Action)    (≤1,000)  (daily 15 min)  (localStorage + gist)
                           India role)
 ```
 
@@ -22,7 +22,7 @@ Analogy 🎣: the **watchlist** is the list of ponds, the **fetcher** is the net
 |---|---|---|---|---|
 | 1 | **Discover** | Find new companies that hire engineers in India on Greenhouse, Lever, Ashby or SmartRecruiters. | AI Studio search → candidate rows | `.clinerules/workflows/find-companies.md` (Cline), `jobs/candidate-boards.json` |
 | 2 | **Verify board** | Call the ATS public API; keep only HTTP 200 boards with at least one India target role. | Candidate → ADD/DROP | Cline step 3, or Actions → `verify-candidate-boards` (manual) → `jobs/verified-candidates.md` |
-| 3 | **Watchlist** | Approved boards, one line each. | Verified rows → `{name, ats, token, verifiedOn}` | `jobs/watchlist.json`, review log `jobs/watchlist-review.md` |
+| 3 | **Watchlist** | Approved boards, one line each. | Verified rows → `{name, ats, token, verifiedOn}`, plus `country` for a big SmartRecruiters board read for one country only | `jobs/watchlist.json`, review log `jobs/watchlist-review.md` |
 | 4 | **Fetch** | Read every watched board, normalise, filter by role, level and location, rank, cap. | Watchlist → `feed.json` + `feed.xml` (RSS) | `scripts/fetch-jobs.js`, `.github/workflows/jobs-feed.yml` |
 | 5 | **Feed** | Browse all kept roles with where/role/freshness filters; 🆕 marks roles new since the last visit. | `feed.json` → table | `jobs/feed.html` + `feed.js` |
 | 6 | **Today** | Daily start: new India roles (last 3 days), follow-ups due, saved-not-applied. | Feed + applications → 3 lists | `jobs/today.html` + `today.js` |
@@ -32,10 +32,10 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 
 ### Fetch filters (stage 4)
 
-1. **Role** (`roleFit`): engineering titles only. Job words (manager, designer, analyst, PM, advocate, recruiter, intern...) are always dropped; area words (sales, marketing, finance, support...) only when the title isn't clearly a software engineer's ("Software Engineer, Finance Platform" stays). AI and mobile titles also need an engineering word.
+1. **Role** (`roleFit`): engineering titles only (Tech Lead and SDET count since 2026-12-17). Job words (manager, designer, analyst, PM, advocate, recruiter, intern...) are always dropped; area words (sales, marketing, finance, support...) only when the title isn't clearly a software engineer's ("Software Engineer, Finance Platform" stays). AI and mobile titles also need an engineering word.
 2. **Level** (`levelFit`): Staff, Principal, Distinguished, Fellow, Architect, Head of, VP, new grad, graduate, apprentice, trainee are dropped. Senior, Lead, MTS and plain titles stay.
-3. **Location** (`readLocation` in `jobs/tools.js`): India + remote → `in`; India place → `on`; another country/region named → dropped. A title ending in " - City, Country" counts as the place (`placeInTitle`: one Speechify role per city, all "Remote"). A worldwide lead (`ww`) must name **no place at all**, only global words (Remote, Global, Worldwide, Anywhere, APAC) — `globalOnly`.
-4. **Rank + cap**: India remote, then India office, then worldwide; newest first inside each; 500 max with up to 100 slots kept for worldwide leads.
+3. **Location** (`readLocation` in `jobs/tools.js`, about 40 Indian cities and states): India + remote → `in`; India place → `on`; another country/region named → dropped. Lever's country code `IN` and Ashby's address country India count as India too (only India is added, so a worldwide lead never turns country-locked). A title ending in " - City, Country" counts as the place (`placeInTitle`: one Speechify role per city, all "Remote"). A worldwide lead (`ww`) must name **no place at all**, only global words (Remote, Global, Worldwide, Anywhere, APAC) — `globalOnly`.
+4. **Rank + cap**: India remote, then India office, then worldwide; newest first inside each; 1,000 max with up to 100 slots kept for worldwide leads (500 until 2026-12-17, when it cut 126 India roles).
 5. A transient ATS failure (timeout, 429, 5xx) keeps that company's last-known jobs for one cycle, marked ⚠.
 
 ### Schedules (GitHub free tier)
@@ -63,8 +63,11 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 | Staff+/new-grad roles in the feed | ✅ fixed 2026-12-06 (`levelFit`) |
 | verify-boards PR every 6 h | ✅ fixed 2026-12-06 (manual only) |
 | Funding signals stale unless the daily PR is merged | ✅ fixed 2026-12-06 (commits to main) |
-| Discovery ran dry on the old 537 names | ✅ 2026-12-16: 217 new names checked, 26 boards with India target roles added (watchlist 129 → 155) |
+| Discovery ran dry on the old 537 names | ✅ 2026-12-16: 217 new names checked, 26 boards with India target roles added (watchlist 129 → 155). 2026-12-17: 187 more names, 20 boards added (157 → 177) |
 | Many big India employers use Workday/own sites (Razorpay, Swiggy, PhonePe, Flipkart…) and can't be watched | 🟡 2026-12-16: SmartRecruiters reader added (pages 100 at a time, up to 1,000 roles). Freshworks and Swiggy added. Zomato and the rest answered with no postings there. Workday still a candidate |
+| 500-role cap cut the 126 oldest India roles (47 companies) on 2026-12-17; a cut role lost its firstSeen and came back as 🆕 | ✅ fixed 2026-12-17 (cap 1,000) |
+| India given only in Lever's `country` or Ashby's address was read as a bare "Remote" | ✅ fixed 2026-12-17 |
+| Cities like Coimbatore, Indore, Chandigarh, Trivandrum and state-only places ("Remote - Karnataka") were not read as India | ✅ fixed 2026-12-17 |
 | No weekly outcome number (saved / applied / replies) | candidate: a small counter on Today from `jobs-applications-v1` |
 | 9 jobs pages; the daily loop uses 3 (Today, Feed, Applications) | candidate: fold side pages behind one "Reference" link |
 

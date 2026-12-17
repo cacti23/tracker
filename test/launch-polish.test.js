@@ -50,15 +50,15 @@ test('the GitHub link invites pull requests and the repo is MIT licensed', () =>
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8'), /## License\n\n\[MIT\]\(LICENSE\)/)
 })
 
-// Adi, 2026-12-17: "things that relate to me should be on top so that people can go and discover".
-test('the repo GitHub logo is only in the top bar, and the maker links sit right under the hub name', () => {
+// Adi, 2026-12-17 (later the same day): the "Made by Adi" note "should be in the sidebar itself below, not in top".
+test('the repo GitHub logo is only in the top bar, and the maker links sit at the bottom of the sidebar', () => {
   const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8')
   assert.equal((html.match(/<svg[^>]*viewBox="0 0 16 16"[^>]*><path d="M8 0C3\.58/g) || []).length, 1, 'one GitHub logo on the page')
   assert.doesNotMatch(html, /class="sf-github"/)
   const sidebar = html.match(/<aside id="sidebar"[\s\S]*?<\/aside>/)[0]
   const maker = sidebar.indexOf('class="sidebar-maker"')
-  assert.ok(maker > sidebar.indexOf('class="sidebar-brand"') && maker < sidebar.indexOf('sidebar-nav'), 'profile links come right after the name')
-  assert.doesNotMatch(sidebar.match(/<div class="sidebar-footer">[\s\S]*$/)[0], /sf-social/, 'and only once')
+  assert.ok(maker > sidebar.indexOf('class="sidebar-footer"') && maker < sidebar.indexOf('class="sf-fine"'), 'profile links sit in the footer, above the small print')
+  assert.equal((sidebar.match(/sf-social/g) || []).length, 1, 'and only once')
   const social = sidebar.match(/<nav class="sf-social"[\s\S]*?<\/nav>/)[0]
   for (const url of ['https://www.linkedin.com/in/adityap314/', 'https://github.com/cacti23"', 'https://leetcode.com/u/nxt23/']) assert.ok(social.includes(url), url)
 })

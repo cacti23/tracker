@@ -50,7 +50,18 @@ test('fetchBoard reports a failed SmartRecruiters page as an error', async () =>
   assert.equal(error, 'HTTP 503')
 })
 
-test('the watchlist has the two SmartRecruiters boards that showed India roles', () => {
+test('the watchlist has the SmartRecruiters boards that showed India roles', () => {
   const sr = watchlist.filter(b => b.ats === 'smartrecruiters').map(b => b.token).sort()
-  assert.deepEqual(sr, ['freshworks', 'swiggy'])
+  assert.deepEqual(sr, ['boschgroup', 'freshworks', 'gainsight', 'grab', 'instahyre', 'ixigo', 'lendingkart', 'nielseniq', 'swiggy', 'unacademy'])
+  // Big global boards read India only, so their India roles never fall past the page limit.
+  for (const t of ['boschgroup', 'grab', 'nielseniq']) assert.equal(watchlist.find(b => b.token === t).country, 'in', t)
+})
+
+test('fetchBoard asks SmartRecruiters for one country when the watchlist names it', async () => {
+  const urls = []
+  const fake = async url => { urls.push(url); return { ok: true, json: async () => ({ content: [], totalFound: 0 }) } }
+  await fetchBoard(fake, 'smartrecruiters', 'boschgroup', {}, 'in')
+  await fetchBoard(fake, 'smartrecruiters', 'swiggy', {})
+  assert.match(urls[0], /\/companies\/boschgroup\/postings\?limit=100&country=in&offset=0$/)
+  assert.doesNotMatch(urls[1], /country=/)
 })

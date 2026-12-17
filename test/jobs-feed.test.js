@@ -6,7 +6,7 @@ const assert = require('node:assert/strict')
 const fs = require('fs')
 const path = require('path')
 const vm = require('vm')
-const { normalize, roleFit, keep, build, rss } = require('../scripts/fetch-jobs')
+const { MAX_JOBS, WW_SLOTS, normalize, roleFit, keep, build, rss } = require('../scripts/fetch-jobs')
 const { loadAppWithDom, evalIn } = require('./load-app')
 const { startServer, openBrowser, SKIP } = require('./prod-server')
 
@@ -285,7 +285,7 @@ test('the find-companies Cline workflow keeps its accuracy gates', () => {
 })
 
 test('India-eligible roles are retained before worldwide leads when the feed reaches its cap', () => {
-  const jobs = Array.from({ length: 510 }, (_, i) => ({
+  const jobs = Array.from({ length: MAX_JOBS + 10 }, (_, i) => ({
     title: 'Software Engineer',
     location: { name: i < 60 ? 'Bengaluru, India' : 'Remote worldwide' },
     absolute_url: 'https://boards.greenhouse.io/acme/jobs/' + i,
@@ -297,19 +297,20 @@ test('India-eligible roles are retained before worldwide leads when the feed rea
     null,
     '2026-12-04T09:00:00Z'
   )
-  assert.equal(feed.jobs.length, 500)
+  assert.equal(feed.jobs.length, MAX_JOBS)
   assert.equal(feed.jobs.filter(j => j.where === 'on').length, 60, 'all India on-site roles are retained')
-  assert.equal(feed.jobs.filter(j => j.where === 'ww').length, 440, 'worldwide leads fill remaining capacity')
+  assert.equal(feed.jobs.filter(j => j.where === 'ww').length, MAX_JOBS - 60, 'worldwide leads fill remaining capacity')
   assert.ok(feed.jobs.slice(0, 60).every(j => j.where === 'on'))
   assert.ok(feed.jobs.slice(60).every(j => j.where === 'ww'))
 })
 
 test('worldwide leads keep reserved slots when India roles alone exceed the feed cap', () => {
-  const jobs = Array.from({ length: 960 }, (_, i) => ({
+  const INDIA_COUNT = MAX_JOBS + 10
+  const jobs = Array.from({ length: INDIA_COUNT + 450 }, (_, i) => ({
     title: 'Software Engineer',
-    location: { name: i < 510 ? 'Bengaluru, India' : 'Remote worldwide' },
+    location: { name: i < INDIA_COUNT ? 'Bengaluru, India' : 'Remote worldwide' },
     absolute_url: 'https://boards.greenhouse.io/acme/jobs/' + i,
-    first_published: new Date(Date.UTC(2026, 11, i < 510 ? 1 : 4, 0, 0, 0)).toISOString()
+    first_published: new Date(Date.UTC(2026, 11, i < INDIA_COUNT ? 1 : 4, 0, 0, 0)).toISOString()
   }))
   const feed = build(
     [{ name: 'Acme', ats: 'greenhouse' }],
@@ -317,11 +318,11 @@ test('worldwide leads keep reserved slots when India roles alone exceed the feed
     null,
     '2026-12-04T09:00:00Z'
   )
-  assert.equal(feed.jobs.length, 500)
-  assert.equal(feed.jobs.filter(j => j.where === 'on').length, 400, 'India roles keep all but the reserved slots')
-  assert.equal(feed.jobs.filter(j => j.where === 'ww').length, 100, 'worldwide leads are never fully crowded out')
-  assert.ok(feed.jobs.slice(0, 400).every(j => j.where === 'on'))
-  assert.ok(feed.jobs.slice(400).every(j => j.where === 'ww'))
+  assert.equal(feed.jobs.length, MAX_JOBS)
+  assert.equal(feed.jobs.filter(j => j.where === 'on').length, MAX_JOBS - WW_SLOTS, 'India roles keep all but the reserved slots')
+  assert.equal(feed.jobs.filter(j => j.where === 'ww').length, WW_SLOTS, 'worldwide leads are never fully crowded out')
+  assert.ok(feed.jobs.slice(0, MAX_JOBS - WW_SLOTS).every(j => j.where === 'on'))
+  assert.ok(feed.jobs.slice(MAX_JOBS - WW_SLOTS).every(j => j.where === 'ww'))
 })
 
 test('last-known jobs remain visible and are marked stale when their ATS is unavailable', () => {
@@ -457,4 +458,37 @@ test('the feed summary lists role counts and failing boards for the Action run p
   assert.match(md, /no target role right now:\*\* 1/)
   assert.match(md, /- Acme: HTTP 404\n/)
   assert.match(md, /- Beta: timeout \(kept 2 last-known roles\)/)
+})
+
+// 2026-12-17 review (Adi: "make sure we not losing any jobs").
+test('the cap holds every India role a real day produces: 626 passed the filters on 2026-12-17, 500 fit', () => {
+  assert.ok(MAX_JOBS >= 1000)
+  const jobs = Array.from({ length: 626 }, (_, i) => ({
+    title: 'Software Engineer', location: { name: 'Bengaluru, India' },
+    absolute_url: 'https://boards.greenhouse.io/acme/jobs/' + i,
+    first_published: new Date(Date.UTC(2026, 6, 1) + i * 3600000).toISOString()
+  }))
+  const feed = build([{ name: 'Acme', ats: 'greenhouse' }], [{ data: { jobs } }], null, '2026-12-17T09:00:00Z')
+  assert.equal(feed.jobs.length, 626, 'the oldest India roles are no longer cut')
+})
+
+test('India given only as a country code (Lever) or address (Ashby) still reaches the feed', () => {
+  const lever = normalize('lever', [
+    { text: 'Backend Engineer', categories: { location: 'Remote' }, country: 'IN', workplaceType: 'remote', hostedUrl: 'https://jobs.lever.co/acme/in', createdAt: Date.parse('2026-12-10T00:00:00Z') },
+    { text: 'Backend Engineer', categories: { location: 'Remote' }, country: 'US', workplaceType: 'remote', hostedUrl: 'https://jobs.lever.co/acme/us', createdAt: Date.parse('2026-12-10T00:00:00Z') }
+  ])
+  assert.equal(keep(lever[0]).where, 'in', 'Lever country IN + remote is Remote India')
+  assert.equal(keep(lever[1]).where, 'ww', 'another country code is not added: a worldwide lead stays one')
+  const ashby = normalize('ashby', { jobs: [
+    { title: 'Software Engineer', location: 'Remote', isRemote: true, address: { postalAddress: { addressCountry: 'India' } }, jobUrl: 'https://jobs.ashbyhq.com/acme/1', publishedAt: '2026-12-10T00:00:00Z' },
+    { title: 'Software Engineer', location: 'San Francisco', secondaryLocations: [{ location: 'Remote', address: { postalAddress: { addressCountry: 'India' } } }], jobUrl: 'https://jobs.ashbyhq.com/acme/2', publishedAt: '2026-12-10T00:00:00Z' }
+  ] })
+  assert.equal(keep(ashby[0]).where, 'in')
+  assert.ok(keep(ashby[1]), 'a secondary India address counts too')
+})
+
+test('tech lead and SDET titles count as engineering roles; a tech lead manager still does not', () => {
+  for (const t of ['Tech Lead - Payments', 'Technical Lead', 'SDET II', 'Senior SDET']) assert.ok(roleFit(t), t)
+  assert.equal(roleFit('Tech Lead Manager'), null)
+  assert.equal(roleFit('Technical Lead, Sales'), null)
 })
