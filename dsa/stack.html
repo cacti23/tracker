@@ -2,379 +2,1076 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Stack &amp; Monotonic Stack — Learning Sheet</title>
+<title>Stack — Cheat Sheet</title>
+<link rel="icon" href="../icons/stack.svg" type="image/svg+xml"/>
 <link href="../vendor/prism/themes/prism.min.css" rel="stylesheet"/><link href="../css/prism-contrast.css" rel="stylesheet"/>
 <link href="../css/notes.css" rel="stylesheet"/>
 <style>
-  :root{ --accent:#92400e; --accent-soft:#b4530914; --accent-line:#b4530940; --ink:#37352f; --muted:#6b675e; --rule:#ebe9e4; --code-bg:#f6f8f8; --warn:#c2410c; }
-  body{margin:2.2em auto;max-width:900px;padding:0 18px;color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;}
+  :root{ --accent:#7c3aed; --accent-soft:#7c3aed14; --accent-line:#7c3aed40; --ink:#37352f; --muted:#6b675e; --rule:#ebe9e4; --code-bg:#f6f7f9; --warn:#c2410c; }
+  body{margin:2.2em auto;max-width:900px;padding:0 18px;color:var(--ink);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;}
   h2{font-size:1.5rem;font-weight:700;margin:2.2em 0 .2em;letter-spacing:-.01em;padding-top:.5em;border-top:1px solid var(--rule)}
-  h3{font-size:1.13rem;font-weight:700;margin:1.4em 0 .15em}
-  h4{margin:1.2em 0 .2em;font-size:1.02rem}
+  h3{font-size:1.13rem;font-weight:700;margin:1.6em 0 .15em}
+  h3 .cx{font-size:.8rem;font-weight:600;color:var(--muted);margin-left:.4em;white-space:nowrap}
+  p.trick{margin:.2em 0 .4em;color:var(--ink)}
   code:not([class*=language]){background:var(--code-bg);padding:.08em .38em;border-radius:5px;font-size:.88em;font-family:"SF Mono",SFMono-Regular,Consolas,monospace}
-  .nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:1.4em 0 0}
+  .nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:1.4em 0 0}
   .nav a{display:block;padding:9px 12px;border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:7px;color:var(--ink);font-size:.92rem;background:#fff;transition:.12s}
   .nav a b{display:block;font-size:.7rem;color:var(--muted);font-weight:600;letter-spacing:.04em}
   .tldr{font-style:italic;color:var(--accent);font-weight:600;font-size:1.04rem;margin:.1em 0 .7em}
-  pre[class*=language]{border:1px solid var(--rule);border-radius:9px;font-size:.86rem;margin:.9em 0;line-height:1.5}
-  figure{margin:1.2em 0;text-align:center} figure svg{max-width:100%;height:auto}
-  figcaption{color:var(--muted);font-size:.84rem;margin-top:.4em}
+  pre[class*=language]{border:1px solid var(--rule);border-radius:9px;font-size:.86rem;margin:.6em 0 .9em;line-height:1.5;overflow-x:auto}
+  details{margin:.8em 0} details summary{cursor:pointer;font-weight:600}
+  @media (max-width:600px){table{display:block;overflow-x:auto}}
   .qa td.a{filter:blur(4.5px);transition:filter .1s;cursor:pointer} .qa td.a:hover,.qa td.a:active{filter:none}
+  .box.thought{border-left-color:#0d9488;background:#0d94880f}
+  .box.idea{border-left-color:#d97706;background:#f59e0b12}
+  .box.thought ul{margin:.25em 0 0;padding-left:1.1em} .box.thought li{margin:.15em 0}
+  figure.diag .panes{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  figure.diag .pane{flex:1 1 260px;max-width:340px}
+  figure.diag{margin:1em 0;padding:.8em .6em;border:1px solid var(--rule);border-radius:9px;background:#fff}
+  figure.diag svg{display:block;width:100%;height:auto;margin:0 auto}
+  figure.diag figcaption{color:var(--muted);font-size:.86rem;margin-top:.5em;text-align:center}
+  table.must tr.grp td{background:var(--accent-soft);color:var(--accent);font-weight:700;border-top:2px solid var(--accent-line)}
+  table.must tr.grp td a{color:var(--accent)} table.must tr.grp span{color:var(--muted);font-weight:600}
   .pill{display:inline-block;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);border-radius:20px;padding:.05em .6em;font-size:.78rem;font-weight:600;margin:.1em .15em}
-  @media print{.nav{display:none}body{margin:0}}
-  /* collapsible (fold) sections */
-  details.fold{margin:1em 0;border:1px solid var(--rule);border-radius:9px;overflow:hidden}
-  details.fold>summary{cursor:pointer;list-style:none;font-weight:600;color:var(--accent);padding:.55em .85em;background:var(--accent-soft)}
-  details.fold>summary::-webkit-details-marker{display:none}
-  details.fold>summary::before{content:"▸  ";font-weight:700}
-  details.fold[open]>summary{border-bottom:1px solid var(--rule)}
-  details.fold[open]>summary::before{content:"▾  "}
-  details.fold>*:not(summary){margin-left:.9em;margin-right:.9em}
-  details.fold .box{border:0;background:none;padding-left:0;padding-right:0}
+  figure.anim .km-f0{animation:kmF0 9s linear infinite}@keyframes kmF0{0%,16.47%{opacity:1}16.67%,100%{opacity:0}}
+  figure.anim .km-f1{animation:kmF1 9s linear infinite}@keyframes kmF1{0%,16.47%{opacity:0}16.67%,33.13%{opacity:1}33.33%,100%{opacity:0}}
+  figure.anim .km-f2{animation:kmF2 9s linear infinite}@keyframes kmF2{0%,33.13%{opacity:0}33.33%,49.80%{opacity:1}50.0%,100%{opacity:0}}
+  figure.anim .km-f3{animation:kmF3 9s linear infinite}@keyframes kmF3{0%,49.80%{opacity:0}50.0%,66.47%{opacity:1}66.67%,100%{opacity:0}}
+  figure.anim .km-f4{animation:kmF4 9s linear infinite}@keyframes kmF4{0%,66.47%{opacity:0}66.67%,83.13%{opacity:1}83.33%,100%{opacity:0}}
+  figure.anim .km-f5{animation:kmF5 9s linear infinite}@keyframes kmF5{0%,83.13%{opacity:0}83.33%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .kq-f0{animation:kqF0 10s linear infinite}@keyframes kqF0{0%,19.80%{opacity:1}20.0%,100%{opacity:0}}
+  figure.anim .kq-f1{animation:kqF1 10s linear infinite}@keyframes kqF1{0%,19.80%{opacity:0}20.0%,39.80%{opacity:1}40.0%,100%{opacity:0}}
+  figure.anim .kq-f2{animation:kqF2 10s linear infinite}@keyframes kqF2{0%,39.80%{opacity:0}40.0%,59.80%{opacity:1}60.0%,100%{opacity:0}}
+  figure.anim .kq-f3{animation:kqF3 10s linear infinite}@keyframes kqF3{0%,59.80%{opacity:0}60.0%,79.80%{opacity:1}80.0%,100%{opacity:0}}
+  figure.anim .kq-f4{animation:kqF4 10s linear infinite}@keyframes kqF4{0%,79.80%{opacity:0}80.0%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .kd-f0{animation:kdF0 16s linear infinite}@keyframes kdF0{0%,12.30%{opacity:1}12.5%,100%{opacity:0}}
+  figure.anim .kd-f1{animation:kdF1 16s linear infinite}@keyframes kdF1{0%,12.30%{opacity:0}12.5%,24.80%{opacity:1}25.0%,100%{opacity:0}}
+  figure.anim .kd-f2{animation:kdF2 16s linear infinite}@keyframes kdF2{0%,24.80%{opacity:0}25.0%,37.30%{opacity:1}37.5%,100%{opacity:0}}
+  figure.anim .kd-f3{animation:kdF3 16s linear infinite}@keyframes kdF3{0%,37.30%{opacity:0}37.5%,49.80%{opacity:1}50.0%,100%{opacity:0}}
+  figure.anim .kd-f4{animation:kdF4 16s linear infinite}@keyframes kdF4{0%,49.80%{opacity:0}50.0%,62.30%{opacity:1}62.5%,100%{opacity:0}}
+  figure.anim .kd-f5{animation:kdF5 16s linear infinite}@keyframes kdF5{0%,62.30%{opacity:0}62.5%,74.80%{opacity:1}75.0%,100%{opacity:0}}
+  figure.anim .kd-f6{animation:kdF6 16s linear infinite}@keyframes kdF6{0%,74.80%{opacity:0}75.0%,87.30%{opacity:1}87.5%,100%{opacity:0}}
+  figure.anim .kd-f7{animation:kdF7 16s linear infinite}@keyframes kdF7{0%,87.30%{opacity:0}87.5%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .kh-f0{animation:khF0 14s linear infinite}@keyframes khF0{0%,16.47%{opacity:1}16.67%,100%{opacity:0}}
+  figure.anim .kh-f1{animation:khF1 14s linear infinite}@keyframes khF1{0%,16.47%{opacity:0}16.67%,33.13%{opacity:1}33.33%,100%{opacity:0}}
+  figure.anim .kh-f2{animation:khF2 14s linear infinite}@keyframes khF2{0%,33.13%{opacity:0}33.33%,49.80%{opacity:1}50.0%,100%{opacity:0}}
+  figure.anim .kh-f3{animation:khF3 14s linear infinite}@keyframes khF3{0%,49.80%{opacity:0}50.0%,66.47%{opacity:1}66.67%,100%{opacity:0}}
+  figure.anim .kh-f4{animation:khF4 14s linear infinite}@keyframes khF4{0%,66.47%{opacity:0}66.67%,83.13%{opacity:1}83.33%,100%{opacity:0}}
+  figure.anim .kh-f5{animation:khF5 14s linear infinite}@keyframes khF5{0%,83.13%{opacity:0}83.33%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .kg-f0{animation:kgF0 12s linear infinite}@keyframes kgF0{0%,14.09%{opacity:1}14.29%,100%{opacity:0}}
+  figure.anim .kg-f1{animation:kgF1 12s linear infinite}@keyframes kgF1{0%,14.09%{opacity:0}14.29%,28.37%{opacity:1}28.57%,100%{opacity:0}}
+  figure.anim .kg-f2{animation:kgF2 12s linear infinite}@keyframes kgF2{0%,28.37%{opacity:0}28.57%,42.66%{opacity:1}42.86%,100%{opacity:0}}
+  figure.anim .kg-f3{animation:kgF3 12s linear infinite}@keyframes kgF3{0%,42.66%{opacity:0}42.86%,56.94%{opacity:1}57.14%,100%{opacity:0}}
+  figure.anim .kg-f4{animation:kgF4 12s linear infinite}@keyframes kgF4{0%,56.94%{opacity:0}57.14%,71.23%{opacity:1}71.43%,100%{opacity:0}}
+  figure.anim .kg-f5{animation:kgF5 12s linear infinite}@keyframes kgF5{0%,71.23%{opacity:0}71.43%,85.51%{opacity:1}85.71%,100%{opacity:0}}
+  figure.anim .kg-f6{animation:kgF6 12s linear infinite}@keyframes kgF6{0%,85.51%{opacity:0}85.71%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .kz-f0{animation:kzF0 14s linear infinite}@keyframes kzF0{0%,12.30%{opacity:1}12.5%,100%{opacity:0}}
+  figure.anim .kz-f1{animation:kzF1 14s linear infinite}@keyframes kzF1{0%,12.30%{opacity:0}12.5%,24.80%{opacity:1}25.0%,100%{opacity:0}}
+  figure.anim .kz-f2{animation:kzF2 14s linear infinite}@keyframes kzF2{0%,24.80%{opacity:0}25.0%,37.30%{opacity:1}37.5%,100%{opacity:0}}
+  figure.anim .kz-f3{animation:kzF3 14s linear infinite}@keyframes kzF3{0%,37.30%{opacity:0}37.5%,49.80%{opacity:1}50.0%,100%{opacity:0}}
+  figure.anim .kz-f4{animation:kzF4 14s linear infinite}@keyframes kzF4{0%,49.80%{opacity:0}50.0%,62.30%{opacity:1}62.5%,100%{opacity:0}}
+  figure.anim .kz-f5{animation:kzF5 14s linear infinite}@keyframes kzF5{0%,62.30%{opacity:0}62.5%,74.80%{opacity:1}75.0%,100%{opacity:0}}
+  figure.anim .kz-f6{animation:kzF6 14s linear infinite}@keyframes kzF6{0%,74.80%{opacity:0}75.0%,87.30%{opacity:1}87.5%,100%{opacity:0}}
+  figure.anim .kz-f7{animation:kzF7 14s linear infinite}@keyframes kzF7{0%,87.30%{opacity:0}87.5%,99.80%{opacity:1}100%{opacity:1}}
+  @media print{
+    .nav{display:none}
+    body{margin:0;max-width:100%;padding:0;font-size:12px;line-height:1.4}
+    h1.title{font-size:1.6rem}
+    h2{font-size:1.15rem;margin-top:1em;page-break-after:avoid}
+    h3{font-size:1rem;page-break-after:avoid}
+    pre[class*=language]{font-size:.7rem;line-height:1.35}
+    tr,.box,pre,figure.diag{page-break-inside:avoid}
+    .qa td.a{filter:none}
+    details{display:block} details>*{display:block}
+    figure.anim *{animation:none!important}
+    @page{size:A4;margin:8mm}
+  }
 </style>
 <script src="../js/analytics.js" defer></script>
+<script src="../js/sheet-stepper.js" defer></script>
 </head>
-<body>
-
-<h1 class="title">🥞 Stack &amp; Monotonic Stack</h1>
-<p class="sub">A learning sheet — a stack remembers what's <i>unresolved</i> and settles it in reverse. The monotonic variant turns O(n²) "nearest larger/smaller" scans into one pass.</p>
+<body><h1 class="title">🥞 Stack</h1>
+<p class="sub">The night-before sheet: spot "the most recent thing still open", pick the stack shape, write it the way you already wrote it.</p>
 
 <nav class="nav">
-  <a href="#think"><b>01 · MINDSET</b>How to think &amp; invent it</a>
-  <a href="#plan"><b>02 · DECIDE</b>Attack plan &amp; anti-patterns</a>
-  <a href="#recognize"><b>03 · SPOT IT</b>Recognition map</a>
-  <a href="#patterns"><b>04 · CORE</b>The 5 patterns</a>
-  <a href="#complexity"><b>05 · COST</b>Complexity</a>
-  <a href="#pitfalls"><b>06 · BUGS</b>Pitfalls + the test that catches each</a>
-  <a href="#selfcheck"><b>07 · TEST</b>Self-check</a>
+  <a href="#think"><b>00 · THINK</b>Last in, first out</a>
+  <a href="#spot"><b>01 · SPOT IT</b>Signal → shape</a>
+  <a href="#p-match"><b>02 · MATCH</b>Brackets, cancel pairs</a>
+  <a href="#p-design"><b>03 · DESIGN</b>Min stack, queue</a>
+  <a href="#p-mono"><b>04 · MONOTONIC</b>Next greater / smaller</a>
+  <a href="#p-area"><b>05 · AREA</b>Histogram, rectangles</a>
+  <a href="#p-greedy"><b>06 · GREEDY</b>Smallest by removal</a>
+  <a href="#p-parse"><b>07 · PARSE</b>Calculators, decode</a>
+  <a href="#must"><b>08 · MUST-KNOW</b>All 44, one line each</a>
+  <a href="#pitfalls"><b>09 · TRAPS</b>Bugs + the input that shows them</a>
+  <a href="#selfcheck"><b>10 · TEST</b>Self-check</a>
 </nav>
 
+<!-- ───────────────────────── 0 ───────────────────────── -->
+<h2 id="think">🧠 0 · How to think</h2>
+<p class="tldr">"The newest unfinished thing is the first one I need to finish."</p>
+<div class="box idea"><b class="tag">🧩 The idea</b> 🥞 A stack is a pile of plates. You only touch the top. Use one whenever the item you need next is the <b>most recent</b> one that is still waiting: the last open bracket, the last colder day, the last outer expression.</div>
+<figure class="diag"><svg viewBox="0 0 380 194" role="img" aria-label="A stack: push and pop only at the top" style="max-width:513px"><defs><marker id="k0-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="k0-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="k0-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="k0-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="k0-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="190" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">only the top moves · last in, first out</text><path d="M35,38 V154 H91 V38" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="40" y="124" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="63.0" y="140.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="40" y="98" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="63.0" y="114.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">b</text><rect x="40" y="72" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="63.0" y="88.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><text x="98" y="87" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="63.0" y="172" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">st</text><line x1="140" y1="62" x2="104" y2="72" stroke="#16a34a" stroke-width="1.6" marker-end="url(#k0-16a34a)"/><text x="150" y="58" font-size="12" fill="#16a34a" text-anchor="start" font-weight="700">push(x) → st.push(x)</text><line x1="104" y1="92" x2="140" y2="102" stroke="#dc2626" stroke-width="1.6" marker-end="url(#k0-dc2626)"/><text x="150" y="108" font-size="12" fill="#dc2626" text-anchor="start" font-weight="700">pop() → st.pop()!</text><text x="150" y="134" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="700">peek → st[st.length − 1]</text><text x="190" y="184" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">each item: pushed once, popped once → O(n) total</text></svg><figcaption>In TypeScript a plain array is the stack: <code>push</code>, <code>pop()!</code> and <code>st[st.length - 1]</code> are all O(1).</figcaption></figure>
+<div class="box key"><b class="tag">Before coding, answer 3 things</b> <b>1.</b> What goes on the stack? (a char, an <b>index</b>, a pair like <code>[val, min]</code>) <b>2.</b> When do I pop? That's your <code>while</code> or <code>if</code>. <b>3.</b> What do I learn when I pop? (a match, an answer, a width)</div>
+<div class="box key"><b class="tag">🔑 Why the while doesn't make it O(n²)</b> Every item is pushed once and popped at most once. Over the whole run the inner <code>while</code> pops at most n times in total, so the loop is O(n).</div>
+
 <!-- ───────────────────────── 1 ───────────────────────── -->
-<h2 id="think">🧠 1 · How to think (and invent it)</h2>
-
-<p><b>The plain idea:</b> a stack is "things I've seen but can't finish yet," resolved <b>last-in-first-out</b>. Openers wait for closers; a sub-expression waits until its <code>]</code>; the call stack waits for each return.</p>
-
-<p><b>The powerful idea — the monotonic stack:</b> keep the stack <b>sorted</b> (always increasing, or always decreasing). When a newcomer would break that order, <b>pop</b> the elements it dominates and resolve each one against the newcomer. Because every element is pushed once and popped once, an apparently nested loop is actually <code>O(n)</code>.</p>
-
-<figure>
-<svg viewBox="0 0 620 175" role="img" aria-label="Monotonic decreasing stack popping smaller elements">
-  <g font-size="13" text-anchor="middle">
-    <g transform="translate(60,30)">
-      <text x="40" y="-8" fill="#6b675e" font-size="11">decreasing stack (top = smallest)</text>
-      <rect x="0" y="0"   width="80" height="30" fill="#b4530918" stroke="#b45309" rx="5"/><text x="40" y="20">75</text>
-      <rect x="0" y="34"  width="80" height="30" fill="#b4530918" stroke="#b45309" rx="5"/><text x="40" y="54">71</text>
-      <rect x="0" y="68"  width="80" height="30" fill="#c2410c22" stroke="#c2410c" rx="5"/><text x="40" y="88">69</text>
-      <text x="100" y="20" text-anchor="start" fill="#6b675e" font-size="11">← bottom (kept)</text>
-      <text x="100" y="83" text-anchor="start" fill="#c2410c" font-size="11">← these pop: smaller than 72</text>
-    </g>
-    <g transform="translate(360,55)">
-      <rect x="0" y="0" width="60" height="34" fill="#16a34a22" stroke="#16a34a" rx="6"/><text x="30" y="22" fill="#37352f" font-weight="700">72</text>
-      <text x="30" y="-8" fill="#16a34a" font-size="11">newcomer</text>
-      <path d="M-30 17 H-6" stroke="#16a34a" stroke-width="2" marker-end="url(#a)"/>
-      <text x="120" y="6" text-anchor="start" fill="#6b675e" font-size="11">72 &gt; 69 → pop, resolve 69</text>
-      <text x="120" y="26" text-anchor="start" fill="#6b675e" font-size="11">72 &gt; 71 → pop, resolve 71</text>
-      <text x="120" y="46" text-anchor="start" fill="#6b675e" font-size="11">72 &lt; 75 → stop, push 72</text>
-    </g>
-  </g>
-  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 z" fill="#16a34a"/></marker></defs>
-</svg>
-<figcaption>The newcomer is the answer ("next greater") for everything smaller it pops. Push-once, pop-once ⇒ linear.</figcaption>
-</figure>
-
-<div class="box key"><b class="tag">Mental checklist (monotonic)</b> <b>(1)</b> increasing or decreasing stack? <b>(2)</b> pop on <code>&lt;</code> or <code>&lt;=</code> (how to treat ties)? <b>(3)</b> store <b>indices</b> (if you need distance/width) or values? <b>(4)</b> what do you compute <i>at the moment of popping</i> — that pop is when an element's answer becomes known.</div>
-
-<h3>Watch it get invented — Daily Temperatures</h3>
-<p>For each day, how many days until a warmer one? <code>temps = [73,74,75,71,69,72,76,73]</code>.</p>
-<ol>
-<li><b>Start brute.</b> For each <code>i</code>, scan right for the first warmer day → <code>O(n²)</code>, re-scanning the same cold stretch over and over.</li>
-<li><b>Spot the waste.</b> Keep a stack of days <i>still waiting</i> for a warmer one — naturally in <b>decreasing</b> temperature. A warm newcomer resolves <i>all</i> the colder days on top at once, and a day is resolved exactly once.</li>
-<li><b>The leap.</b> Decreasing stack of <b>indices</b>. While <code>temps[top] &lt; temps[i]</code>: pop, set <code>ans[top] = i − top</code>. Then push <code>i</code>.</li>
-<li><b>Payoff.</b> Each index pushed once, popped once ⇒ <code>O(n)</code>.</li>
-</ol>
+<h2 id="spot">🧭 1 · Spot it</h2>
+<p>Look for <b>nesting</b> or <b>"the next / previous one that is bigger or smaller"</b>. Then match the rest:</p>
 <table>
-<tr><th>i</th><th>temp</th><th>pops (resolve)</th><th>stack (indices) after</th></tr>
-<tr><td>2</td><td>75</td><td>pop 1 → ans[1]=1</td><td>[2]</td></tr>
-<tr><td>5</td><td>72</td><td>pop 4 (ans=1), pop 3 (ans=2)</td><td>[2, 5]</td></tr>
-<tr><td>6</td><td>76</td><td>pop 5 (ans=1), pop 2 (ans=4)</td><td>[6]</td></tr>
+<tr><th>The problem says…</th><th>Shape</th><th>The stack holds…</th></tr>
+<tr><td>valid / balanced brackets, remove adjacent pairs, backspace, collide, simplify a path</td><td><a href="#p-match">🧩 Match &amp; cancel</a></td><td>openers still waiting for a partner · 🥞 plates: you can only take the one you put down last</td></tr>
+<tr><td>getMin in O(1), queue using stacks, design a stack with an extra feature</td><td><a href="#p-design">🏗️ Design a stack</a></td><td>each value plus extra info (the min so far) · 🏷️ every plate carries a sticky note with the smallest below it</td></tr>
+<tr><td>next greater / warmer / smaller, how many days until, stock span, people visible</td><td><a href="#p-mono">📉 Monotonic stack</a></td><td>indices still waiting for an answer, values in order · 🧍 short people waiting for someone taller to show up</td></tr>
+<tr><td>largest rectangle, area of bars, sum of subarray minimums</td><td><a href="#p-area">📐 Rectangles &amp; contribution</a></td><td>bar indices, heights increasing; a pop means that bar's right edge is found · 🧱 each brick stretches until a shorter one stops it</td></tr>
+<tr><td>smallest number after removing k digits, smallest string with each letter once</td><td><a href="#p-greedy">✂️ Smallest by removal</a></td><td>the answer so far, kept increasing · ✂️ cut a bigger digit while you still have cuts</td></tr>
+<tr><td>evaluate an expression, calculator, decode <code>k[...]</code>, nested function logs</td><td><a href="#p-parse">🧮 Parse &amp; evaluate</a></td><td>the outer work saved at each <code>(</code> or <code>[</code> · 📌 a bookmark: save your place, go inside, come back</td></tr>
 </table>
-<p class="hint">Answer: <code>[1,1,4,2,1,1,0,0]</code>. Days never resolved (no warmer ahead) keep their default 0.</p>
+
+<div class="box warn"><b class="tag">⚠️ Wrong tool when…</b> you need the <b>oldest</b> item first (that's a queue: BFS with a head index) · you need max / min of a <b>sliding window</b> (a deque: <a href="sliding-window.html#p-deque">Sliding Window §6</a>) · the "stack" only ever holds one kind of item (a counter is enough, see 921).</div>
+
+<div class="box iv"><b class="tag">🎤 Say this before coding</b> "Each day waits on the stack until a warmer day arrives. When it does, it pops every colder day and writes their answer. Each index is pushed once and popped once, so it's O(n) time and O(n) space."</div>
 
 <!-- ───────────────────────── 2 ───────────────────────── -->
-<h2 id="plan">🎯 2 · Attack plan</h2>
-<table>
-<tr><th>Ask</th><th>If yes →</th><th>Pattern</th></tr>
-<tr><td><b>Nesting/matching</b> — brackets, balanced, undo?</td><td>push openers, pop on closers</td><td><b><a href="#p-match">Matching</a></b> (§4.1)</td></tr>
-<tr><td>Need to <b>resume context</b> after a sub-part (multipliers, expressions)?</td><td>stack of partial state</td><td><b><a href="#p-parse">Parse / evaluate</a></b> (§4.2)</td></tr>
-<tr><td>For each element, the <b>nearest larger/smaller</b> on one side?</td><td>monotonic stack</td><td><b><a href="#p-mono">Monotonic · next</a></b> (§4.3)</td></tr>
-<tr><td><b>Span/area</b> bounded by nearest smaller/larger (histogram, rain)?</td><td>monotonic + width math</td><td><b><a href="#p-area">Monotonic · area</a></b> (§4.4)</td></tr>
-<tr><td>Greedily <b>build</b> an optimal sequence, dropping earlier worse picks?</td><td>monotonic greedy</td><td><b><a href="#p-greedy">Monotonic · greedy</a></b> (§4.5)</td></tr>
+<h2 id="p-match">🧩 2 · Match &amp; cancel</h2>
+<p class="tldr">"Push what's open. When its partner comes, check the top and pop."</p>
+<figure class="diag anim"><svg viewBox="0 0 380 206" role="img" aria-label="Animation: opens are pushed, each close must match the top and pops it" style="max-width:513px"><defs><marker id="km-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="km-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="km-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="km-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="km-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="180" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">20 · "([]{})"</text><g class="km-f0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">(</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">{</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">}</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">)</text><path d="M37,70 l-6,10 h12 z" fill="#16a34a"/><path d="M285,74 V164 H341 V74" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="290" y="134" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="313.0" y="150.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">(</text><text x="348" y="149" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="180" y="196" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">open → push</text></g><g class="km-f1" opacity="0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">(</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">{</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">}</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">)</text><path d="M77,70 l-6,10 h12 z" fill="#16a34a"/><path d="M285,74 V164 H341 V74" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="290" y="134" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="313.0" y="150.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">(</text><rect x="290" y="108" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="313.0" y="124.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">[</text><text x="348" y="123" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="180" y="196" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">open → push</text></g><g class="km-f2" opacity="0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">(</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">{</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">}</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">)</text><path d="M117,70 l-6,10 h12 z" fill="#16a34a"/><path d="M285,74 V164 H341 V74" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="290" y="134" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="313.0" y="150.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">(</text><text x="348" y="149" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="180" y="196" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">] matches [ → pop ✓</text></g><g class="km-f3" opacity="0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">(</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">{</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">}</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">)</text><path d="M157,70 l-6,10 h12 z" fill="#16a34a"/><path d="M285,74 V164 H341 V74" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="290" y="134" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="313.0" y="150.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">(</text><rect x="290" y="108" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="313.0" y="124.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">{</text><text x="348" y="123" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="180" y="196" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">open → push</text></g><g class="km-f4" opacity="0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">(</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">{</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">}</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">)</text><path d="M197,70 l-6,10 h12 z" fill="#16a34a"/><path d="M285,74 V164 H341 V74" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="290" y="134" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="313.0" y="150.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">(</text><text x="348" y="149" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="180" y="196" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">} matches { → pop ✓</text></g><g class="km-f5" opacity="0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">(</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">{</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">}</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">)</text><path d="M237,70 l-6,10 h12 z" fill="#16a34a"/><path d="M285,74 V164 H341 V74" fill="none" stroke="#94a3b8" stroke-width="2"/><text x="180" y="196" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">) matches ( → pop ✓ · empty → true ✅</text></g></svg><figcaption>▶ Each close bracket must match the top. A mismatch or an empty stack means false; leftovers at the end mean false too.</figcaption></figure>
+
+<h3>20 · Valid Parentheses (the template) <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Push openers. A closer pops the top and must be its pair. The stack must end empty.</p>
+<pre class="language-tsx"><code class="language-tsx">function isValid(s: string): boolean {
+    const st: string[] = [];
+
+    for(const ch of s) {
+        if(ch === '(' || ch === '{' || ch === '[') {
+            st.push(ch);
+        } else {
+            if(st.length === 0) return false;
+            const top = st.pop();
+            if((ch === ')' &amp;&amp; top !== '(') || (ch === '}' &amp;&amp; top !== '{') || (ch === ']' &amp;&amp; top !== '[')) return false;
+        }
+    }
+
+    if(st.length !== 0) return false;
+
+    return true;
+};</code></pre>
+
+<h3>1047 · Remove All Adjacent Duplicates In String <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 The stack is the answer being built. Top equals the new char → they cancel. 2390 is the same loop where <code>*</code> pops.</p>
+<pre class="language-tsx"><code class="language-tsx">
+// 📦 SC:
+// - stack: O(n) worst case (no duplicates)
+// ⇒ Final SC = O(n)
+
+function removeDuplicates(s: string): string {
+    const stack: string[] = [];
+
+    for (const ch of s) {
+        if (stack.length &gt; 0 &amp;&amp; stack[stack.length - 1] === ch) {
+            stack.pop(); // cancels with the previous char
+        } else {
+            stack.push(ch);
+        }
+    }
+
+    return stack.join('');
+}</code></pre>
+
+<h3>71 · Simplify Path <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Split on <code>/</code>. Skip <code>""</code> and <code>.</code>, <code>..</code> goes up one folder (pop), any other name goes down (push).</p>
+<pre class="language-tsx"><code class="language-tsx">function simplifyPath(path: string): string {
+    const st: string[] = [];
+    const directories = path.split('/');
+
+    for(let i = 0; i &lt; directories.length; i++) {
+        const dir = directories[i];
+
+        if(dir === '' || dir === '.') continue;
+
+        if(dir === '..') {
+            if(st.length &gt; 0) {
+                st.pop();
+            }
+
+            continue;
+        }
+
+        st.push(dir);
+    }
+
+    return '/' + st.join('/');
+};</code></pre>
+
+<h3>735 · Asteroid Collision <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Only a right-mover on top meeting a left-mover collides. Pop smaller ones; equal → both gone; bigger on top → the new one is gone.</p>
+<pre class="language-tsx"><code class="language-tsx">function asteroidCollision(ast: number[]): number[] {
+    const n = ast.length;
+    const st: number[] = [];
+
+    for(let i = 0; i &lt; n; i++) {
+        const num = ast[i];
+        let destroyed = false;
+
+        // collision only happens when right moving meets left moving
+        while(st.length &gt; 0 &amp;&amp; st[st.length - 1] &gt; 0 &amp;&amp; num &lt; 0) {
+            const prev = st[st.length - 1];
+
+            if(prev &lt; Math.abs(num)) {
+                // previous asteriod is destroyed
+                st.pop();
+            } else if(prev === Math.abs(num)) {
+                destroyed = true;
+                st.pop();
+                break;
+            } else {
+                destroyed = true;
+                break;
+            }
+        }
+
+        if(!destroyed) {
+            st.push(num);
+        }
+    }
+
+    return st;
+};</code></pre>
+<table class="step">
+<tr><th>num ([5,10,−5])</th><th>top &gt; 0 and num &lt; 0?</th><th>what happens</th><th>stack</th></tr>
+<tr><td>5</td><td>–</td><td>push</td><td>[5]</td></tr>
+<tr><td>10</td><td>–</td><td>push</td><td>[5, 10]</td></tr>
+<tr><td>−5</td><td>10 vs 5</td><td>10 is bigger → −5 is destroyed</td><td><b>[5, 10]</b> ✅</td></tr>
 </table>
 
-<div class="box warn"><b class="tag">When a stack is the WRONG tool</b>
-<b>·</b> You need <b>random / middle access</b> — a stack only sees the top.<br/>
-<b>·</b> The "resolve order" isn't LIFO and isn't "nearest on one side" — you may want a queue, heap, or two pointers.<br/>
-<b>·</b> You're tempted to pop based on a non-monotonic rule (pop, then a later element should have un-popped it) — the push-once/pop-once guarantee breaks, and so does <code>O(n)</code>.</div>
+<h3>32 · Longest Valid Parentheses <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Push indices, seeded with <code>-1</code>. The top is always "just before" the current valid run, so length = <code>i - top</code>. An unmatched <code>)</code> empties the stack and becomes the new base.</p>
+<pre class="language-tsx"><code class="language-tsx">function longestValidParentheses(s: string): number {
+    const stack: number[] = [-1]; // sentinel: index just before the current valid window
+    let ans = 0;
+
+    for (let i = 0; i &lt; s.length; i++) {
+        if (s[i] === '(') {
+            stack.push(i);
+        } else {
+            stack.pop();
+            if (stack.length === 0) {
+                stack.push(i); // unmatched ')': becomes the new sentinel
+            } else {
+                ans = Math.max(ans, i - stack[stack.length - 1]);
+            }
+        }
+    }
+    return ans;
+}</code></pre>
+<table class="step">
+<tr><th>i (")()())")</th><th>char</th><th>stack after</th><th>length</th></tr>
+<tr><td>0</td><td>)</td><td>pop −1 → empty → push 0</td><td>–</td></tr>
+<tr><td>1</td><td>(</td><td>[0, 1]</td><td>–</td></tr>
+<tr><td>2</td><td>)</td><td>[0]</td><td>2 − 0 = 2</td></tr>
+<tr><td>3</td><td>(</td><td>[0, 3]</td><td>–</td></tr>
+<tr><td>4</td><td>)</td><td>[0]</td><td>4 − 0 = <b>4</b></td></tr>
+<tr><td>5</td><td>)</td><td>pop 0 → empty → push 5</td><td>best <b>4</b> ✅</td></tr>
+</table>
+<p class="hint">📝 This is the stack version you left commented out. Your active accepted 32 is a two-pass counter (left to right, then right to left): O(1) space, but harder to explain under pressure.</p>
+
+<h3>🔢 When the stack only holds one kind of thing, count instead</h3>
+<figure class="diag"><svg viewBox="0 0 340 146" role="img" aria-label="When every item on the stack is the same, a counter replaces the stack" style="max-width:459px"><defs><marker id="kc-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="kc-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="kc-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="kc-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="kc-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="170" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">921 · "())(" · the stack only holds "(", so count them</text><rect x="60" y="30" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="79.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">(</text><text x="79" y="84" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text><text x="79" y="106" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">0</text><rect x="104" y="30" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="123.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">)</text><text x="123" y="84" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">0</text><text x="123" y="106" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">0</text><rect x="148" y="30" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="167.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">)</text><text x="167" y="84" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">0</text><text x="167" y="106" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">1</text><rect x="192" y="30" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="211.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">(</text><text x="211" y="84" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">1</text><text x="211" y="106" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">1</text><text x="20" y="84" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">open</text><text x="20" y="106" font-size="11" fill="#dc2626" text-anchor="start" font-weight="600">add</text><text x="170" y="136" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">answer = add + open = 1 + 1 = 2</text></svg><figcaption>Every item on the stack would be <code>(</code>, so its size is all you need.</figcaption></figure>
+
+<h3>921 · Minimum Add to Make Parentheses Valid <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 <code>open</code> = unmatched <code>(</code> so far. A <code>)</code> with nothing open needs one add. Answer = add + open.</p>
+<pre class="language-tsx"><code class="language-tsx">function minAddToMakeValid(s: string): number {
+    let open = 0, add = 0;
+    for (const c of s) {
+        if (c === '(') {
+            open++;
+        } else {
+            if (open &gt; 0) {
+                open--;
+            } else {
+                add++;
+            }
+        }
+    }
+    return add + open;
+};</code></pre>
+
+<h3>678 · Valid Parenthesis String <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Two index stacks. A <code>)</code> uses an open bracket first, then a star. At the end every leftover <code>(</code> needs a star <b>after</b> it, so compare indices.</p>
+<pre class="language-tsx"><code class="language-tsx">function checkValidString(s: string): boolean {
+    const openStack = []; // to track open brackets
+    const starIdx = []; // track * index
+    for (let i = 0; i &lt; s.length; i++) {
+        if (s[i] === ')') {
+            if (openStack.pop() === undefined) {
+                if (starIdx.pop() === undefined) return false;
+            }
+        } else if (s[i] === '(') {
+            openStack.push(i);
+        } else {
+            starIdx.push(i);
+        }
+    }
+
+    // For left open brackets
+    if (openStack.length &gt; starIdx.length) return false;
+    while (openStack.length) {
+        if (openStack.pop() &gt; starIdx.pop()) return false;
+    }
+    return true;
+};</code></pre>
+
+<h3>856 · Score of Parentheses <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 Only the innermost <code>()</code> scores. Each one is worth 2^depth, where depth is how many pairs wrap it.</p>
+<pre class="language-tsx"><code class="language-tsx">function scoreOfParentheses(s: string): number {
+    let score = 0, depth = 0;
+    for (let i = 0; i &lt; s.length; ++i) {
+        if (s[i] === '(') {
+            ++depth;
+        } else {
+            --depth;
+            if (s[i - 1] === '(') {
+                score += 1 &lt;&lt; depth;
+            }
+        }
+    }
+    return score;
+};</code></pre>
 
 <!-- ───────────────────────── 3 ───────────────────────── -->
-<h2 id="recognize">🔎 3 · Recognition map</h2>
-<table>
-<tr><th>Words in the prompt</th><th>Reach for</th></tr>
-<tr><td>"valid/balanced parentheses", "matching brackets", "nested", "undo"</td><td><a href="#p-match">Matching §4.1</a></td></tr>
-<tr><td>"decode string", "basic calculator", "evaluate expression / RPN", "simplify path"</td><td><a href="#p-parse">Parse §4.2</a></td></tr>
-<tr><td>"next greater / smaller element", "days until warmer", "stock span"</td><td><a href="#p-mono">Monotonic next §4.3</a></td></tr>
-<tr><td>"largest rectangle", "maximal area", "trapping rain water"</td><td><a href="#p-area">Monotonic area §4.4</a></td></tr>
-<tr><td>"remove k digits", "smallest/largest subsequence", "remove duplicate letters"</td><td><a href="#p-greedy">Monotonic greedy §4.5</a></td></tr>
-</table>
+<h2 id="p-design">🏗️ 3 · Design a stack</h2>
+<p class="tldr">"Store the extra answer next to each item, so pop never has to search."</p>
+
+<h3>155 · Min Stack <span class="cx">⏱️ O(1) each · 📦 O(n)</span></h3>
+<figure class="diag"><svg viewBox="0 0 340 164" role="img" aria-label="Min stack: every entry remembers the minimum at the time it was pushed" style="max-width:459px"><defs><marker id="k1-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="k1-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="k1-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="k1-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="k1-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="170" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">155 · each entry stores [value, min so far]</text><path d="M35,44 V134 H123 V44" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="40" y="104" width="78" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="79.0" y="120.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">−2 | −2</text><rect x="40" y="78" width="78" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="79.0" y="94.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">0 | −2</text><rect x="40" y="52" width="78" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="79.0" y="68.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">−3 | −3</text><text x="130" y="67" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="170" y="62" font-size="12" fill="#7c3aed" text-anchor="start" font-weight="700">getMin() = top[1] = −3</text><text x="170" y="86" font-size="12" fill="#dc2626" text-anchor="start" font-weight="700">pop() → top is [0, −2]</text><text x="170" y="110" font-size="12" fill="#16a34a" text-anchor="start" font-weight="700">getMin() = −2, no search</text><text x="170" y="154" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">push 0, push −2, push −3 (bottom → top)</text></svg><figcaption>Popping an entry also drops its min, so the next entry's min is already right.</figcaption></figure>
+<pre class="language-tsx"><code class="language-tsx">class MinStack {
+    st: number[][];
+    constructor() {
+        this.st = [];
+    }
+
+    push(val: number): void {
+        const min = this.st.length === 0 ? val: Math.min(val, this.st[this.st.length - 1][1]);
+        this.st.push([val, min]);
+    }
+
+    pop(): void {
+        this.st.pop();
+    }
+
+    top(): number {
+        return this.st[this.st.length - 1][0];
+    }
+
+    getMin(): number {
+        return this.st[this.st.length - 1][1];
+    }
+}</code></pre>
+
+<h3>232 · Implement Queue using Stacks <span class="cx">⏱️ O(1) amortized · 📦 O(n)</span></h3>
+<figure class="diag anim"><svg viewBox="0 0 380 210" role="img" aria-label="Animation: queue from two stacks; pour only when the out stack is empty" style="max-width:513px"><defs><marker id="kq-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="kq-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="kq-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="kq-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="kq-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="180" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">232 · each item is poured at most once</text><g class="kq-f0"><path d="M55,64 V154 H111 V64" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="60" y="124" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="83.0" y="140.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="60" y="98" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="83.0" y="114.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="60" y="72" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="83.0" y="88.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="118" y="87" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="83.0" y="172" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">st1 · in</text><path d="M215,64 V154 H271 V64" fill="none" stroke="#94a3b8" stroke-width="2"/><text x="243.0" y="172" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">st2 · out</text><text x="180" y="200" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">push 1, 2, 3 → all land in st1</text></g><g class="kq-f1" opacity="0"><path d="M55,64 V154 H111 V64" fill="none" stroke="#94a3b8" stroke-width="2"/><text x="83.0" y="172" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">st1 · in</text><path d="M215,64 V154 H271 V64" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="220" y="124" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="243.0" y="140.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="220" y="98" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="243.0" y="114.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="220" y="72" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="243.0" y="88.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">1</text><text x="278" y="87" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="243.0" y="172" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">st2 · out</text><text x="180" y="200" font-size="12" fill="#d97706" text-anchor="middle" font-weight="700">pop(): st2 empty → pour st1 into st2</text></g><g class="kq-f2" opacity="0"><path d="M55,64 V154 H111 V64" fill="none" stroke="#94a3b8" stroke-width="2"/><text x="83.0" y="172" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">st1 · in</text><path d="M215,64 V154 H271 V64" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="220" y="124" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="243.0" y="140.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="220" y="98" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="243.0" y="114.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">2</text><text x="278" y="113" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="243.0" y="172" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">st2 · out</text><text x="180" y="200" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">pop() → 1 (oldest) ✅</text></g><g class="kq-f3" opacity="0"><path d="M55,64 V154 H111 V64" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="60" y="124" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="83.0" y="140.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">4</text><text x="118" y="139" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="83.0" y="172" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">st1 · in</text><path d="M215,64 V154 H271 V64" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="220" y="124" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="243.0" y="140.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="220" y="98" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="243.0" y="114.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">2</text><text x="278" y="113" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="243.0" y="172" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">st2 · out</text><text x="180" y="200" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">push 4 → st1 · st2 untouched</text></g><g class="kq-f4" opacity="0"><path d="M55,64 V154 H111 V64" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="60" y="124" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="83.0" y="140.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">4</text><text x="118" y="139" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="83.0" y="172" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">st1 · in</text><path d="M215,64 V154 H271 V64" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="220" y="124" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="243.0" y="140.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="278" y="139" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="243.0" y="172" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">st2 · out</text><text x="180" y="200" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">pop() → 2, no pour (st2 not empty)</text></g></svg><figcaption>▶ st2 holds the oldest item on top. Pour from st1 only when st2 runs out, and never pour back.</figcaption></figure>
+<div class="box idea"><b class="tag">🧑‍🏫 Principal's tip</b> Your accepted code poured st1 into st2 and back again on every pop and peek, which is O(n) per call. Interviewers ask for amortized O(1). The fix keeps your st1 / st2 names:</div>
+<pre class="language-tsx"><code class="language-tsx">// ❌ before (inside pop and peek)
+while(this.st1.length &gt; 0) { this.st2.push(this.st1.pop()); }
+const ans = this.st2.pop();
+while(this.st2.length &gt; 0) { this.st1.push(this.st2.pop()); } // pours everything back
+
+// ✅ after: one helper, called by pop and peek
+private move(): void {
+    if(this.st2.length &gt; 0) return; // ✏️ st2 still has the oldest items
+    while(this.st1.length &gt; 0) { this.st2.push(this.st1.pop()!); }
+}</code></pre>
+<pre class="language-tsx"><code class="language-tsx">class MyQueue {
+    st1: number[]; // in: every push lands here
+    st2: number[]; // out: the oldest item sits on top
+    constructor() {
+        this.st1 = [];
+        this.st2 = [];
+    }
+
+    push(x: number): void {
+        this.st1.push(x);
+    }
+
+    // ✏️ pour st1 → st2 only when st2 is empty, and never pour back
+    private move(): void {
+        if(this.st2.length &gt; 0) return;
+
+        while(this.st1.length &gt; 0) {
+            const val = this.st1.pop()!;
+            this.st2.push(val);
+        }
+    }
+
+    pop(): number {
+        this.move();
+        return this.st2.pop()!;
+    }
+
+    peek(): number {
+        this.move();
+        return this.st2[this.st2.length - 1];
+    }
+
+    empty(): boolean {
+        return this.st1.length === 0 &amp;&amp; this.st2.length === 0;
+    }
+}</code></pre>
+<p class="hint">✏️ <code>empty()</code> now checks both stacks, because items can live in either one.</p>
 
 <!-- ───────────────────────── 4 ───────────────────────── -->
-<h2 id="patterns">🧩 4 · The five core patterns</h2>
-<p class="hint">§4.3–4.5 are the monotonic family — same engine (push-once/pop-once), different "what you compute on pop." Each pattern: a one-liner, a 🔑 invariant, a template, and a 🎤 interview lens.</p>
+<h2 id="p-mono">📉 4 · Monotonic stack: next greater / smaller</h2>
+<p class="tldr">"Items wait on the stack for their answer. The new item answers everyone it beats, then waits too."</p>
+<figure class="diag anim"><svg viewBox="0 0 360 280" role="img" aria-label="Animation: each warmer day pops the colder days waiting on the stack and writes their answers" style="max-width:486px"><defs><marker id="kd-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="kd-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="kd-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="kd-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="kd-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="180" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">739 · stack keeps waiting days, temps decreasing</text><text x="10" y="222" font-size="10" fill="#6b675e" text-anchor="start" font-weight="600">res</text><g class="kd-f0"><rect x="24" y="69" width="32" height="81" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="40" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="40" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="64" y="60" width="32" height="90" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="80" y="56" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">74</text><text x="80" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="104" y="51" width="32" height="99" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="120" y="47" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">75</text><text x="120" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="144" y="87" width="32" height="63" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="160" y="83" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">71</text><text x="160" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="184" y="105" width="32" height="45" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="200" y="101" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">69</text><text x="200" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="224" y="78" width="32" height="72" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="240" y="74" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">72</text><text x="240" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="264" y="42" width="32" height="108" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="280" y="38" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">76</text><text x="280" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="304" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="320" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="320" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><text x="180" y="248" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">73 arrives → nothing smaller on top, push</text></g><g class="kd-f1" opacity="0"><rect x="24" y="69" width="32" height="81" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="40" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="40" y="222" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">1</text><rect x="64" y="60" width="32" height="90" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="80" y="56" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">74</text><text x="80" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="104" y="51" width="32" height="99" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="120" y="47" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">75</text><text x="120" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="144" y="87" width="32" height="63" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="160" y="83" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">71</text><text x="160" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="184" y="105" width="32" height="45" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="200" y="101" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">69</text><text x="200" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="224" y="78" width="32" height="72" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="240" y="74" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">72</text><text x="240" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="264" y="42" width="32" height="108" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="280" y="38" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">76</text><text x="280" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="304" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="320" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="320" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><path d="M40,158 Q60.0,196 80,158" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/><text x="180" y="248" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">74 arrives → pops 73 (answer = i − index)</text></g><g class="kd-f2" opacity="0"><rect x="24" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="40" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="40" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="64" y="60" width="32" height="90" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="80" y="56" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">74</text><text x="80" y="222" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">1</text><rect x="104" y="51" width="32" height="99" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="120" y="47" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">75</text><text x="120" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="144" y="87" width="32" height="63" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="160" y="83" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">71</text><text x="160" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="184" y="105" width="32" height="45" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="200" y="101" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">69</text><text x="200" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="224" y="78" width="32" height="72" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="240" y="74" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">72</text><text x="240" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="264" y="42" width="32" height="108" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="280" y="38" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">76</text><text x="280" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="304" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="320" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="320" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><path d="M80,158 Q100.0,196 120,158" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/><text x="180" y="248" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">75 arrives → pops 74 (answer = i − index)</text></g><g class="kd-f3" opacity="0"><rect x="24" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="40" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="40" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="64" y="60" width="32" height="90" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="80" y="56" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">74</text><text x="80" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="104" y="51" width="32" height="99" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="120" y="47" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">75</text><text x="120" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="144" y="87" width="32" height="63" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="160" y="83" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">71</text><text x="160" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="184" y="105" width="32" height="45" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="200" y="101" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">69</text><text x="200" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="224" y="78" width="32" height="72" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="240" y="74" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">72</text><text x="240" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="264" y="42" width="32" height="108" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="280" y="38" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">76</text><text x="280" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="304" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="320" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="320" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><text x="180" y="248" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">71 arrives → nothing smaller on top, push</text></g><g class="kd-f4" opacity="0"><rect x="24" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="40" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="40" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="64" y="60" width="32" height="90" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="80" y="56" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">74</text><text x="80" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="104" y="51" width="32" height="99" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="120" y="47" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">75</text><text x="120" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="144" y="87" width="32" height="63" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="160" y="83" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">71</text><text x="160" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="184" y="105" width="32" height="45" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="200" y="101" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">69</text><text x="200" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="224" y="78" width="32" height="72" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="240" y="74" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">72</text><text x="240" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="264" y="42" width="32" height="108" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="280" y="38" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">76</text><text x="280" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="304" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="320" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="320" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><text x="180" y="248" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">69 arrives → nothing smaller on top, push</text></g><g class="kd-f5" opacity="0"><rect x="24" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="40" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="40" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="64" y="60" width="32" height="90" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="80" y="56" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">74</text><text x="80" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="104" y="51" width="32" height="99" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="120" y="47" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">75</text><text x="120" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="144" y="87" width="32" height="63" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="160" y="83" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">71</text><text x="160" y="222" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">2</text><rect x="184" y="105" width="32" height="45" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="200" y="101" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">69</text><text x="200" y="222" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">1</text><rect x="224" y="78" width="32" height="72" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="240" y="74" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">72</text><text x="240" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="264" y="42" width="32" height="108" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="280" y="38" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">76</text><text x="280" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="304" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="320" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="320" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><path d="M200,158 Q220.0,196 240,158" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M160,158 Q200.0,196 240,158" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/><text x="180" y="248" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">72 arrives → pops 69, 71 (answer = i − index)</text></g><g class="kd-f6" opacity="0"><rect x="24" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="40" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="40" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="64" y="60" width="32" height="90" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="80" y="56" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">74</text><text x="80" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="104" y="51" width="32" height="99" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="120" y="47" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">75</text><text x="120" y="222" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">4</text><rect x="144" y="87" width="32" height="63" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="160" y="83" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">71</text><text x="160" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="184" y="105" width="32" height="45" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="200" y="101" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">69</text><text x="200" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="224" y="78" width="32" height="72" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="240" y="74" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">72</text><text x="240" y="222" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">1</text><rect x="264" y="42" width="32" height="108" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="280" y="38" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">76</text><text x="280" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="304" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="320" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="320" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><path d="M240,158 Q260.0,196 280,158" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M120,158 Q200.0,196 280,158" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/><text x="180" y="248" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">76 arrives → pops 72, 75 (answer = i − index)</text></g><g class="kd-f7" opacity="0"><rect x="24" y="69" width="32" height="81" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="40" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="40" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="64" y="60" width="32" height="90" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="80" y="56" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">74</text><text x="80" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="104" y="51" width="32" height="99" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="120" y="47" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">75</text><text x="120" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">4</text><rect x="144" y="87" width="32" height="63" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="160" y="83" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">71</text><text x="160" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="184" y="105" width="32" height="45" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="200" y="101" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">69</text><text x="200" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="224" y="78" width="32" height="72" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><text x="240" y="74" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">72</text><text x="240" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="264" y="42" width="32" height="108" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="280" y="38" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">76</text><text x="280" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="304" y="69" width="32" height="81" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="320" y="65" font-size="11" fill="#37352f" text-anchor="middle" font-weight="600">73</text><text x="320" y="222" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">·</text><text x="180" y="248" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">73 arrives → nothing smaller on top, push</text></g><text x="180" y="270" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">🟣 waiting in stack · 🟢 today · 🔴 resolved now</text></svg><figcaption>▶ The stack stays in decreasing order. 72 pops 69 and 71 and writes how many days they waited; 76 then pops 72 and 75.</figcaption></figure>
+<div class="box key"><b class="tag">🔑 Pick the order from the question</b>
+<b>Next greater</b> → pop while <code>top &lt; cur</code> (stack decreasing). <b>Next smaller</b> → pop while <code>top &gt; cur</code> (stack increasing). <b>Previous</b> greater / smaller → after popping, the top that is left is the answer. Equal values: <code>&lt;</code> or <code>&lt;=</code> decides whether a tie counts (see 901 and the Traps).</div>
+<div class="box key"><b class="tag">🔑 Store indices, not values</b> An index gives you the distance (<code>i - prevIdx</code>) and the value (<code>temp[idx]</code>). Store values only when you never need a distance, as in 496.</div>
 
-<!-- 4.1 -->
-<h3 id="p-match">4.1 · Matching &amp; nesting</h3>
-<p class="tldr">“Push what's open; a closer must match the most recent opener.”</p>
-<p><b>Setup:</b> the only thing that can close an opener is the <i>nearest unclosed</i> one — pure LIFO.</p>
+<h3>739 · Daily Temperatures (the template) <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Index stack, temperatures decreasing. A warmer day pops each colder one and writes <code>i - prevIdx</code>.</p>
+<pre class="language-tsx"><code class="language-tsx">function dailyTemperatures(temp: number[]): number[] {
+    const n = temp.length;
+    const res: number[] = Array(n).fill(0);
+    const st: number[] = []; // indices, temps decreasing bottom -&gt; top
 
-<figure>
-<svg viewBox="0 0 520 110" role="img" aria-label="Matching parentheses with a stack">
-  <g font-size="14" text-anchor="middle">
-    <text x="60" y="24" font-family="monospace">( [ { } ] )</text>
-    <g transform="translate(220,18)" font-size="12">
-      <rect x="0" y="0" width="46" height="26" fill="#b4530918" stroke="#b45309" rx="5"/><text x="23" y="18">(</text>
-      <rect x="0" y="30" width="46" height="26" fill="#b4530918" stroke="#b45309" rx="5"/><text x="23" y="48">[</text>
-      <rect x="0" y="60" width="46" height="26" fill="#16a34a22" stroke="#16a34a" rx="5"/><text x="23" y="78">{</text>
-      <text x="70" y="78" text-anchor="start" fill="#16a34a" font-size="11">'}' pops the matching '{'</text>
-    </g>
-  </g>
-</svg>
-<figcaption>Each closer must equal the popped opener; an empty stack at the end means perfectly balanced.</figcaption>
-</figure>
+    for(let i = 0; i &lt; n; i++) {
+        while(st.length &gt; 0 &amp;&amp; temp[st[st.length - 1]] &lt; temp[i]) {
+            const prevIdx: number = st.pop()!;
+            const days = i - prevIdx;
+            res[prevIdx] = days;
+        }
 
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> The stack always holds the still-open brackets in the exact order they must close. So the next valid closer is uniquely determined by the top — a single comparison decides validity.</div>
-
-<pre class="language-tsx"><code class="language-tsx">function isValid(s: string): boolean {
-  const stack: string[] = [];
-  const match: Record&lt;string, string&gt; = { ')': '(', ']': '[', '}': '{' };
-  for (const c of s) {
-    if (c in match) { if (stack.pop() !== match[c]) return false; }  // closer: must match top
-    else stack.push(c);                                             // opener: wait
-  }
-  return stack.length === 0;   // nothing left unclosed
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>Probed:</b> the two empty-stack checks (pop on empty = bad closer; non-empty at end = unclosed). <b>· Escalation:</b> valid parens → "min add/remove to make valid" → "longest valid parentheses" (stack of <i>indices</i>, or DP).</div>
-
-<!-- 4.2 -->
-<h3 id="p-parse">4.2 · Parse / evaluate — a stack of context</h3>
-<p class="tldr">“Hit a sub-part — stash what you were doing; finish it; pop and resume.”</p>
-<p><b>Setup:</b> when you descend into a bracketed/nested piece, push the surrounding state; when it ends, pop and splice the result back.</p>
-
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> At any moment the stack holds, from bottom to top, the unfinished work of each enclosing level. Popping restores exactly the parent's state, so nesting of any depth resolves correctly.</div>
-
-<pre class="language-tsx"><code class="language-tsx">// Decode String:  "3[a2[c]]" -> "accaccacc"
-function decodeString(s: string): string {
-  const numStack: number[] = [], strStack: string[] = [];
-  let cur = '', num = 0;
-  for (const c of s) {
-    if (c &gt;= '0' &amp;&amp; c &lt;= '9') num = num * 10 + (+c);           // multi-digit
-    else if (c === '[') { numStack.push(num); strStack.push(cur); num = 0; cur = ''; } // descend
-    else if (c === ']') { const k = numStack.pop()!; cur = strStack.pop()! + cur.repeat(k); } // resume
-    else cur += c;
-  }
-  return cur;
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>Probed:</b> multi-digit numbers and arbitrary nesting depth. <b>· Escalation:</b> decode string → "Basic Calculator I/II/III" (operators + precedence with a stack) → evaluate RPN.</div>
-
-<!-- 4.3 -->
-<h3 id="p-mono">4.3 · Monotonic stack — nearest greater / smaller</h3>
-<p class="tldr">“A newcomer resolves everyone it dominates, all at once.”</p>
-<p><b>Setup:</b> maintain a stack of <b>indices</b> whose answers aren't known yet, kept monotonic. The newcomer pops (and answers) every waiting element it beats.</p>
-
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> The stack holds exactly the elements whose "next greater" is still unknown, in strictly decreasing value order. So the first element a newcomer fails to beat blocks everything beneath it — no need to look deeper. Each index is pushed and popped once ⇒ <code>O(n)</code>.</div>
-
-<pre class="language-tsx"><code class="language-tsx">// Next Greater Element — res[i] = next value to the right greater than a[i], else -1
-function nextGreater(a: number[]): number[] {
-  const res = new Array(a.length).fill(-1);
-  const stack: number[] = [];                 // indices; a[stack] strictly decreasing
-  for (let i = 0; i &lt; a.length; i++) {
-    while (stack.length &amp;&amp; a[stack[stack.length - 1]] &lt; a[i]) {
-      res[stack.pop()!] = a[i];                // a[i] is the answer for the popped index
+        st.push(i);
     }
-    stack.push(i);
-  }
-  return res;                                   // anything left has no greater → stays -1
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>Probed:</b> increasing vs decreasing, <code>&lt;</code> vs <code>&lt;=</code> (ties), indices vs values, and the amortized <code>O(n)</code>. <b>· Escalation:</b> next greater → Daily Temperatures → "Next Greater Element II" (circular: iterate <code>2n</code> with <code>i % n</code>) → online Stock Span.</div>
 
-<!-- 4.4 -->
-<h3 id="p-area">4.4 · Monotonic stack — spans &amp; areas</h3>
-<p class="tldr">“When a bar pops, that's the instant its full width is known.”</p>
-<p><b>Setup:</b> an <i>increasing</i> stack of indices. When a shorter bar arrives, each taller bar it pops can't extend further right — so compute its rectangle <i>at the pop</i>: width = <code>(current index) − (index below it on the stack) − 1</code>.</p>
-
-<figure>
-<svg viewBox="0 0 520 150" role="img" aria-label="Largest rectangle in a histogram">
-  <g font-size="12" text-anchor="middle">
-    <g transform="translate(40,10)">
-      <rect x="0"   y="80" width="40" height="40"  fill="#e5e7eb" stroke="#9ca3af"/><text x="20" y="135">2</text>
-      <rect x="44"  y="100" width="40" height="20" fill="#e5e7eb" stroke="#9ca3af"/><text x="64" y="135">1</text>
-      <rect x="88"  y="20" width="40" height="100" fill="#b4530933" stroke="#b45309"/><text x="108" y="135">5</text>
-      <rect x="132" y="0"  width="40" height="120" fill="#b4530933" stroke="#b45309"/><text x="152" y="135">6</text>
-      <rect x="176" y="80" width="40" height="40"  fill="#e5e7eb" stroke="#9ca3af"/><text x="196" y="135">2</text>
-      <rect x="220" y="60" width="40" height="60"  fill="#e5e7eb" stroke="#9ca3af"/><text x="240" y="135">3</text>
-      <rect x="88" y="20" width="84" height="100" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="4 3"/>
-      <text x="300" y="70" text-anchor="start" fill="#16a34a" font-size="11">best = height 5 × width 2 = 10</text>
-    </g>
-  </g>
-</svg>
-<figcaption>Bar 5 pops when bar 2 arrives; its width spans until the previous shorter bar — that's where the area is computed.</figcaption>
-</figure>
-
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> The stack holds bars in increasing height; the bar below any bar is its <b>nearest shorter on the left</b>, and the bar that pops it is its <b>nearest shorter on the right</b>. Those two bounds give the exact maximal width for that height — computed precisely once, at the pop.</div>
-
-<pre class="language-tsx"><code class="language-tsx">// Largest Rectangle in Histogram
-function largestRectangle(h: number[]): number {
-  const stack: number[] = [];          // indices; heights increasing
-  let best = 0;
-  for (let i = 0; i &lt;= h.length; i++) {
-    const cur = i === h.length ? 0 : h[i];          // sentinel 0 flushes the stack
-    while (stack.length &amp;&amp; h[stack[stack.length - 1]] &gt;= cur) {
-      const height = h[stack.pop()!];
-      const left = stack.length ? stack[stack.length - 1] : -1;  // nearest shorter on left
-      best = Math.max(best, height * (i - left - 1));            // width spans (left, i)
-    }
-    stack.push(i);
-  }
-  return best;
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>Probed:</b> the width formula <code>i − left − 1</code> and the trailing sentinel that flushes. <b>· Escalation:</b> histogram → "Maximal Rectangle" in a 0/1 matrix (run this per row) → "Trapping Rain Water" (bounded by nearest taller on <i>both</i> sides).</div>
-
-<!-- 4.5 -->
-<h3 id="p-greedy">4.5 · Monotonic stack — greedy lexicographic build</h3>
-<p class="tldr">“Build the result greedily; pop a worse predecessor while you still can.”</p>
-<p><b>Setup:</b> construct an output by pushing characters; before pushing, pop earlier characters that are "worse" than the newcomer <i>if your removal budget allows</i>. The stack <i>is</i> the answer-in-progress.</p>
-
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> The stack is always the lexicographically best prefix achievable from what's been read, given how many removals you've spent. Popping a larger digit before a smaller newcomer strictly improves the prefix and can never be regretted.</div>
-
-<pre class="language-tsx"><code class="language-tsx">// Remove K Digits — smallest number after deleting k digits
-function removeKdigits(num: string, k: number): string {
-  const stack: string[] = [];
-  for (const d of num) {
-    while (k &gt; 0 &amp;&amp; stack.length &amp;&amp; stack[stack.length - 1] &gt; d) { stack.pop(); k--; } // drop bigger predecessors
-    stack.push(d);
-  }
-  while (k-- &gt; 0) stack.pop();                       // leftover budget → trim the tail (digits ascending)
-  return stack.join('').replace(/^0+/, '') || '0';  // strip leading zeros
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>Probed:</b> the leftover-<code>k</code> tail trim, and leading zeros. <b>· Escalation:</b> remove k digits → "Remove Duplicate Letters / Smallest Subsequence" (pop only if the char reappears later, and isn't already in the stack) → "Create Maximum Number."</div>
-
-<!-- ───────────────────────── 5 ───────────────────────── -->
-<h2 id="complexity">⏱️ 5 · Complexity</h2>
-<table>
-<tr><th>Pattern</th><th>Time</th><th>Space</th><th>Note</th></tr>
-<tr><td>Matching / Parse</td><td><code>O(n)</code></td><td><code>O(n)</code></td><td>stack depth ≤ nesting depth</td></tr>
-<tr><td>Monotonic (next / area / greedy)</td><td><code>O(n)</code></td><td><code>O(n)</code></td><td>each element pushed once, popped once</td></tr>
-</table>
-<div class="box"><b class="tag">The amortized argument</b> The inner <code>while</code> can pop many elements in one step, which <i>looks</i> like <code>O(n²)</code> — but across the whole run there are exactly <code>n</code> pushes, so at most <code>n</code> pops total. Total work is <code>O(n)</code>. This "push-once, pop-once" line is the proof every monotonic-stack answer must state.</div>
-
-<!-- ───────────────────────── 6 ───────────────────────── -->
-<h2 id="pitfalls">⚠️ 6 · Pitfalls — and the test that catches each</h2>
-<table>
-<tr><th>Bug</th><th>The input that exposes it</th></tr>
-<tr><td>Monotonic <code>&lt;</code> vs <code>&lt;=</code> — wrong tie handling.</td><td>Equal heights <code>[2,2,2]</code> in histogram → off-by-one width if the comparison is wrong.</td></tr>
-<tr><td>Storing <b>values</b> when you need distance/width.</td><td>Any area/span problem → can't compute <code>i − left − 1</code> without the index.</td></tr>
-<tr><td>Forgetting the trailing <b>sentinel/flush</b>.</td><td>Strictly increasing histogram <code>[1,2,3]</code> → nothing ever pops; the answer is never computed.</td></tr>
-<tr><td>Matching: popping an <b>empty</b> stack.</td><td><code>")("</code> or <code>"]"</code> → <code>pop()</code> on empty must count as invalid, not crash.</td></tr>
-<tr><td>Matching: not checking the stack is <b>empty at the end</b>.</td><td><code>"("</code> → unclosed opener should fail.</td></tr>
-<tr><td>removeK: not trimming the <b>leftover budget</b> from the tail.</td><td><code>"12345"</code>, k=2 (already ascending) → must drop the last two → <code>"123"</code>.</td></tr>
-<tr><td>removeK: leaving <b>leading zeros</b>.</td><td><code>"10200"</code>, k=1 → <code>"200"</code>, not <code>"0200"</code>.</td></tr>
+    return res;
+};</code></pre>
+<table class="step">
+<tr><th>i → temp ([73,74,75,71,69,72,76,73])</th><th>pops (res)</th><th>stack after (temps)</th></tr>
+<tr><td>0 → 73</td><td>–</td><td>73</td></tr>
+<tr><td>1 → 74</td><td>73 (1)</td><td>74</td></tr>
+<tr><td>2 → 75</td><td>74 (1)</td><td>75</td></tr>
+<tr><td>3 → 71</td><td>–</td><td>75, 71</td></tr>
+<tr><td>4 → 69</td><td>–</td><td>75, 71, 69</td></tr>
+<tr><td>5 → 72</td><td>69 (1), 71 (2)</td><td>75, 72</td></tr>
+<tr><td>6 → 76</td><td>72 (1), 75 (4)</td><td>76</td></tr>
+<tr><td>7 → 73</td><td>–</td><td>76, 73 → <b>[1,1,4,2,1,1,0,0]</b> ✅</td></tr>
 </table>
 
-<div class="box"><b class="tag">🔗 This pattern, elsewhere</b>
-<b>The monotonic stack is the monotonic deque</b> from <a href="sliding-window.html#p-deque">sliding-window.html</a> — a deque is just a stack open at both ends, evicting from the front when the window slides.
-<b>The recursion call stack</b> (<a href="recursion.html">recursion.html</a>) is a stack you make <i>explicit</i> here — every recursion can be rewritten with one.
-<b>Stacks drive iterative DFS</b> and tree traversal (see the Graph / Trees sheets).
-<b>Histogram area → "Maximal Rectangle"</b> turns a 2D matrix into a histogram per row.</div>
+<h3>496 · Next Greater Element I <span class="cx">⏱️ O(m + n) · 📦 O(m)</span></h3>
+<p class="trick">💡 Run the template over nums2, saving each answer in a map; then read nums1 from the map.</p>
+<pre class="language-tsx"><code class="language-tsx">function nextGreaterElement(nums1: number[], nums2: number[]): number[] {
+    const numToNextGreater = new Map&lt;number, number&gt;();
+    const st: number[] = [];
+    const res: number[] = [];
 
-<!-- ───────────────────────── 7 ───────────────────────── -->
-<details class="fold" open>
-<summary>➕ Three more stack shapes — Visible People (1944) · Exclusive Time (636) · Max Chunks II (768)</summary>
-<div class="box">Same monotonic-stack machinery, three new roles: <b>count while you pop</b> (1944), <b>the stack is the call stack</b> (636), and <b>each stack element summarises one group</b> (768).</div>
-<pre class="language-tsx"><code class="language-tsx">// 1944 Number of Visible People in a Queue — scan RIGHT→LEFT, decreasing stack
-function canSeePersonsCount(h: number[]): number[] {
-  const res: number[] = new Array(h.length).fill(0), st: number[] = [];
-  for (let i = h.length - 1; i &gt;= 0; i--) {
-    while (st.length &amp;&amp; h[st[st.length - 1]] &lt; h[i]) { st.pop(); res[i]++; }   // every shorter person is visible
-    if (st.length) res[i]++;                                                    // plus the first person &gt;= me
-    st.push(i);
-  }
-  return res;
-}
-
-// 636 Exclusive Time of Functions — simulate the call stack
-function exclusiveTime(n: number, logs: string[]): number[] {
-  const res: number[] = new Array(n).fill(0), st: number[] = [];
-  let prev = 0;
-  for (const log of logs) {
-    const [id, type, t] = log.split(':'); const ts = +t;
-    if (type === 'start') {
-      if (st.length) res[st[st.length - 1]] += ts - prev;   // caller runs until the callee starts
-      st.push(+id); prev = ts;
-    } else {
-      res[st.pop()!] += ts - prev + 1;                       // end timestamp is INCLUSIVE
-      prev = ts + 1;
+    for(const num of nums2) {
+        while(st.length &gt; 0 &amp;&amp; st[st.length - 1] &lt; num) {
+            const val = st.pop()!;
+            numToNextGreater.set(val, num);
+        }
+        st.push(num);
     }
-  }
-  return res;
+
+    for(const num of nums1) {
+        const next = numToNextGreater.get(num) ?? -1;
+        res.push(next);
+    }
+
+    return res;
+};</code></pre>
+
+<h3>503 · Next Greater Element II <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Circular → walk 2n with <code>i % n</code>. Push only in the first pass; the second pass only answers.</p>
+<pre class="language-tsx"><code class="language-tsx">function nextGreaterElements(nums: number[]): number[] {
+    const n = nums.length;
+    const res = Array(n).fill(-1);
+    const st: number[] = [];
+
+    for(let i = 0; i &lt; 2 * n; i++) {
+        const idx: number = i % n;
+        const isSecondPass: boolean = i &gt;= n; // no new pushes once we wrap
+
+        while(st.length &gt; 0 &amp;&amp; nums[st[st.length - 1]] &lt; nums[idx]) {
+            const resolvedIdx: number = st.pop()!;
+            res[resolvedIdx] = nums[idx];
+        }
+
+        if(!isSecondPass) {
+            st.push(idx);
+        }
+    }
+
+    return res;
+};</code></pre>
+
+<h3>901 · Online Stock Span <span class="cx">⏱️ O(1) amortized · 📦 O(n)</span></h3>
+<p class="trick">💡 Store {price, span}. Today swallows every earlier price ≤ today, and their spans with them. <code>&lt;=</code>, because equal days count.</p>
+<pre class="language-tsx"><code class="language-tsx">class SpanEntry {
+    price: number;
+    span: number;
 }
 
-// 768 Max Chunks To Make Sorted II — each stack element = the MAX of one chunk
-function maxChunksToSorted(arr: number[]): number {
-  const st: number[] = [];
-  for (const x of arr) {
-    if (!st.length || x &gt;= st[st.length - 1]) { st.push(x); continue; }   // &gt;= keeps duplicates in separate chunks
-    const cur = st[st.length - 1];                                         // the merged chunk's max
-    while (st.length &amp;&amp; st[st.length - 1] &gt; x) st.pop();                   // absorb every chunk whose max exceeds x
-    st.push(cur);
-  }
-  return st.length;
+class StockSpanner {
+    private readonly st: SpanEntry[]; // prices decreasing bottom -&gt; top
+
+    constructor() {
+        this.st = [];
+    }
+
+    next(price: number): number {
+        let span = 1;
+
+        while(this.st.length &gt; 0 &amp;&amp; this.st[this.st.length - 1].price &lt;= price) {
+            const popped = this.st.pop() as SpanEntry;
+            span += popped.span;
+        }
+
+        this.st.push({price, span});
+        return span;
+    }
 }</code></pre>
-<div class="box warn"><b class="tag">⚠️ Traps</b> <b>1944:</b> pop on strictly <i>shorter</i>; the trailing <code>+1</code> counts the first person ≥ you. <b>636:</b> the <code>+1</code> on <code>end</code> and <code>prev = ts + 1</code>. <b>768:</b> push with <code>&gt;=</code>; push back the <i>old top</i> (<code>cur</code>), not <code>x</code>.</div>
+
+<h3>1944 · Number of Visible People in a Queue <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Walk right to left. Everyone shorter that you pop, you can see. If someone is still on the stack, they're taller: you see them too, and they block the rest.</p>
+<pre class="language-tsx"><code class="language-tsx">function canSeePersonsCount(heights: number[]): number[] {
+    const n = heights.length;
+    const res: number[] = [];
+
+    const st: number[] = []; // bottom -&gt; top decreasing
+
+    for(let i = n - 1; i &gt;= 0; i--) {
+        let visibleCount = 0;
+
+        while(st.length &gt; 0 &amp;&amp; st[st.length - 1] &lt; heights[i]) {
+            st.pop();
+            visibleCount++;
+        }
+
+        const hasTallerBlocker: boolean = st.length &gt; 0;
+        if(hasTallerBlocker) visibleCount++; // taller person blocks
+
+        res[i] = visibleCount;
+        st.push(heights[i]);
+    }
+
+    return res;
+};</code></pre>
+
+<h3>853 · Car Fleet <span class="cx">⏱️ O(n log n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Sort closest to the target first. A car that needs more time than every car ahead can't catch them, so it starts a new fleet. The running <code>maxTime</code> is the stack's top, so no stack is needed.</p>
+<pre class="language-tsx"><code class="language-tsx">function carFleet(target: number, position: number[], speed: number[]): number {
+    const cars: number[][] = position.map((pos, i) =&gt; [pos, speed[i]]);
+    // sort with bigger position shld comes first
+    cars.sort((a, b) =&gt; b[0] - a[0]);
+
+    let maxTime = 0;
+    let fleets = 0;
+    for(const [pos, spd] of cars) {
+        const time = (target - pos) / spd;
+
+        if(time &gt; maxTime) {
+            maxTime = time;
+            fleets++;
+        }
+    }
+
+    return fleets;
+};</code></pre>
+
+<details><summary>📚 Deep dive: 768 · Max Chunks To Make Sorted II</summary>
+<p class="trick">💡 A chunk can end at i when everything on the left is ≤ everything on the right: <code>leftMax &lt;= rightMin[i + 1]</code>. ⏱️ O(n) · 📦 O(n)</p>
+<div class="box idea"><b class="tag">🧑‍🏫 Principal's tip</b> Your accepted code re-scanned both sides for every i, which is O(n²). It passed, but an interviewer will ask for O(n). Same <code>isChunkEnd</code> idea, built once:</div>
+<pre class="language-tsx"><code class="language-tsx">// ❌ before: two inner loops for every i
+for(let k = 0; k &lt;= i; k++) leftMax = Math.max(leftMax, arr[k]);
+for(let k = i + 1; k &lt; n; k++) rightMin = Math.min(rightMin, arr[k]);
+
+// ✅ after: rightMin built once from the right, leftMax kept as i moves
+rightMin[i] = Math.min(rightMin[i + 1], arr[i]); // ✏️ one pass, right to left
+leftMax = Math.max(leftMax, arr[i]);             // ✏️ inside the main loop</code></pre>
+<pre class="language-tsx"><code class="language-tsx">function maxChunksToSorted(arr: number[]): number {
+    const n = arr.length;
+
+    // ✏️ build rightMin once (it was re-scanned for every i)
+    const rightMin: number[] = Array(n + 1).fill(Number.MAX_SAFE_INTEGER);
+    for(let i = n - 1; i &gt;= 0; i--) {
+        rightMin[i] = Math.min(rightMin[i + 1], arr[i]);
+    }
+
+    let leftMax = Number.MIN_SAFE_INTEGER;
+    let chunkCount = 0;
+
+    for(let i = 0; i &lt; n; i++) {
+        leftMax = Math.max(leftMax, arr[i]); // ✏️ grows as i moves, no inner loop
+
+        const isChunkEnd = leftMax &lt;= rightMin[i + 1];
+        if(isChunkEnd) chunkCount++;
+    }
+
+    return chunkCount;
+};</code></pre>
+<p class="hint">The monotonic-stack version keeps one entry per chunk (its max) and merges chunks when a smaller number arrives. It's also O(n), but the version above is easier to get right.</p>
 </details>
 
-<h2 id="coverage">📊 Coverage — pattern → LeetCode (medium &amp; hard)</h2>
-<p class="hint">Own each pattern and these are in range. <b>Bold</b> = Hard tier.</p>
-<table>
-<tr><th>Pattern</th><th>Representative LeetCode</th><th>Tier</th></tr>
-<tr><td><a href="#p-match">Matching</a></td><td>20 Valid Parentheses · 1047 Remove Adjacent Dups · 636 Exclusive Time (call-stack sim) · <b>32 Longest Valid Parens</b></td><td>Easy → <b>Hard</b></td></tr>
-<tr><td><a href="#p-parse">Parsing</a></td><td>150 Eval RPN · 394 Decode String · <b>224 Basic Calculator</b></td><td>Med → <b>Hard</b></td></tr>
-<tr><td><a href="#p-mono">Monotonic stack</a></td><td>496/503 Next Greater Element · 739 Daily Temperatures · 901 Stock Span · <b>1944 Visible People</b> · <b>768 Max Chunks II</b></td><td>Med</td></tr>
-<tr><td><a href="#p-area">Histogram / area</a></td><td><b>84 Largest Rectangle in Histogram</b> · <b>85 Maximal Rectangle</b> · 42 Trapping Rain</td><td><b>Hard</b></td></tr>
-<tr><td><a href="#p-greedy">Greedy with a stack</a></td><td>316 Remove Duplicate Letters · 402 Remove K Digits · 1673</td><td>Med → <b>Hard</b></td></tr>
+<!-- ───────────────────────── 5 ───────────────────────── -->
+<h2 id="p-area">📐 5 · Rectangles &amp; contribution</h2>
+<p class="tldr">"A bar's rectangle ends when a shorter bar shows up. Pop it then, and measure."</p>
+<figure class="diag anim"><svg viewBox="0 0 340 246" role="img" aria-label="Animation: when a bar is popped, its rectangle spans from the new top plus one up to i minus one" style="max-width:459px"><defs><marker id="kh-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="kh-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="kh-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="kh-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="kh-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="170" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">84 · [2,1,5,6,2,3] · a shorter bar pops taller ones</text><text x="60" y="164" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">0</text><text x="104" y="164" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">1</text><text x="148" y="164" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">2</text><text x="192" y="164" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">3</text><text x="236" y="164" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">4</text><text x="280" y="164" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="600">5</text><line x1="30" y1="150" x2="320" y2="150" stroke="#64748b" stroke-width="1.5"/><g class="kh-f0"><rect x="40" y="110" width="40" height="40" rx="3" fill="#d9770633" stroke="#d97706" stroke-width="2" stroke-dasharray="5 3"/><rect x="46" y="110" width="28" height="40" rx="3" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><rect x="90" y="130" width="28" height="20" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><rect x="134" y="50" width="28" height="100" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="178" y="30" width="28" height="120" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="222" y="110" width="28" height="40" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="266" y="90" width="28" height="60" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><path d="M104,170 l-6,10 h12 z" fill="#16a34a"/><text x="104" y="194" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="700">i</text><text x="170" y="216" font-size="12" fill="#d97706" text-anchor="middle" font-weight="700">pop 2: width 1 → 2 × 1 = 2</text><text x="170" y="236" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">best = 2</text></g><g class="kh-f1" opacity="0"><rect x="172" y="30" width="40" height="120" rx="3" fill="#d9770633" stroke="#d97706" stroke-width="2" stroke-dasharray="5 3"/><rect x="46" y="110" width="28" height="40" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="90" y="130" width="28" height="20" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><rect x="134" y="50" width="28" height="100" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><rect x="178" y="30" width="28" height="120" rx="3" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><rect x="222" y="110" width="28" height="40" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="266" y="90" width="28" height="60" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><path d="M236,170 l-6,10 h12 z" fill="#16a34a"/><text x="236" y="194" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="700">i</text><text x="170" y="216" font-size="12" fill="#d97706" text-anchor="middle" font-weight="700">pop 6: width 1 → 6 × 1 = 6</text><text x="170" y="236" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">best = 6</text></g><g class="kh-f2" opacity="0"><rect x="128" y="50" width="84" height="100" rx="3" fill="#d9770633" stroke="#d97706" stroke-width="2" stroke-dasharray="5 3"/><rect x="46" y="110" width="28" height="40" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="90" y="130" width="28" height="20" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><rect x="134" y="50" width="28" height="100" rx="3" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><rect x="178" y="30" width="28" height="120" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="222" y="110" width="28" height="40" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="266" y="90" width="28" height="60" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><path d="M236,170 l-6,10 h12 z" fill="#16a34a"/><text x="236" y="194" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="700">i</text><text x="170" y="216" font-size="12" fill="#d97706" text-anchor="middle" font-weight="700">pop 5: width 2 → 5 × 2 = 10 ⭐</text><text x="170" y="236" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">best = 10</text></g><g class="kh-f3" opacity="0"><rect x="260" y="90" width="40" height="60" rx="3" fill="#d9770633" stroke="#d97706" stroke-width="2" stroke-dasharray="5 3"/><rect x="46" y="110" width="28" height="40" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="90" y="130" width="28" height="20" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><rect x="134" y="50" width="28" height="100" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="178" y="30" width="28" height="120" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="222" y="110" width="28" height="40" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><rect x="266" y="90" width="28" height="60" rx="3" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><path d="M324,170 l-6,10 h12 z" fill="#16a34a"/><text x="324" y="194" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="700">i = n</text><text x="170" y="216" font-size="12" fill="#d97706" text-anchor="middle" font-weight="700">pop 3: width 1 → 3 × 1 = 3</text><text x="170" y="236" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">best = 10</text></g><g class="kh-f4" opacity="0"><rect x="128" y="110" width="172" height="40" rx="3" fill="#d9770633" stroke="#d97706" stroke-width="2" stroke-dasharray="5 3"/><rect x="46" y="110" width="28" height="40" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="90" y="130" width="28" height="20" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><rect x="134" y="50" width="28" height="100" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="178" y="30" width="28" height="120" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="222" y="110" width="28" height="40" rx="3" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><rect x="266" y="90" width="28" height="60" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><path d="M324,170 l-6,10 h12 z" fill="#16a34a"/><text x="324" y="194" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="700">i = n</text><text x="170" y="216" font-size="12" fill="#d97706" text-anchor="middle" font-weight="700">pop 2: width 4 → 2 × 4 = 8</text><text x="170" y="236" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">best = 10</text></g><g class="kh-f5" opacity="0"><rect x="40" y="130" width="260" height="20" rx="3" fill="#d9770633" stroke="#d97706" stroke-width="2" stroke-dasharray="5 3"/><rect x="46" y="110" width="28" height="40" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="90" y="130" width="28" height="20" rx="3" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><rect x="134" y="50" width="28" height="100" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="178" y="30" width="28" height="120" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="222" y="110" width="28" height="40" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><rect x="266" y="90" width="28" height="60" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/><path d="M324,170 l-6,10 h12 z" fill="#16a34a"/><text x="324" y="194" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="700">i = n</text><text x="170" y="216" font-size="12" fill="#d97706" text-anchor="middle" font-weight="700">pop 1: width 6 → 1 × 6 = 6</text><text x="170" y="236" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">best = 10</text></g></svg><figcaption>▶ When the bar at index 4 (height 2) arrives, it pops 6 and then 5. The 5 spans indices 2 to 3: 5 × 2 = 10. The 0 at i = n pops everything left.</figcaption></figure>
+<div class="box key"><b class="tag">🔑 The width, every time</b> After you pop, the new top is the first shorter bar on the left, and <code>i</code> is the first shorter bar on the right. Width = <code>i - (newTop + 1)</code>, or <code>i</code> when the stack is empty (the bar was the shortest so far, so it reaches index 0).</div>
+
+<h3>84 · Largest Rectangle in Histogram (the template) <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Increasing index stack. Loop to <code>i &lt;= n</code> with a height of 0 at the end, so every bar gets popped and measured.</p>
+<pre class="language-tsx"><code class="language-tsx">function largestRectangleArea(heights: number[]): number {
+    const n = heights.length;
+    const st: number[] = []; // indices, heights increasing bottom -&gt; top
+    let maxArea = 0;
+
+    for(let i = 0; i &lt;= n; i++) {
+        // sentinel: pretend height 0 exists past the end, to force-flush whatever's left in the stack
+        const currHei = i === n ? 0: heights[i];
+
+        while(st.length &gt; 0 &amp;&amp; heights[st[st.length - 1]] &gt; currHei) {
+            const poppedIdx = st.pop();
+            const hei = heights[poppedIdx];
+
+            // width = span between the new stack top (exclusive) and current i (exclusive)
+            // tricky bit: if stack is now empty, this bar was the shortest seen so far → spans all the way from 0
+            const left = st.length &gt; 0 ? st[st.length - 1] + 1: 0;
+            const width = i - left;
+
+            maxArea = Math.max(maxArea, hei * width);
+        }
+
+        st.push(i);
+    }
+
+    return maxArea;
+};</code></pre>
+<table class="step">
+<tr><th>i (height)</th><th>pops</th><th>width</th><th>area</th><th>best</th></tr>
+<tr><td>1 (1)</td><td>2</td><td>1</td><td>2</td><td>2</td></tr>
+<tr><td>4 (2)</td><td>6</td><td>1</td><td>6</td><td>6</td></tr>
+<tr><td>4 (2)</td><td>5</td><td>2</td><td>10</td><td>10</td></tr>
+<tr><td>6 (0, the end)</td><td>3</td><td>1</td><td>3</td><td>10</td></tr>
+<tr><td>6 (0)</td><td>2</td><td>4</td><td>8</td><td>10</td></tr>
+<tr><td>6 (0)</td><td>1</td><td>6</td><td>6</td><td><b>10</b> ✅</td></tr>
 </table>
-<h2 id="selfcheck">✅ 7 · Self-check</h2>
-<p class="hint">Cover the right column (blurred — hover/tap to reveal). Say your answer out loud first.</p>
+
+<h3>85 · Maximal Rectangle <span class="cx">⏱️ O(m · n) · 📦 O(n)</span></h3>
+<figure class="diag"><svg viewBox="0 0 460 208" role="img" aria-label="Maximal rectangle: build heights row by row and run largest rectangle in histogram on each row" style="max-width:621px"><defs><marker id="k85-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="k85-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="k85-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="k85-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="k85-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="230" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">85 · each row = histogram of 1s above it</text><rect x="20" y="30" width="26" height="26" rx="5" fill="#e0e7ff" stroke="#cbd5e1" stroke-width="1.5"/><text x="33.0" y="48.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="50" y="30" width="26" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="63.0" y="48.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">0</text><rect x="80" y="30" width="26" height="26" rx="5" fill="#e0e7ff" stroke="#cbd5e1" stroke-width="1.5"/><text x="93.0" y="48.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="110" y="30" width="26" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="123.0" y="48.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">0</text><rect x="140" y="30" width="26" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="153.0" y="48.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">0</text><rect x="20" y="60" width="26" height="26" rx="5" fill="#e0e7ff" stroke="#cbd5e1" stroke-width="1.5"/><text x="33.0" y="78.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="50" y="60" width="26" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="63.0" y="78.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">0</text><rect x="80" y="60" width="26" height="26" rx="5" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/><text x="93.0" y="78.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="110" y="60" width="26" height="26" rx="5" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/><text x="123.0" y="78.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="140" y="60" width="26" height="26" rx="5" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/><text x="153.0" y="78.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="20" y="90" width="26" height="26" rx="5" fill="#e0e7ff" stroke="#cbd5e1" stroke-width="1.5"/><text x="33.0" y="108.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="50" y="90" width="26" height="26" rx="5" fill="#e0e7ff" stroke="#cbd5e1" stroke-width="1.5"/><text x="63.0" y="108.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="80" y="90" width="26" height="26" rx="5" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/><text x="93.0" y="108.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="110" y="90" width="26" height="26" rx="5" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/><text x="123.0" y="108.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="140" y="90" width="26" height="26" rx="5" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/><text x="153.0" y="108.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="20" y="120" width="26" height="26" rx="5" fill="#e0e7ff" stroke="#cbd5e1" stroke-width="1.5"/><text x="33.0" y="138.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="50" y="120" width="26" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="63.0" y="138.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">0</text><rect x="80" y="120" width="26" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="93.0" y="138.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">0</text><rect x="110" y="120" width="26" height="26" rx="5" fill="#e0e7ff" stroke="#cbd5e1" stroke-width="1.5"/><text x="123.0" y="138.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="140" y="120" width="26" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="153.0" y="138.0" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">0</text><text x="95" y="164" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">matrix</text><rect x="230" y="50" width="24" height="90" rx="3" fill="#7c3aed33" stroke="#7c3aed" stroke-width="1.5"/><text x="242" y="155" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="260" y="110" width="24" height="30" rx="3" fill="#7c3aed33" stroke="#7c3aed" stroke-width="1.5"/><text x="272" y="155" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="290" y="50" width="24" height="90" rx="3" fill="#d9770633" stroke="#d97706" stroke-width="1.5"/><text x="302" y="155" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="320" y="80" width="24" height="60" rx="3" fill="#d9770633" stroke="#d97706" stroke-width="1.5"/><text x="332" y="155" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="350" y="80" width="24" height="60" rx="3" fill="#d9770633" stroke="#d97706" stroke-width="1.5"/><text x="362" y="155" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">2</text><text x="302" y="174" font-size="12" fill="#d97706" text-anchor="middle" font-weight="700">row 2 heights [3,1,3,2,2] → 84 → 6</text><text x="230" y="198" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="600">'0' resets the column to 0 (a gap breaks the bar)</text></svg><figcaption>Row 2 becomes bars [3,1,3,2,2]; 84 finds the block 3 wide and 2 tall on the right (area 6).</figcaption></figure>
+<p class="trick">💡 Each row turns the matrix into a histogram: a <code>'1'</code> adds one to the column's height, a <code>'0'</code> resets it. Run 84 on every row.</p>
+<pre class="language-tsx"><code class="language-tsx">function maximalRectangle(mat: string[][]): number {
+    const m = mat.length;
+    const n = mat[0].length;
+
+    const hei = Array(n).fill(0);
+    let maxArea = 0;
+
+    function getMaxArea(): number {
+        const st: number[] = [];
+        let currMaxArea = 0;
+
+        for(let i = 0; i &lt;= n; i++) {
+            const currHei = i === n ? 0: hei[i];
+
+            while(st.length &gt; 0 &amp;&amp; hei[st[st.length - 1]] &gt; currHei) {
+                const poppedIdx = st.pop();
+                const poppedHei = hei[poppedIdx];
+
+                const left = st.length &gt; 0 ? st[st.length - 1] + 1: 0;
+                const width = i - left;
+                currMaxArea = Math.max(currMaxArea, poppedHei * width);
+            }
+
+            st.push(i);
+        }
+
+        return currMaxArea;
+    }
+
+    for(let row = 0; row &lt; m; row++) {
+        for(let col = 0; col &lt; n; col++) {
+            hei[col] = mat[row][col] === '1' ? hei[col] + 1 : 0;
+        }
+
+        maxArea = Math.max(maxArea, getMaxArea());
+    }
+
+    return maxArea;
+};</code></pre>
+
+<div class="box idea"><b class="tag">🧮 Contribution: the same pops, counting instead of measuring</b> In 907 (sum of subarray minimums) each value is the minimum of <code>left × right</code> subarrays, where left and right are the distances to the previous smaller and the next smaller one. The pops in 84 give you exactly those two edges. Use <code>&lt;</code> on one side and <code>&lt;=</code> on the other, so equal values aren't counted twice.</div>
+<p class="hint">🌧️ 42 · Trapping Rain Water: your accepted code is two pointers, on the <a href="two-pointers.html">Two Pointers</a> sheet.</p>
+
+<!-- ───────────────────────── 6 ───────────────────────── -->
+<h2 id="p-greedy">✂️ 6 · Smallest by removal (greedy stack)</h2>
+<p class="tldr">"A bigger digit before a smaller one makes the number bigger. Pop it while you still may."</p>
+<figure class="diag anim"><svg viewBox="0 0 320 194" role="img" aria-label="Animation: pop a bigger digit when a smaller one arrives, while removals are left" style="max-width:432px"><defs><marker id="kg-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="kg-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="kg-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="kg-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="kg-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="160" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">402 · "1432219", k = 3 · keep the stack increasing</text><g class="kg-f0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">4</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="260" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="277.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">9</text><rect x="60" y="100" width="38" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="79.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><text x="30" y="121" font-size="12" fill="#6b675e" text-anchor="start" font-weight="600">st</text><text x="270" y="121" font-size="13" fill="#d97706" text-anchor="start" font-weight="700">k = 3</text><text x="160" y="160" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">push 1</text></g><g class="kg-f1" opacity="0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">4</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="260" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="277.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">9</text><rect x="60" y="100" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="79.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="104" y="100" width="38" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="123.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">4</text><text x="30" y="121" font-size="12" fill="#6b675e" text-anchor="start" font-weight="600">st</text><text x="270" y="121" font-size="13" fill="#d97706" text-anchor="start" font-weight="700">k = 3</text><text x="160" y="160" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">push 4</text></g><g class="kg-f2" opacity="0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">4</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="260" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="277.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">9</text><rect x="60" y="100" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="79.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="104" y="100" width="38" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="123.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="30" y="121" font-size="12" fill="#6b675e" text-anchor="start" font-weight="600">st</text><text x="270" y="121" font-size="13" fill="#d97706" text-anchor="start" font-weight="700">k = 2</text><text x="160" y="160" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">4 > 3 → pop 4, k = 2</text></g><g class="kg-f3" opacity="0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">4</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="260" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="277.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">9</text><rect x="60" y="100" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="79.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="104" y="100" width="38" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="123.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><text x="30" y="121" font-size="12" fill="#6b675e" text-anchor="start" font-weight="600">st</text><text x="270" y="121" font-size="13" fill="#d97706" text-anchor="start" font-weight="700">k = 1</text><text x="160" y="160" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">3 > 2 → pop 3, k = 1</text></g><g class="kg-f4" opacity="0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">4</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="260" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="277.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">9</text><rect x="60" y="100" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="79.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="104" y="100" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="123.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="148" y="100" width="38" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="167.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><text x="30" y="121" font-size="12" fill="#6b675e" text-anchor="start" font-weight="600">st</text><text x="270" y="121" font-size="13" fill="#d97706" text-anchor="start" font-weight="700">k = 1</text><text x="160" y="160" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">2 = 2 → push</text></g><g class="kg-f5" opacity="0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">4</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="260" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="277.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">9</text><rect x="60" y="100" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="79.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="104" y="100" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="123.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="148" y="100" width="38" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="167.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><text x="30" y="121" font-size="12" fill="#6b675e" text-anchor="start" font-weight="600">st</text><text x="270" y="121" font-size="13" fill="#d97706" text-anchor="start" font-weight="700">k = 0</text><text x="160" y="160" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">2 > 1 → pop 2, k = 0</text></g><g class="kg-f6" opacity="0"><rect x="20" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="37.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="60" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">4</text><rect x="100" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="117.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="140" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="157.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="180" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="197.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="220" y="30" width="34" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="237.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="260" y="30" width="34" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="277.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">9</text><rect x="60" y="100" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="79.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="104" y="100" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="123.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="148" y="100" width="38" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="167.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">1</text><rect x="192" y="100" width="38" height="30" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="211.0" y="120.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">9</text><text x="30" y="121" font-size="12" fill="#6b675e" text-anchor="start" font-weight="600">st</text><text x="270" y="121" font-size="13" fill="#d97706" text-anchor="start" font-weight="700">k = 0</text><text x="160" y="160" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">k = 0 → just push · answer "1219" ✅</text></g><text x="160" y="184" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">a bigger digit on the left is worse → drop it while k > 0</text></svg><figcaption>▶ The stack stays increasing. Each pop uses one of the k removals.</figcaption></figure>
+
+<h3>402 · Remove K Digits (the template) <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Pop bigger digits while <code>k &gt; 0</code>. If k is left (the digits were already increasing), drop from the end. Strip leading zeros, and return <code>'0'</code> if nothing is left.</p>
+<pre class="language-tsx"><code class="language-tsx">function removeKdigits(num: string, k: number): string {
+    const n = num.length;
+    const st: number[] = []; // increasing stack
+
+    for(let i = 0; i &lt; n; i++) {
+        const digit = Number(num[i]);
+        while(st.length &gt; 0 &amp;&amp; k &gt; 0 &amp;&amp; st[st.length - 1] &gt; digit) {
+            st.pop();
+            k--;
+        }
+
+        st.push(digit);
+    }
+
+    // if digits are already increasing
+    while(k &gt; 0) {
+        st.pop();
+        k--;
+    }
+
+    const res = st.join('');
+    let i = 0;
+    for(; i &lt; res.length; i++) {
+        if(res[i] !== '0') break;
+    }
+
+    return res.slice(i) || '0';
+};</code></pre>
+
+<h3>316 · Remove Duplicate Letters <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 Same pop, two extra checks: skip a letter that's already in the stack, and pop a bigger top only if it appears again later (<code>lastIdx</code>). 1081 is the same problem.</p>
+<pre class="language-tsx"><code class="language-tsx">function removeDuplicateLetters(s: string): string {
+    const lastIdx = new Map&lt;string, number&gt;();
+
+    // store the last occurrence of every character
+    for(let i = 0; i &lt; s.length; i++) {
+        lastIdx.set(s[i], i);
+    }
+
+    const st: string[] = [];
+    const seen = new Set&lt;string&gt;();
+
+    for(let i = 0; i &lt; s.length; i++) {
+        const char = s[i];
+
+        // every character can appear only once
+        if(seen.has(char)) continue;
+
+        // remove larger characters if they appear again
+        while(
+            st.length &gt; 0 &amp;&amp;
+            st[st.length - 1] &gt; char &amp;&amp;
+            lastIdx.get(st[st.length - 1]) &gt; i
+        ) {
+            const removed = st.pop();
+            seen.delete(removed);
+        }
+
+        st.push(char);
+        seen.add(char);
+    }
+
+    return st.join('');
+};</code></pre>
+
+<!-- ───────────────────────── 7 ───────────────────────── -->
+<h2 id="p-parse">🧮 7 · Parse &amp; evaluate</h2>
+<p class="tldr">"At an opening bracket, save what you had and start fresh. At the closing one, combine."</p>
+<figure class="diag anim"><svg viewBox="0 0 380 226" role="img" aria-label="Animation: an open bracket pushes the number and the text so far; a close bracket pops them and repeats" style="max-width:513px"><defs><marker id="kz-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="kz-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="kz-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="kz-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="kz-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="190" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">394 · "3[a2[c]]" · [ saves, ] restores</text><g class="kz-f0"><rect x="30" y="30" width="32" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="46.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="68" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="84.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="106" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="122.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="144" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="160.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="182" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="198.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="220" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="236.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="258" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="274.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="296" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="312.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><path d="M35,110 V174 H91 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><text x="63.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">countSt</text><path d="M145,110 V174 H201 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><text x="173.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">stringSt</text><text x="260" y="112" font-size="12" fill="#d97706" text-anchor="start" font-weight="700">currNum = 3</text><text x="260" y="136" font-size="12" fill="#16a34a" text-anchor="start" font-weight="700">currStr = ""</text><text x="190" y="216" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">digit → currNum = 3</text></g><g class="kz-f1" opacity="0"><rect x="30" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="46.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="68" y="30" width="32" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="84.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="106" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="122.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="144" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="160.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="182" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="198.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="220" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="236.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="258" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="274.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="296" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="312.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><path d="M35,110 V174 H91 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="40" y="144" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="63.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="98" y="159" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="63.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">countSt</text><path d="M145,110 V174 H201 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="150" y="144" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="173.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">''</text><text x="208" y="159" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="173.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">stringSt</text><text x="260" y="112" font-size="12" fill="#d97706" text-anchor="start" font-weight="700">currNum = 0</text><text x="260" y="136" font-size="12" fill="#16a34a" text-anchor="start" font-weight="700">currStr = ""</text><text x="190" y="216" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">[ → save (3, "") and reset</text></g><g class="kz-f2" opacity="0"><rect x="30" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="46.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="68" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="84.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="106" y="30" width="32" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="122.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="144" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="160.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="182" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="198.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="220" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="236.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="258" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="274.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="296" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="312.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><path d="M35,110 V174 H91 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="40" y="144" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="63.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="98" y="159" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="63.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">countSt</text><path d="M145,110 V174 H201 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="150" y="144" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="173.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">''</text><text x="208" y="159" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="173.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">stringSt</text><text x="260" y="112" font-size="12" fill="#d97706" text-anchor="start" font-weight="700">currNum = 0</text><text x="260" y="136" font-size="12" fill="#16a34a" text-anchor="start" font-weight="700">currStr = "a"</text><text x="190" y="216" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">letter → currStr = "a"</text></g><g class="kz-f3" opacity="0"><rect x="30" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="46.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="68" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="84.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="106" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="122.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="144" y="30" width="32" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="160.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="182" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="198.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="220" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="236.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="258" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="274.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="296" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="312.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><path d="M35,110 V174 H91 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="40" y="144" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="63.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="98" y="159" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="63.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">countSt</text><path d="M145,110 V174 H201 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="150" y="144" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="173.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">''</text><text x="208" y="159" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="173.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">stringSt</text><text x="260" y="112" font-size="12" fill="#d97706" text-anchor="start" font-weight="700">currNum = 2</text><text x="260" y="136" font-size="12" fill="#16a34a" text-anchor="start" font-weight="700">currStr = "a"</text><text x="190" y="216" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">digit → currNum = 2</text></g><g class="kz-f4" opacity="0"><rect x="30" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="46.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="68" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="84.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="106" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="122.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="144" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="160.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="182" y="30" width="32" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="198.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="220" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="236.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="258" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="274.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="296" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="312.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><path d="M35,110 V174 H91 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="40" y="144" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="63.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="40" y="118" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="63.0" y="134.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">2</text><text x="98" y="133" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="63.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">countSt</text><path d="M145,110 V174 H201 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="150" y="144" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="173.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">''</text><rect x="150" y="118" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="173.0" y="134.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><text x="208" y="133" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="173.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">stringSt</text><text x="260" y="112" font-size="12" fill="#d97706" text-anchor="start" font-weight="700">currNum = 0</text><text x="260" y="136" font-size="12" fill="#16a34a" text-anchor="start" font-weight="700">currStr = ""</text><text x="190" y="216" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">[ → save (2, "a") and reset</text></g><g class="kz-f5" opacity="0"><rect x="30" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="46.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="68" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="84.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="106" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="122.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="144" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="160.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="182" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="198.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="220" y="30" width="32" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="236.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="258" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="274.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="296" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="312.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><path d="M35,110 V174 H91 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="40" y="144" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="63.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="40" y="118" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="63.0" y="134.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">2</text><text x="98" y="133" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="63.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">countSt</text><path d="M145,110 V174 H201 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="150" y="144" width="46" height="23" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="173.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">''</text><rect x="150" y="118" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="173.0" y="134.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><text x="208" y="133" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="173.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">stringSt</text><text x="260" y="112" font-size="12" fill="#d97706" text-anchor="start" font-weight="700">currNum = 0</text><text x="260" y="136" font-size="12" fill="#16a34a" text-anchor="start" font-weight="700">currStr = "c"</text><text x="190" y="216" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">letter → currStr = "c"</text></g><g class="kz-f6" opacity="0"><rect x="30" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="46.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="68" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="84.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="106" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="122.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="144" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="160.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="182" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="198.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="220" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="236.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="258" y="30" width="32" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="274.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="296" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="312.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><path d="M35,110 V174 H91 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="40" y="144" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="63.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">3</text><text x="98" y="159" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="63.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">countSt</text><path d="M145,110 V174 H201 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="150" y="144" width="46" height="23" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/><text x="173.0" y="160.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">''</text><text x="208" y="159" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="600">← top</text><text x="173.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">stringSt</text><text x="260" y="112" font-size="12" fill="#d97706" text-anchor="start" font-weight="700">currNum = 0</text><text x="260" y="136" font-size="12" fill="#16a34a" text-anchor="start" font-weight="700">currStr = "acc"</text><text x="190" y="216" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">] → "a" + "c" × 2 = "acc"</text></g><g class="kz-f7" opacity="0"><rect x="30" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="46.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">3</text><rect x="68" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="84.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="106" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="122.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="144" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="160.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">2</text><rect x="182" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="198.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">[</text><rect x="220" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="236.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="258" y="30" width="32" height="30" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="274.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><rect x="296" y="30" width="32" height="30" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="312.0" y="50.0" font-size="14" fill="#37352f" text-anchor="middle" font-weight="700">]</text><path d="M35,110 V174 H91 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><text x="63.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">countSt</text><path d="M145,110 V174 H201 V110" fill="none" stroke="#94a3b8" stroke-width="2"/><text x="173.0" y="192" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="600">stringSt</text><text x="260" y="112" font-size="12" fill="#d97706" text-anchor="start" font-weight="700">currNum = 0</text><text x="260" y="136" font-size="12" fill="#16a34a" text-anchor="start" font-weight="700">currStr = "accaccacc"</text><text x="190" y="216" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">] → "" + "acc" × 3 ✅</text></g></svg><figcaption>▶ Each <code>[</code> pushes the count and the text so far. Each <code>]</code> pops them and repeats the inner text.</figcaption></figure>
+
+<h3>394 · Decode String <span class="cx">⏱️ O(n + L) · 📦 O(n + L)</span></h3>
+<p class="trick">💡 Two stacks, counts and strings. On <code>]</code>: <code>currStr = prevStr + currStr.repeat(prevNum)</code>. L = the decoded length.</p>
+<pre class="language-tsx"><code class="language-tsx">function decodeString(s: string): string {
+    const n = s.length;
+    const countSt: number[] = [];
+    const stringSt: string[] = [];
+
+    let currStr = '';
+    let currNum = 0;
+
+    for(let i = 0; i &lt; n; i++) {
+        const char = s[i];
+
+        if(char &gt;= '0' &amp;&amp; char &lt;= '9') {
+            currNum = currNum * 10 + Number(char);
+        } else if(char === '[') {
+            countSt.push(currNum);
+            stringSt.push(currStr);
+
+            currNum = 0;
+            currStr = '';
+        } else if(char === ']') {
+            const prevNum = countSt.pop();
+            const prevStr = stringSt.pop();
+
+            currStr = prevStr + currStr.repeat(prevNum);
+        } else {
+            currStr += char;
+        }
+    }
+
+    return currStr;
+};</code></pre>
+
+<h3>150 · Evaluate Reverse Polish Notation <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Numbers go on the stack. An operator pops the right side first (<code>num1</code>), then the left (<code>num2</code>), so it's <code>num2 - num1</code>. Divide with <code>Math.trunc</code>.</p>
+<pre class="language-tsx"><code class="language-tsx">function evalRPN(tokens: string[]): number {
+    const st: number[] = [];
+
+    for(const token of tokens) {
+        if(token === '-' || token === '+' || token === '*' || token === '/') {
+            const num1 = st.pop()!;
+            const num2 = st.pop()!;
+            let result = 0;
+
+            if(token === '-') result = num2 - num1;
+            else if(token === '+') result = num2 + num1;
+            else if(token === '*') result = num2 * num1;
+            else result = Math.trunc(num2 / num1);
+
+            st.push(result);
+        } else {
+            st.push(Number(token));
+        }
+    }
+
+    return Number(st[0]);
+};</code></pre>
+
+<h3>224 · Basic Calculator <span class="cx">⏱️ O(n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Keep <code>result</code> and <code>sign</code>. <code>(</code> pushes both and starts fresh; <code>)</code> gives <code>prevRes + prevSign × result</code>.</p>
+<pre class="language-tsx"><code class="language-tsx">function calculate(s: string): number {
+    const st: number[] = [];
+
+    let result = 0;
+    let currNum = 0;
+    let sign = 1; // 1 -&gt; positive
+
+    for(let i = 0; i &lt; s.length; i++) {
+        const char = s[i];
+
+        if(char &gt;= '0' &amp;&amp; char &lt;= '9') {
+            currNum = currNum * 10 + Number(char);
+        } else if(char === '+') {
+            result += sign * currNum;
+            currNum = 0;
+            sign = 1;
+        } else if(char === '-') {
+            result += sign * currNum;
+            currNum = 0;
+            sign = -1;
+        } else if(char === '(') {
+            st.push(result);
+            st.push(sign);
+
+            currNum = 0;
+            result = 0;
+            sign = 1;
+        } else if(char === ')') {
+            result += sign * currNum;
+            currNum = 0;
+
+            const prevSign = st.pop();
+            const prevRes = st.pop();
+
+            result = prevRes + prevSign * result;
+        }
+    }
+
+    return result + sign * currNum;
+};</code></pre>
+
+<h3>227 · Basic Calculator II <span class="cx">⏱️ O(n) · 📦 O(1)</span></h3>
+<p class="trick">💡 No stack: <code>prevNum</code> is the only item a stack would ever change. <code>*</code> and <code>/</code> act on prevNum, <code>+</code> and <code>-</code> add it to the total. Loop to <code>i &lt;= s.length</code> so the last number is applied.</p>
+<pre class="language-tsx"><code class="language-tsx">function calculate(s: string): number {
+    let total = 0;
+    let prevNum = 0;
+    let currNum = 0;
+    let prevOp = '+';
+
+    for(let i = 0; i &lt;= s.length; i++) {
+        const isEnd = i === s.length;
+        const ch = isEnd ? '': s[i];
+
+        if(ch &gt;= '0' &amp;&amp; ch &lt;= '9') {
+            currNum = currNum * 10 + Number(ch);
+            continue;
+        }
+
+        if(ch === ' ') continue
+
+        if(prevOp === '+') {
+            total += prevNum;
+            prevNum = currNum;
+        } else if(prevOp === '-') {
+            total += prevNum;
+            prevNum = -currNum;
+        } else if(prevOp === '*') {
+            prevNum *= currNum;
+        } else {
+            prevNum = Math.trunc(prevNum / currNum);
+        }
+
+        currNum = 0;
+
+        if(!isEnd) prevOp = ch;
+    }
+
+    return total + prevNum;
+};</code></pre>
+
+<details><summary>📚 Deep dive: 636 · Exclusive Time of Functions</summary>
+<p class="trick">💡 The stack holds the running functions. A start pauses the top (it ran <code>t - prev</code>). An end adds <code>t - prev + 1</code> to the top, because an end time is inclusive, and sets <code>prev = t + 1</code>. ⏱️ O(m) · 📦 O(n + m)</p>
+<pre class="language-tsx"><code class="language-tsx">function exclusiveTime(n: number, logs: string[]): number[] {
+    const res: number[] = Array(n).fill(0);
+    const st: number[] = [];
+    let prev = 0;
+
+    for(const log of logs) {
+        const [idStr, type, timeStr] = log.split(':');
+
+        const id = Number(idStr);
+        const t = Number(timeStr);
+
+        if(type === 'start') {
+            if(st.length &gt; 0) {
+                const lastIdx = st.length - 1;
+                const funcId = st[lastIdx];
+                // the function which was already present needs to be paused
+                // it has ran for t - prev time
+                res[funcId] += t - prev;
+            }
+            st.push(id);
+            prev = t;
+        } else {
+            const lastFuncId = st.pop()!;
+            // this function ran till prev...t inclusive
+            res[lastFuncId] += t - prev + 1;
+            prev = t + 1;
+        }
+    }
+
+    return res;
+};</code></pre>
+</details>
+
+<!-- ───────────────────────── 8 ───────────────────────── -->
+<h2 id="must">⭐ 8 · Must-know: all 44, one line each</h2>
+<p class="hint">If you can say the trick for each in one sentence, you're ready. 🧾 = your code is on this page.</p>
+<table class="must">
+<tr><th>#</th><th>Problem</th><th>The trick</th></tr>
+<tr class="grp"><td colspan="3"><a href="#p-match">🧩 Match &amp; cancel</a> <span>· 15</span></td></tr>
+<tr><td>20</td><td>Valid Parentheses 🧾</td><td>Push openers; each closer must match the popped top; the stack must end empty.</td></tr>
+<tr><td>1047</td><td>Remove All Adjacent Duplicates In String 🧾</td><td>Top equals the new char → pop; else push.</td></tr>
+<tr><td>2390</td><td>Removing Stars From a String</td><td><code>*</code> pops the top; anything else is pushed.</td></tr>
+<tr><td>1544</td><td>Make The String Great</td><td>1047, but cancel when it is the same letter in the other case.</td></tr>
+<tr><td>1209</td><td>Remove All Adjacent Duplicates in String II</td><td>Stack of [char, count]; pop the pair when its count reaches k.</td></tr>
+<tr><td>682</td><td>Baseball Game</td><td>Stack of scores; <code>+</code>, <code>D</code>, <code>C</code> read or drop the top two.</td></tr>
+<tr><td>71</td><td>Simplify Path 🧾</td><td>Split on <code>/</code>; skip <code>""</code> and <code>.</code>, <code>..</code> pops, the rest are pushed.</td></tr>
+<tr><td>735</td><td>Asteroid Collision 🧾</td><td>Only a + on top meeting a − collides; pop smaller ones, both go if equal.</td></tr>
+<tr><td>946</td><td>Validate Stack Sequences</td><td>Push each <code>pushed[i]</code>, then pop while the top equals the next <code>popped</code>; valid if empty at the end.</td></tr>
+<tr><td>1249</td><td>Minimum Remove to Make Valid Parentheses</td><td>Stack of <code>(</code> indices; mark unmatched <code>)</code> and the leftover <code>(</code>, rebuild without them.</td></tr>
+<tr><td>32</td><td>Longest Valid Parentheses 🧾</td><td>Index stack seeded with −1; length = i − top; an unmatched <code>)</code> becomes the new base.</td></tr>
+<tr><td>921</td><td>Minimum Add to Make Parentheses Valid 🧾</td><td>A counter is enough: unmatched <code>)</code> adds one; answer = add + open.</td></tr>
+<tr><td>1963</td><td>Minimum Number of Swaps to Make the String Balanced</td><td>Cancel matched pairs; m unmatched <code>]</code> are left → ⌈m ÷ 2⌉ swaps.</td></tr>
+<tr><td>678</td><td>Valid Parenthesis String 🧾</td><td>Two index stacks; <code>)</code> uses a <code>(</code> first, then a <code>*</code>; each leftover <code>(</code> needs a later <code>*</code>.</td></tr>
+<tr><td>856</td><td>Score of Parentheses 🧾</td><td>Depth counter; each <code>()</code> adds 2^depth.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-design">🏗️ Design a stack</a> <span>· 4</span></td></tr>
+<tr><td>155</td><td>Min Stack 🧾</td><td>Push [val, min so far]; the min is always on top.</td></tr>
+<tr><td>232</td><td>Implement Queue using Stacks 🧾</td><td>in + out stacks; pour in → out only when out is empty: amortized O(1).</td></tr>
+<tr><td>225</td><td>Implement Stack using Queues</td><td>One queue; after a push, move the older size − 1 items to the back.</td></tr>
+<tr><td>1381</td><td>Design a Stack With Increment Operation</td><td>Lazy <code>inc[]</code>: add to <code>inc[min(k, size) − 1]</code>; on pop, pass it down one slot.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-mono">📉 Next greater (monotonic)</a> <span>· 10</span></td></tr>
+<tr><td>496</td><td>Next Greater Element I 🧾</td><td>Decreasing stack over nums2; each pop gets the current number in a map.</td></tr>
+<tr><td>503</td><td>Next Greater Element II 🧾</td><td>Loop i to 2n with <code>i % n</code>; push only in the first pass.</td></tr>
+<tr><td>739</td><td>Daily Temperatures 🧾</td><td>Index stack; on pop, <code>res[prev] = i − prev</code>.</td></tr>
+<tr><td>901</td><td>Online Stock Span 🧾</td><td>Stack of {price, span}; pop every price ≤ today and add its span.</td></tr>
+<tr><td>1475</td><td>Final Prices With a Special Discount</td><td>Next smaller or equal: pop while top price ≥ the current one and take the discount.</td></tr>
+<tr><td>1019</td><td>Next Greater Node In Linked List</td><td>Copy the values into an array, then 739's loop, saving the value instead of the days.</td></tr>
+<tr><td>1944</td><td>Number of Visible People in a Queue 🧾</td><td>Right to left; each shorter one popped is seen, +1 for the taller one that blocks.</td></tr>
+<tr><td>456</td><td>132 Pattern</td><td>Right to left with a decreasing stack; each pop becomes "third"; a number below third → true.</td></tr>
+<tr><td>853</td><td>Car Fleet 🧾</td><td>Sort by position, closest first; a car slower than every car ahead starts a new fleet.</td></tr>
+<tr><td>768</td><td>Max Chunks To Make Sorted II 🧾</td><td>A chunk can end at i when max(left) ≤ min(right): prefix max + suffix min.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-area">📐 Rectangles &amp; contribution</a> <span>· 6</span></td></tr>
+<tr><td>84</td><td>Largest Rectangle in Histogram 🧾</td><td>Increasing index stack + a 0 at i = n; on pop, width = i − (new top + 1).</td></tr>
+<tr><td>85</td><td>Maximal Rectangle 🧾</td><td>Row by row, build bar heights, then run 84 on each row.</td></tr>
+<tr><td>42</td><td>Trapping Rain Water</td><td>Your two-pointer code is on the <a href="two-pointers.html">Two Pointers</a> sheet; the stack version fills water layer by layer.</td></tr>
+<tr><td>907</td><td>Sum of Subarray Minimums</td><td>Each value is the min of left × right subarrays (previous smaller, next smaller or equal); add value × left × right.</td></tr>
+<tr><td>2104</td><td>Sum of Subarray Ranges</td><td>907 twice: sum of maxes − sum of mins.</td></tr>
+<tr><td>1856</td><td>Maximum Subarray Min-Product</td><td>Each value as the min: its widest span from 84, its sum from prefix sums; use BigInt, % at the end.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-greedy">✂️ Smallest by removal</a> <span>· 4</span></td></tr>
+<tr><td>402</td><td>Remove K Digits 🧾</td><td>Increasing stack; pop bigger digits while k &gt; 0, trim leftover k from the end, strip leading zeros.</td></tr>
+<tr><td>316</td><td>Remove Duplicate Letters 🧾</td><td>Last-index map + seen set; pop a bigger top only if it comes again later.</td></tr>
+<tr><td>1081</td><td>Smallest Subsequence of Distinct Characters</td><td>The same problem as 316, same code.</td></tr>
+<tr><td>1673</td><td>Find the Most Competitive Subsequence</td><td>402 that keeps k numbers: you may drop n − k.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-parse">🧮 Parse &amp; evaluate</a> <span>· 5</span></td></tr>
+<tr><td>150</td><td>Evaluate Reverse Polish Notation 🧾</td><td>Stack of numbers; pop b, then a; push a op b; <code>Math.trunc</code> for divide.</td></tr>
+<tr><td>227</td><td>Basic Calculator II 🧾</td><td>No stack needed: <code>*</code> and <code>/</code> change prevNum, <code>+</code> and <code>−</code> add it to the total.</td></tr>
+<tr><td>224</td><td>Basic Calculator 🧾</td><td>On <code>(</code> push result and sign; on <code>)</code> result = prevRes + prevSign × result.</td></tr>
+<tr><td>394</td><td>Decode String 🧾</td><td>Two stacks (counts, strings); on <code>]</code> currStr = prevStr + currStr.repeat(k).</td></tr>
+<tr><td>636</td><td>Exclusive Time of Functions 🧾</td><td>Stack of running ids; a start pauses the top; an end adds t − prev + 1.</td></tr>
+</table>
+
+<!-- ───────────────────────── 9 ───────────────────────── -->
+<h2 id="pitfalls">⚠️ 9 · Traps, and the input that shows each one</h2>
+<p class="hint">Each wrong answer below came from running your code with that one line changed.</p>
+<table>
+<tr><th>Bug</th><th>Input that exposes it</th></tr>
+<tr><td>84: loop to <code>i &lt; n</code> (no 0 at the end)</td><td><code>[1,2,3]</code> → 0 instead of 4 (nothing ever gets popped)</td></tr>
+<tr><td>84: width without the empty-stack check (<code>st[-1] + 1</code>)</td><td><code>[2,1,5,6,2,3]</code> → NaN instead of 10</td></tr>
+<tr><td>739: <code>&lt;=</code> instead of <code>&lt;</code></td><td><code>[70,70,71]</code> → [1,1,0] instead of [2,1,0] (an equal day isn't warmer)</td></tr>
+<tr><td>901: <code>&lt;</code> instead of <code>&lt;=</code></td><td>prices 5, 5 → spans 1, 1 instead of 1, 2</td></tr>
+<tr><td>402: no leftover-k loop</td><td>"12345", k = 2 → "12345" instead of "123"</td></tr>
+<tr><td>402: no leading-zero strip</td><td>"10200", k = 1 → "0200" instead of "200"</td></tr>
+<tr><td>150: <code>num1 - num2</code> (operands swapped)</td><td><code>["4","13","5","/","+"]</code> → 4 instead of 6</td></tr>
+<tr><td>150: <code>Math.floor</code> instead of <code>Math.trunc</code></td><td><code>["-7","2","/"]</code> → −4 instead of −3</td></tr>
+<tr><td>316: no <code>seen</code> check</td><td>"cbacdcbc" → "acdbc" instead of "acdb"</td></tr>
+<tr><td>32: stack starts empty (no <code>-1</code>)</td><td>"()" → 0 instead of 2</td></tr>
+<tr><td>85: <code>'0'</code> doesn't reset the height</td><td><code>[["1","0"],["0","1"]]</code> → 2 instead of 1</td></tr>
+</table>
+
+<h3>Complexity</h3>
+<table>
+<tr><th>Shape</th><th>Time</th><th>Space</th></tr>
+<tr><td>Match &amp; cancel, parse</td><td>O(n): one pass, each item pushed and popped once</td><td>O(n), or O(1) with a counter</td></tr>
+<tr><td>Min stack</td><td>O(1) per call</td><td>O(n)</td></tr>
+<tr><td>Queue from two stacks</td><td>O(1) amortized: each item is poured once</td><td>O(n)</td></tr>
+<tr><td>Monotonic stack, histogram</td><td>O(n): each index pushed once, popped once</td><td>O(n)</td></tr>
+<tr><td>Sort first (853)</td><td>O(n log n)</td><td>O(n)</td></tr>
+<tr><td>85</td><td>O(m · n): 84 on each of m rows</td><td>O(n)</td></tr>
+</table>
+
+<!-- ───────────────────────── 10 ───────────────────────── -->
+<h2 id="selfcheck">✅ 10 · Self-check</h2>
+<p class="hint">Cover the right column (it's blurred; hover or tap to reveal). Say the answer out loud first.</p>
 <table class="qa">
-<tr><th style="width:52%">Prompt</th><th>Answer</th></tr>
-<tr><td>What does a monotonic stack actually <i>hold</i> at any moment?</td><td class="a">Exactly the elements whose answer (nearest greater/smaller) is still unknown — kept in sorted order.</td></tr>
-<tr><td>Why is a monotonic stack <code>O(n)</code> despite the inner <code>while</code>?</td><td class="a">Push-once, pop-once: across the run there are n pushes, so ≤ n pops total. Amortized linear.</td></tr>
-<tr><td>In the histogram, what is the width when a bar pops?</td><td class="a"><code>i − left − 1</code>, where <code>left</code> is the index now on top (its nearest shorter on the left) and <code>i</code> is the shorter bar that triggered the pop.</td></tr>
-<tr><td>For "next greater," which direction is the stack sorted, and why store indices?</td><td class="a">Strictly decreasing; store indices to compute distances (e.g. days) and to write into the result array.</td></tr>
-<tr><td>Remove K Digits: what are the two cleanup steps after the loop?</td><td class="a">Trim leftover <code>k</code> from the tail, then strip leading zeros (and return "0" if empty).</td></tr>
-<tr><td>When should you <b>not</b> use a stack?</td><td class="a">When you need random/middle access, or the resolution order isn't LIFO / nearest-on-one-side.</td></tr>
-<tr><td>How does a monotonic stack relate to the sliding-window deque?</td><td class="a">Same idea; the deque also evicts from the front when elements leave the window — a stack open at both ends.</td></tr>
-<tr><td>Visible People in a Queue — why scan right to left, and what do you add per person?</td><td class="a">Visibility looks to the right. Each shorter person popped is visible (+1 each), plus +1 for the first person at least as tall who remains on the stack.</td></tr>
-<tr><td>Max Chunks II — what does each stack element represent?</td><td class="a">The <b>maximum of one chunk</b>. A smaller incoming value merges every chunk with a bigger max into one (push the old top back); the stack size is the chunk count.</td></tr>
+<tr><th style="width:50%">Prompt</th><th>Answer</th></tr>
+<tr><td>20: the two ways to return false?</td><td class="a">A closer with an empty stack or the wrong top, and anything left on the stack at the end.</td></tr>
+<tr><td>Next greater: pop while…?</td><td class="a"><code>top &lt; cur</code>. The stack stays decreasing.</td></tr>
+<tr><td>Next smaller: pop while…?</td><td class="a"><code>top &gt; cur</code>. The stack stays increasing.</td></tr>
+<tr><td>Why push indices in 739?</td><td class="a">The answer is a distance, <code>i - prevIdx</code>, and the index still gives the value.</td></tr>
+<tr><td>503: why only push in the first pass?</td><td class="a">The second pass is only there to answer items that wrapped around.</td></tr>
+<tr><td>84: why loop to <code>i &lt;= n</code>?</td><td class="a">The height 0 at i = n pops every bar still waiting, so each one is measured.</td></tr>
+<tr><td>84: width after a pop?</td><td class="a"><code>i - (newTop + 1)</code>, or <code>i</code> if the stack is empty.</td></tr>
+<tr><td>Min stack: how is getMin O(1)?</td><td class="a">Each entry stores the min at the time it was pushed.</td></tr>
+<tr><td>Queue from stacks: when do you pour?</td><td class="a">Only when the out stack is empty. Never pour back.</td></tr>
+<tr><td>402: what if k is still above 0 at the end?</td><td class="a">The digits are increasing, so drop the last k.</td></tr>
+<tr><td>150: which operand pops first?</td><td class="a">The right one. <code>a - b</code> is <code>num2 - num1</code>.</td></tr>
+<tr><td>When is a counter enough?</td><td class="a">When everything on the stack would be the same thing, like only <code>(</code> in 921.</td></tr>
 </table>
 
 <h3>Write these cold (no peeking)</h3>
 <ul>
-<li><span class="pill">matching</span> <code>isValid</code> (brackets)</li>
-<li><span class="pill">parse</span> <code>decodeString</code></li>
-<li><span class="pill">monotonic</span> <code>nextGreater</code> + Daily Temperatures</li>
-<li><span class="pill">area</span> <code>largestRectangle</code> (with the sentinel)</li>
-<li><span class="pill">greedy</span> <code>removeKdigits</code></li>
+<li><span class="pill">Match</span> 20, 735, 32</li>
+<li><span class="pill">Design</span> 155, 232</li>
+<li><span class="pill">Monotonic</span> 739, 503, 901</li>
+<li><span class="pill">Area</span> 84</li>
+<li><span class="pill">Greedy</span> 402</li>
+<li><span class="pill">Parse</span> 394, 224</li>
 </ul>
-<p class="hint">For each monotonic one: write "increasing/decreasing, pop on &lt; or ≤, what I compute on pop" as a comment <i>first</i>.</p>
-
+<p class="hint">The code on this page is your own accepted LeetCode code, trimmed (header comments and an unused <code>const n</code> are removed) and re-tested on the LeetCode examples: 89 of 89 pass. 232 and 768 are rewritten as shown in their tips. 2390 and 682 are in your submissions but are too short to need code here. 1544, 1209, 946, 1249, 1963, 225, 1381, 1475, 1019, 456, 907, 2104, 1856 and 1673 have no TypeScript solution in your submissions yet, so they get one line and no code.</p>
 <script src="../vendor/prism/components/prism-core.min.js"></script>
 <!-- TSX and what it builds on, loaded with the core in one go: the autoloader would fetch them one after another (4 rounds) -->
 <script src="../vendor/prism/components/prism-clike.min.js"></script>
