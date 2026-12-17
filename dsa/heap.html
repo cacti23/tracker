@@ -678,6 +678,26 @@ function maxAverageRatio(classes: number[][], extraStudents: number): number {
     return total;
 };</code></pre>
 
+<h3>630 · Course Schedule III <span class="cx">⏱️ O(n log n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Take courses in order of last day. Add each one to a max-heap of durations; if you are now late, drop the longest course taken. Dropping it frees the most time and loses only one course.</p>
+<pre class="language-tsx"><code class="language-tsx">function scheduleCourse(courses: number[][]): number {
+    courses.sort((a, b) =&gt; a[1] - b[1]);
+
+    const maxHeap = new MaxPriorityQueue&lt;number&gt;();
+    let totalTime = 0;
+
+    for(const [duration, lastDay] of courses) {
+        totalTime += duration
+        maxHeap.enqueue(duration);
+
+        if(totalTime &gt; lastDay) {
+            totalTime -= maxHeap.dequeue();
+        }
+    }
+
+    return maxHeap.size();
+};</code></pre>
+
 <!-- ───────────────────────── 6 ───────────────────────── -->
 <h2 id="p-sched">🗓️ 6 · Scheduling: sort by time, then free / busy heaps</h2>
 <p class="tldr">"Sort the events. Before each one, move everything that's finished from busy back to free."</p>
@@ -775,11 +795,120 @@ function maxAverageRatio(classes: number[][], extraStudents: number): number {
     return res;
 };</code></pre>
 
+<h3>1834 · Single-Threaded CPU <span class="cx">⏱️ O(n log n) · 📦 O(n)</span></h3>
+<p class="trick">💡 Sort tasks by enqueue time and keep each index. Push every task that has arrived as <code>[processing, index]</code>; the CPU runs the top. Heap empty → jump the clock to the next arrival.</p>
+<pre class="language-tsx"><code class="language-tsx">function getOrder(tasks: number[][]): number[] {
+    const sortedTasks = tasks.map(([enqueue, processing], idx) =&gt; [enqueue, processing, idx]);
+    sortedTasks.sort((a, b) =&gt; a[0] - b[0]);
+
+    const minHeap = new PriorityQueue&lt;number[]&gt;((a, b) =&gt; {
+        if(a[0] !== b[0]) return a[0] - b[0];
+        return a[1] - b[1];
+    });
+
+    const res: number[] = [];
+    let time = 0;
+    let i = 0;
+
+    while(i &lt; sortedTasks.length || minHeap.size() &gt; 0) {
+        // cpu is idle: jump to the next task's arrival
+        if(minHeap.size() == 0 &amp;&amp; i &lt; sortedTasks.length) {
+            time = Math.max(time, sortedTasks[i][0]);
+        }
+
+        // add all currently available tasks
+        while(i &lt; sortedTasks.length &amp;&amp; sortedTasks[i][0] &lt;= time) {
+            minHeap.push([sortedTasks[i][1], sortedTasks[i][2]]);
+            i++;
+        }
+
+        const task = minHeap.dequeue();
+        if(task) {
+            res.push(task[1]);
+            time += task[0];
+        }
+    }
+
+    return res;
+};</code></pre>
+
 <!-- ───────────────────────── 7 ───────────────────────── -->
 <h2 id="p-lazy">🗺️ 7 · Graph &amp; lazy deletion</h2>
 <p class="tldr">"A heap can't delete from the middle. Leave old items in, and skip them when they reach the top."</p>
 <div class="box thought"><b class="tag">💭 Your thoughts</b><ul><li><a href="dsa-thoughts.html#graph-9">Graph #9</a> Dijkstra: skip stale entries with <code>if(d &gt; dist[u]) continue</code>. TC O(E log E), SC O(V + E). The full Dijkstra template is in <a href="graph.html#weighted">Graph → Weighted shortest path</a>.</li></ul></div>
 <figure class="diag anim"><svg viewBox="0 0 380 206" role="img" aria-label="Animation: the stale top 9 ramen does not match ramen's current rating 6, so it is popped; the next top 8 sushi matches and is the answer" style="max-width:380px"><defs><marker id="h7a-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="h7a-4f46e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker><marker id="h7a-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="h7a-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="h7a-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs><text x="190" y="16" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">changeRating("ramen", 6) → highestRated()</text><text x="90" y="40" font-size="11" fill="#be185d" text-anchor="middle" font-weight="700">heap (top first)</text><g class="lz lz-a"><rect x="30" y="50" width="120" height="30" rx="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="90" y="70" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">9 · ramen</text><line class="lz-x" x1="34" y1="65" x2="146" y2="65" stroke="#dc2626" stroke-width="2"/></g><g class="lz lz-b"><rect x="30" y="86" width="120" height="30" rx="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="90" y="106" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">8 · sushi</text></g><g class="lz lz-c"><rect x="30" y="122" width="120" height="30" rx="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="90" y="142" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">6 · ramen</text></g><rect x="220" y="50" width="140" height="66" rx="9" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/><text x="290" y="68" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="700">rating right now</text><text x="290" y="88" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">ramen → 6</text><text x="290" y="106" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">sushi → 8</text><text x="290" y="150" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="700">top 9 ≠ 6 → stale, pop</text><text x="290" y="170" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="700">top 8 = 8 → answer sushi ✅</text><text x="190" y="196" font-size="12" fill="#6b675e" text-anchor="middle" font-weight="600">old items stay in; check them only when they reach the top</text></svg><figcaption>▶ 2353 Food Ratings: a rating change pushes a new item and leaves the old one in. The old one is thrown away only when it reaches the top.</figcaption></figure>
+
+<h3>2353 · Design a Food Rating System <span class="cx">⏱️ O(log n) per call, amortized · 📦 O(n + u) · u = rating changes</span></h3>
+<p class="trick">💡 A map keeps each food's true rating. One heap per cuisine (higher rating, then smaller name). A change pushes a new entry; <code>highestRated</code> pops tops whose rating no longer matches the map.</p>
+<pre class="language-tsx"><code class="language-tsx">type FoodInfo = {
+    cuisine: string;
+    rating: number;
+}
+
+type FoodEntry = {
+    name: string;
+    rating: number;
+}
+
+class FoodRatings {
+    private foodInfo: Map&lt;string, FoodInfo&gt;;
+    private cuisineHeaps: Map&lt;string, PriorityQueue&lt;FoodEntry&gt;&gt;;
+
+    constructor(foods: string[], cuisines: string[], ratings: number[]) {
+        this.foodInfo = new Map();
+        this.cuisineHeaps = new Map();
+
+        for (let i = 0; i &lt; foods.length; i++) {
+            const food = foods[i];
+            const cuisine = cuisines[i];
+            const rating = ratings[i];
+
+            this.foodInfo.set(food, { cuisine, rating });
+
+            if (!this.cuisineHeaps.has(cuisine)) {
+                this.cuisineHeaps.set(
+                    cuisine,
+                    new PriorityQueue&lt;FoodEntry&gt;(
+                        (a, b) =&gt; {
+                            if (a.rating !== b.rating) {
+                                return b.rating - a.rating;
+                            }
+                            return a.name.localeCompare(b.name);
+                        }
+                    )
+                );
+            }
+
+            this.cuisineHeaps.get(cuisine)!.enqueue({
+                name: food,
+                rating
+            });
+        }
+    }
+
+    changeRating(food: string, newRating: number): void {
+        const info = this.foodInfo.get(food)!;
+        info.rating = newRating;
+
+        this.cuisineHeaps.get(info.cuisine)!.enqueue({
+            name: food,
+            rating: newRating
+        });
+    }
+
+    highestRated(cuisine: string): string {
+        const heap = this.cuisineHeaps.get(cuisine);
+
+        while (true) {
+            const top = heap.front();
+            const currRating = this.foodInfo.get(top.name)!.rating;
+
+            if (top.rating === currRating) return top.name;
+
+            heap.dequeue();
+        }
+    }
+}</code></pre>
 
 <h3>1631 · Path With Minimum Effort <span class="cx">⏱️ O(mn log mn) · 📦 O(mn)</span></h3>
 <p class="trick">💡 Dijkstra where a path's cost is its <b>biggest</b> step, not the sum: <code>max(e, |diff|)</code>.</p>
@@ -971,12 +1100,12 @@ function maxAverageRatio(classes: number[][], extraStudents: number): number {
 <tr><td>2462</td><td>Total Cost to Hire K Workers 🧾</td><td>One heap of <code>[cost, side]</code>, ties to the left; refill from the side used.</td></tr>
 <tr><td>1046</td><td>Last Stone Weight</td><td>Max-heap; smash the top two, push the difference if it isn't 0.</td></tr>
 <tr><td>1167</td><td>Minimum Cost to Connect Sticks</td><td>Min-heap; join the two shortest, cost += their sum, push the sum.</td></tr>
-<tr><td>630</td><td>Course Schedule III</td><td>Sort by last day; max-heap of durations; late → drop the longest course taken.</td></tr>
+<tr><td>630</td><td>Course Schedule III 🧾</td><td>Sort by last day; max-heap of durations; late → drop the longest course taken.</td></tr>
 <tr><td>857</td><td>Minimum Cost to Hire K Workers</td><td>Sort by wage ÷ quality; max-heap keeps the k smallest qualities; cost = ratio × sum.</td></tr>
 <tr class="grp"><td colspan="3"><a href="#p-sched">🗓️ Scheduling</a> <span>· 6</span></td></tr>
 <tr><td>2402</td><td>Meeting Rooms III 🧾</td><td>Free rooms by number, busy by <code>[end, room]</code>; a delayed meeting keeps its duration.</td></tr>
 <tr><td>1882</td><td>Process Tasks Using Servers</td><td>Free <code>[weight, index]</code>, busy <code>[finish, weight, index]</code>; nothing free → the busy top takes it when it finishes.</td></tr>
-<tr><td>1834</td><td>Single-Threaded CPU</td><td>Sort by enqueue time (keep the index); heap of <code>[time, index]</code>; idle → jump to the next task.</td></tr>
+<tr><td>1834</td><td>Single-Threaded CPU 🧾</td><td>Sort by enqueue time (keep the index); heap of <code>[time, index]</code>; idle → jump to the next task.</td></tr>
 <tr><td>1353</td><td>Maximum Number of Events Attended</td><td>Each day push events that start, pop ones that ended, attend the one ending soonest.</td></tr>
 <tr><td>1851</td><td>Minimum Interval to Include Each Query 🧾</td><td>Sort both; push started intervals as <code>[size, end]</code>; pop ended tops.</td></tr>
 <tr><td>759</td><td>Employee Free Time</td><td>Merge everyone's intervals by start (sort or k-way merge); the gaps are free time.</td></tr>
@@ -984,7 +1113,7 @@ function maxAverageRatio(classes: number[][], extraStudents: number): number {
 <tr><td>1631</td><td>Path With Minimum Effort 🧾</td><td>Dijkstra with cost = biggest step on the path; skip stale entries.</td></tr>
 <tr><td>407</td><td>Trapping Rain Water II</td><td>Min-heap from the border; pop the lowest wall, a lower neighbour holds wall − h, push max(wall, h).</td></tr>
 <tr><td>218</td><td>The Skyline Problem 🧾</td><td>Start = <code>-h</code>, end = <code>h</code>; max-heap + count map; record when the max changes.</td></tr>
-<tr><td>2353</td><td>Design a Food Rating System</td><td>Heap per cuisine (best rating, then smaller name); pop tops whose rating is out of date.</td></tr>
+<tr><td>2353</td><td>Design a Food Rating System 🧾</td><td>Heap per cuisine (best rating, then smaller name); pop tops whose rating is out of date.</td></tr>
 <tr class="grp"><td colspan="3">🧰 Not a heap <span>· 7</span></td></tr>
 <tr><td>658</td><td>Find K Closest Elements</td><td>Binary search the window start: <code>x − arr[mid] &gt; arr[mid + k] − x</code> → move right.</td></tr>
 <tr><td>2050</td><td>Parallel Courses III</td><td>Topological sort (Kahn); a course ends at max(prerequisites' ends) + its own time.</td></tr>
