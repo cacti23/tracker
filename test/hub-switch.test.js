@@ -96,7 +96,7 @@ test('the Interview experiences button opens Google, and a reload stays there', 
 
 
 test('global search is visible only in notebooks with a supported hub-wide search', () => {
-  const { sandbox, getElement } = loadAppWithDom()
+  const { sandbox, getElement } = loadAppWithDom({ 'tracker-sync-token': 'test-token', 'tracker-sync-login': 'cacti23' })
   const search = getElement('global-search-input')
   assert.equal(search.hidden, false, 'DSA keeps problem search')
   assert.match(search.placeholder, /Search problems/)

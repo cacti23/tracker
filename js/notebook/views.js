@@ -71,8 +71,8 @@ const EMBEDS = {
   visuals:    { view: 'view-visuals', frame: 'visuals-frame', title: '🖼️ DSA Visuals',  src: 'visuals/visuals.html' },
   thoughts:   { view: 'view-page',    frame: 'page-frame',    title: '🧠 DSA Thoughts', src: 'dsa/dsa-thoughts.html' },
   jsbuiltins: { view: 'view-page',    frame: 'page-frame',    title: '📋 JS Built-ins', src: 'dsa/js-builtins.html' },
-  gocheat:    { view: 'view-page',    frame: 'page-frame',    title: '🐹 Go Cheat Sheet', src: 'dsa/go-cheatsheet.html', hub: 'go' },
-  golessons:  { view: 'view-page',    frame: 'page-frame',    title: '📚 Go Lesson Notes', src: 'dsa/go-lessons.html', hub: 'go' },
+  gocheat:    { view: 'view-page',    frame: 'page-frame',    title: '🐹 Go Cheat Sheet', src: 'dsa/go-cheatsheet.html', hub: 'dsa' },
+  golessons:  { view: 'view-page',    frame: 'page-frame',    title: '📚 Go Lesson Notes', src: 'dsa/go-lessons.html', hub: 'dsa' },
   sites:      { view: 'view-page',    frame: 'page-frame',    title: '🔖 Study Sites',  src: 'dsa/study-sites.html' },
   privacy:    { view: 'view-page',    frame: 'page-frame',    title: '🔒 Privacy & data', src: 'dsa/privacy.html' },
   postmortems: { view: 'view-page',  frame: 'page-frame',    title: '🔥 Postmortems', src: 'papers/postmortems.html' },
@@ -93,13 +93,14 @@ const EMBEDS = {
 for (const k of ['visuals', 'thoughts', 'jsbuiltins', 'howto']) EMBEDS[k].hub = 'dsa'
 for (const k of ['papers', 'postmortems', 'myquestions']) EMBEDS[k].hub = 'sd'   // sites and privacy are shared
 
-// ─── NOTEBOOK SWITCH (DSA | System Design | Interviews | Jobs | Go) ────────────────────────────────
+// ─── NOTEBOOK SWITCH (DSA | System Design | Interviews | Jobs) ────────────────────────────────
 // One named mode, kept per device (not synced). Opening a page that belongs to one notebook
 // switches to it, so a search hit or link never leaves the other notebook's sidebar showing.
 const HUB_MODE_KEY = 'dsa-hub-mode'
-const HUB_MODES = ['dsa', 'sd', 'exp', 'jobs', 'go']
+// Go was a fifth notebook for a day (v745); it is part of DSA now, so a saved 'go' opens DSA.
+const HUB_MODES = ['dsa', 'sd', 'exp', 'jobs']
 function setHubMode(m) {
-  if (!HUB_MODES.includes(m)) m = 'dsa'
+  if (!HUB_MODES.includes(m) || (m === 'jobs' && !isOwner())) m = 'dsa'
   document.body.dataset.hubMode = m
   document.querySelectorAll('.hub-tabs button').forEach(b => {
     if (b.dataset.mode === m) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current')
@@ -108,7 +109,7 @@ function setHubMode(m) {
   // Jobs and Interviews currently have their own page-level navigation/search, not a hub-wide index.
   const search = document.getElementById('global-search-input')
   if (search) {
-    search.hidden = m === 'jobs' || m === 'exp' || m === 'go'
+    search.hidden = m === 'jobs' || m === 'exp'
     search.placeholder = m === 'sd' ? '🔍 Search notes and terms…' : '🔍 Search problems…'
     if (search.hidden) search.value = ''
   }
@@ -121,11 +122,12 @@ function setHubMode(m) {
   try { localStorage.setItem(HUB_MODE_KEY, m) } catch {}
 }
 function switchHub(m) {
+  if (m === 'jobs' && !isOwner()) m = 'dsa'
   let last = null
   try { last = JSON.parse(localStorage.getItem(HUB_LAST_VIEW_KEY) || '{}')[m] } catch {}
   // Set the mode first: a shared page (Study Sites, Privacy) opens in the tab you clicked.
   setHubMode(m)
-  const home = m === 'sd' ? () => loadEmbed('sysdesign') : m === 'exp' ? loadGoogle : m === 'jobs' ? () => loadEmbed('jobtoday') : m === 'go' ? () => loadEmbed('gocheat') : loadDashboard
+  const home = m === 'sd' ? () => loadEmbed('sysdesign') : m === 'exp' ? loadGoogle : m === 'jobs' ? () => loadEmbed('jobtoday') : loadDashboard
   _openView(last, home)
 }
 
@@ -230,7 +232,7 @@ const PAPERS_SRC = EMBEDS.papers.src
 const VISUALS_SRC = EMBEDS.visuals.src
 function loadEmbed(key) {
   const e = EMBEDS[key]
-  if (!e) return loadDashboard()
+  if (!e || (e.hub === 'jobs' && !isOwner())) return loadDashboard()
   if (e.hub) setHubMode(e.hub)
   showView(e.view)
   psTimer.stop()
@@ -275,7 +277,7 @@ function _warmFrames() {
     if (f && !f.getAttribute('src')) f.setAttribute('src', e.src)
   }
   if (last.sd) warm('sysdesign')
-  if (last.jobs && EMBEDS[last.jobs]?.frame === 'jobs-frame') warm(last.jobs)
+  if (isOwner() && last.jobs && EMBEDS[last.jobs]?.frame === 'jobs-frame') warm(last.jobs)
 }
 function _scheduleWarmFrames() {
   const idle = window.requestIdleCallback || (fn => setTimeout(fn, 200))
@@ -560,6 +562,11 @@ function _dashWelcomeHtml(nQuestions, nTopics) {
       (signedIn ? '' : '<button type="button" class="dash-btn" data-click="DataSync.account">Sign in with GitHub</button>') +
       '<button type="button" class="dash-btn" data-click="loadEmbed" data-args="' + Actions.attrArgs(['howto']) + '">📖 2-minute guide</button>' +
     '</div>' +
+    // On a phone the sidebar (with Adi's links on top) is closed, so a first visit names the maker here too.
+    '<p class="dash-maker">Made by Adi. Find him on ' +
+      '<a href="https://www.linkedin.com/in/adityap314/" target="_blank" rel="noopener">LinkedIn</a>, ' +
+      '<a href="https://github.com/cacti23" target="_blank" rel="noopener">GitHub</a> and ' +
+      '<a href="https://leetcode.com/u/nxt23/" target="_blank" rel="noopener">LeetCode</a>.</p>' +
   '</section>'
 }
 

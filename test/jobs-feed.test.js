@@ -177,7 +177,7 @@ test('Jobs sidebar entries restore hover titles and hide decorative icons from a
 })
 
 test('Fresh feed opens in the Jobs notebook', () => {
-  const { sandbox, getElement } = loadAppWithDom()
+  const { sandbox, getElement } = loadAppWithDom({ 'tracker-sync-token': 'test-token', 'tracker-sync-login': 'cacti23' })   // Jobs opens only for Adi
   evalIn(sandbox, "loadEmbed('jobfeed')")
   assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/feed.html')
   assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
@@ -190,6 +190,8 @@ test('Fresh feed opens in the Jobs notebook', () => {
 test('the feed page lists, filters and marks new jobs', { skip: SKIP }, async () => {
   const { server, base } = await startServer()
   const { browser, context } = await openBrowser()
+  // The Jobs pages open only for Adi's GitHub account (jobs/theme.js); sign this browser in as him.
+  await context.addInitScript(() => { localStorage.setItem('tracker-sync-token', 'test-token'); localStorage.setItem('tracker-sync-login', 'cacti23') })
   try {
     const page = await context.newPage()
     const errors = []
@@ -360,6 +362,8 @@ test('applications can edit saved records and link the exact resume file', () =>
 test('application editing updates one record, keeps history, and displays its linked resume', { skip: SKIP }, async () => {
   const { server, base } = await startServer()
   const { browser, context } = await openBrowser()
+  // The Jobs pages open only for Adi's GitHub account (jobs/theme.js); sign this browser in as him.
+  await context.addInitScript(() => { localStorage.setItem('tracker-sync-token', 'test-token'); localStorage.setItem('tracker-sync-login', 'cacti23') })
   try {
     const page = await context.newPage()
     await page.goto(base + '/jobs/applications.html')

@@ -1,6 +1,6 @@
 'use strict'
-// Go notebook (Adi, 2026-12-16): a cheat sheet for all 17 chapters of Boot.dev's Learn Go, first in
-// the sidebar of its own 🐹 Go tab, then lesson notes for chapters 10 to 17. It opens in-pane like JS Built-ins
+// Go notes (Adi, 2026-12-16): a cheat sheet for all 17 chapters of Boot.dev's Learn Go, then lesson
+// notes for chapters 10 to 17. Since 2026-12-17 they sit in the DSA sidebar. It opens in-pane like JS Built-ins
 // (study-tools-inpane.test.js checks loadEmbed('gocheat')).
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -10,40 +10,34 @@ const { loadAppWithDom, evalIn } = require('./load-app')
 
 const ROOT = path.join(__dirname, '..')
 const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-const nav = HTML.slice(HTML.indexOf('<nav class="flex-grow-1'), HTML.indexOf('</nav>'))
+const nav = HTML.slice(HTML.indexOf('<nav class="flex-grow-1'), HTML.indexOf('</nav>', HTML.indexOf('<nav class="flex-grow-1')))
 const CSS = fs.readFileSync(path.join(ROOT, 'css', 'notebook.css'), 'utf8')
 const PAGE = fs.readFileSync(path.join(ROOT, 'dsa', 'go-cheatsheet.html'), 'utf8')
 const LESSONS = fs.readFileSync(path.join(ROOT, 'dsa', 'go-lessons.html'), 'utf8')
 
-test('Go is its own notebook: a 🐹 Go tab, and its sidebar starts with the cheat sheet', () => {
-  // Adi, 2026-12-16: "Add a separate section for go on top", so Go left the DSA sidebar.
-  assert.match(HTML, /<button type="button" data-mode="go" data-click="switchHub" data-args='\["go"\]'>.*🐹.*>Go<\/span><\/button>/)
-  const label = nav.indexOf('<p class="sidebar-section-label" data-hub="go">🐹 Learn Go</p>')
-  assert.ok(label > -1, 'the Go section label is missing')
-  const firstButton = nav.slice(label).match(/<button type="button" id="(nav-[a-z]+)"[^>]*>/)
-  assert.equal(firstButton[1], 'nav-gocheat')
-  assert.match(firstButton[0], /data-hub="go" data-click="loadEmbed" data-args='\["gocheat"\]'/)
-  // Adi, 2026-12-16: "cover all the remaining section as well ... and store those lessons".
-  const buttons = [...nav.slice(label).matchAll(/<button type="button" id="(nav-[a-z]+)" data-hub="go"/g)].map(m => m[1])
-  assert.deepEqual(buttons, ['nav-gocheat', 'nav-golessons'])
-  assert.doesNotMatch(nav, /data-hub="dsa">🐹/, 'Go is no longer a DSA section')
-  assert.match(CSS, /body:not\(\[data-hub-mode="go"\]\) #sidebar \[data-hub="go"\]/)
-  assert.match(CSS, /body\[data-hub-mode="go"\] #sidebar \.sidebar-nav > :not\(\[data-hub="go"\]\)/)
+test('Go sits in the DSA sidebar, under Recently solved, with no tab or heading of its own', () => {
+  // Adi, 2026-12-17: "Go is mentioned 2 times ... Go will be for DSA itself", so the 🐹 Go tab and the
+  // "🐹 Learn Go" heading went, and the two Go pages joined the DSA sidebar.
+  assert.doesNotMatch(HTML, /data-mode="go"/, 'no Go tab')
+  assert.doesNotMatch(HTML, /data-hub="go"/, 'no Go-only sidebar items')
+  assert.doesNotMatch(nav, /Learn Go<\/p>/, 'no Go heading over the Go cheat sheet')
+  const buttons = [...nav.matchAll(/<button type="button" id="(nav-[a-z]+)" data-hub="dsa"/g)].map(m => m[1])
+  const at = buttons.indexOf('nav-recent')
+  assert.deepEqual(buttons.slice(at, at + 3), ['nav-recent', 'nav-gocheat', 'nav-golessons'])
+  assert.ok(nav.indexOf('id="nav-golessons"') < nav.indexOf('data-hub="dsa">Topics</p>'), 'Go comes before the topics')
+  assert.doesNotMatch(CSS, /data-hub-mode="go"|data-hub="go"/)
 })
 
-test('the Go tab opens the cheat sheet, and a reload stays in Go', () => {
+test('the Go pages open in-pane in DSA, and a saved Go notebook opens DSA', () => {
   const { sandbox, getElement } = loadAppWithDom()
-  evalIn(sandbox, "switchHub('go')")
-  assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'go')
+  evalIn(sandbox, "switchHub('sd')")
+  evalIn(sandbox, "loadEmbed('gocheat')")
+  assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'dsa')
   assert.equal(getElement('page-frame').getAttribute('src'), 'dsa/go-cheatsheet.html')
-  assert.equal(getElement('global-search-input').hidden, true, 'no Go search index, so no search box')
+  // Someone who used the Go tab while it existed (v745 to v747) comes back to DSA, still on the sheet.
   const again = loadAppWithDom({ 'dsa-hub-mode': 'go', 'dsa-current-view-v1': 'gocheat' })
-  assert.equal(evalIn(again.sandbox, 'document.body.dataset.hubMode'), 'go')
+  assert.equal(evalIn(again.sandbox, 'document.body.dataset.hubMode'), 'dsa')
   assert.equal(again.getElement('page-frame').getAttribute('src'), 'dsa/go-cheatsheet.html')
-  // Opening the sheet from anywhere (a link, the DSA notebook) switches to Go.
-  const fromDsa = loadAppWithDom()
-  evalIn(fromDsa.sandbox, "loadEmbed('gocheat')")
-  assert.equal(evalIn(fromDsa.sandbox, 'document.body.dataset.hubMode'), 'go')
 })
 
 test('the cheat sheet covers all 17 chapters, then a self-test', () => {

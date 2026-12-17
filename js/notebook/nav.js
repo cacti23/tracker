@@ -55,7 +55,7 @@ function handleGlobalSearch() {
   if (!input) return
   
   const mode = document.body.dataset.hubMode
-  if (mode === 'jobs' || mode === 'exp' || mode === 'go') return
+  if (mode === 'jobs' || mode === 'exp') return
   const query = input.value.trim()
   
   if (query.length === 0 && mode === 'sd') {
