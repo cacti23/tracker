@@ -80,6 +80,14 @@ function _subLink(lcKey) {
     (subs.length > 1 ? ' most recent saved submission (' + subs.length + ' saved)' : ' saved submission') +
     '" data-click="stop" data-stop>🔗</a>' : ''
 }
+// ▶ The question's YouTube walkthrough (your own pasted link first, see getQuestionVideo), beside
+// 🔗 and ↗ on practice rows. Shown only when there is one: adding a link stays on the question card.
+function _vidLink(q, lcKey) {
+  const v = getQuestionVideo(q, lcKey)
+  if (!v) return ''
+  const label = 'Watch the solution: ' + _videoChannelName(v)
+  return '<a href="' + escHtml(_videoUrl(v)) + '" target="_blank" rel="noopener noreferrer" class="ps-q-link ps-yt-link" title="' + escHtml(label) + '" aria-label="' + escHtml(label) + '" data-click="stop" data-stop>' + VIDEO_PLAY_SVG + '</a>'
+}
 function _topicIcon(lcKey) {
   const tKey = Object.keys(TOPIC_MODULES).find(k => TOPIC_MODULES[k].questions?.[lcKey])
   const tEntry = tKey ? TOPICS.find(t => t.key === tKey) : null
@@ -126,6 +134,7 @@ function _buildReviseItem([lcKey, q], i, ctx) {
     '</span>' +
     jumpBtn +
     subLink +
+    _vidLink(q, lcKey) +
     _lcLink(q) +
     '</div>'
   )
@@ -259,6 +268,7 @@ function _buildPracticeItem([lcKey, q], i, showTopic) {
     gradeBtns +
     jumpBtn +
     subLink +
+    _vidLink(q, lcKey) +
     _lcLink(q) +
     '</div>'
   )
