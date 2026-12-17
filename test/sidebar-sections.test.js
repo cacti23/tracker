@@ -54,7 +54,8 @@ test('opening Paper Club or Postmortems switches to the System Design notebook',
 
 test('Privacy is in the sidebar footer with the privacy line', () => {
   assert.ok(!nav.includes('id="nav-privacy"'))
-  const footer = HTML.slice(HTML.indexOf('<div class="sidebar-footer">')).slice(0, 3200)
+  // The footer runs to the end of the sidebar (it also holds the maker's links since 2026-12-17).
+  const footer = HTML.slice(HTML.indexOf('<div class="sidebar-footer">'), HTML.indexOf('</aside>'))
   assert.match(footer, /id="nav-privacy"[^>]*data-click="loadEmbed" data-args='\["privacy"\]'/)
   assert.match(footer, /No ads, no cookies, only anonymous page counts\. Your progress stays in your browser and your own GitHub\./)
 })
