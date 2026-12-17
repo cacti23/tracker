@@ -171,7 +171,8 @@ function _regradeRow(listEl, items, done, lcKey, build, banner) {
   const idx = items.findIndex(([k]) => k === lcKey)
   const row = listEl.querySelector('.ps-q-row[data-lc-key="' + lcKey + '"]')
   if (row && idx !== -1) row.outerHTML = build(items[idx], idx)
-  if (banner && items.every(([k]) => done.has(k))) _doneBanner(listEl, banner + ' · <span style="color:var(--green)">' + done.size + ' graded</span>')
+  // Count the rows in this list, not the whole done set: rows a − dropped are no longer on screen.
+  if (banner && items.every(([k]) => done.has(k))) _doneBanner(listEl, banner + ' · <span style="color:var(--green)">' + items.length + ' graded</span>')
 }
 // The one closing banner a list gets (never a second).
 function _doneBanner(listEl, html) {
@@ -271,6 +272,7 @@ function _buildPracticeItem([lcKey, q], i, showTopic) {
 function _practiceGrade(ev, lcKey, grade, showTopic) {
   if (ev) ev.stopPropagation()
   gradeRevise(lcKey, grade)
+  logRecent(lcKey, grade)   // a dashboard set is practice too, so it shows in the topic's 🕘 Recent
   if (grade === 'solid') _psCreditCleanSolve(lcKey)
   if (showTopic) { _qpDoneThisSession.add(lcKey); _saveQpState() } else { _psDoneThisSession.add(lcKey); _psSaveSession() }
   const items  = showTopic ? _qpResults : _psCurrentItems
@@ -285,7 +287,7 @@ function _practiceGrade(ev, lcKey, grade, showTopic) {
 const PS_MODES = [
   ['graded', '🕒 Graded', 'Graded — solve the questions you have graded on the cards; ranked ✗ forgot → ~ shaky → ✓ confident'],
   ['revise-pattern', '🧩 By Pattern', 'By Pattern — active recall scoped to just the pattern(s) you pick'],
-  ['recent', '🕘 Recent', 'Recent — a read-only log of what you graded in Graded/By Pattern, newest first'],
+  ['recent', '🕘 Recent', 'Recent — a read-only log of what you graded in a practice list (here or on the dashboard), newest first'],
   ['pinned', '📌 Pinned', 'Pinned — every question you pinned 📌 on the cards in this topic'],
 ]
 function _buildPracticePanel(topicKey, mod) {
@@ -444,7 +446,6 @@ function _confirmClear(items, done) {
   const graded = items.filter(([k]) => done.has(k)).length
   return !graded || confirm('Clear this set? ' + graded + ' graded row' + (graded === 1 ? '' : 's') + ' will disappear from the list (your grades are kept).')
 }
-function _qpSolvedMsg() { return '✅ Session complete · <span style="color:var(--green)">' + _qpDoneThisSession.size + ' solved</span>' }
 function _psClear(topicKey) {
   if (!TOPIC_MODULES[topicKey] || !_psCurrentItems.length) return
   if (!_confirmClear(_psCurrentItems, _psDoneThisSession)) return
@@ -588,8 +589,11 @@ function _psModePool(topicKey, count) {
     // re-grades the question ✓ solid, and THAT is what sinks it). ✗ forgot /
     // ~ shaky ALWAYS appear; ✓ solid only rejoins once its REVISE_LADDER interval is up
     // (isReviseDue), and `count` caps how many of those due-solid rows pad the list after them.
+    // Ranked by _weaknessRank, the same as the dashboard's Graded: a ✗ stays first until a clean
+    // ✓ solve in a list clears its must-code flag, even if a card ✓ changed the grade meanwhile
+    // (ranking by the grade alone hid it here while the dashboard still showed it as forgot).
     const graded = Object.entries(mod.questions).filter(([k]) => getRevise(k))
-    return _weakThenSolid(graded, k => ({ forgot: 0, shaky: 1 }[getRevise(k).grade] ?? 2), count, isReviseDue)
+    return _weakThenSolid(graded, _weaknessRank, count, isReviseDue)
   }
   if (_psMode === 'revise-pattern') {
     // By Pattern = same active-recall pass as Revise, but scoped to only the pattern(s) selected
@@ -604,7 +608,7 @@ function _psModePool(topicKey, count) {
     return _psRankedRevisePool(due, count)
   }
   if (_psMode === 'recent') {
-    // Recent = a read-only, newest-first log of what you graded in Graded/By Pattern — a place
+    // Recent = a read-only, newest-first log of what you graded in a practice list — a place
     // to glance back at what you just practiced, not another pool to solve or grade from.
     const seen = new Set()
     const pool = []
@@ -630,7 +634,7 @@ function _psEmptyMsg() {
   if (_psMode === 'pinned') return 'No pinned questions in this topic yet — tap 📌 on a question card below.'
   if (_psClearedTopics.has(currentTopicKey)) return 'Set cleared — pick a count and hit ▶ Generate to build a new one.'
   if (_psMode === 'graded') return 'You haven’t graded any questions in this topic yet — grade them with the 🧠 ✓/~/✗ chip on the cards.'
-  if (_psMode === 'recent') return 'Nothing graded yet in Graded or By Pattern for this topic — practice a set to build your log.'
+  if (_psMode === 'recent') return 'Nothing graded yet in a practice list for this topic — practice a set to build your log.'
   return _psRevisePatterns.size ? 'Nothing due for the selected pattern(s) right now — come back later.' : 'Select one or more patterns above to build a revise set.'
 }
 function _renderPracticePanel() {

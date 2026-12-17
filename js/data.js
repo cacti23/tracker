@@ -393,7 +393,7 @@ function getReviseState(lcKey) {
 }
 
 // ─── RECENT ACTIVITY LOG ────────────────────────────────────────────────────
-// Newest-first history of grades thrown from a Graded/By Pattern session (NOT from grading
+// Newest-first history of grades thrown from a practice list: Graded, By Pattern or a dashboard set (NOT from grading
 // directly on a question card — that's a deliberate scope cut so this stays "what did I just
 // practice", not the full revise history). shape: [{ lcKey, grade, ts: ISO }, ...] newest first.
 const RECENT_LOG_KEY = 'dsa-recent-log-v1'

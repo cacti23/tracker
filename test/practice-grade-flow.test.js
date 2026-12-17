@@ -70,7 +70,7 @@ test('dashboard solve list: rows tint as graded, banner once all are graded, −
   await page.locator('#qp-btn-dec').click()                        // 4 → 3: drops ungraded keys[2], keeps graded keys[3]
   await page.locator('#qp-btn-dec').click()                        // 3 → 2: drops ungraded keys[0]
   assert.deepEqual(await rows(page, 'qp-results'), [keys[1] + 'ps-q-solid', keys[3] + 'ps-q-shaky'])
-  assert.deepEqual(await banners(page, 'qp-results'), ['✅ Session complete · 2 solved'], 'every row left is graded')
+  assert.deepEqual(await banners(page, 'qp-results'), ['✅ Session complete · 2 graded'], 'every row left is graded')
   await page.locator('#qp-btn-dec').click()                        // 2 → 1: now a graded row has to go
   assert.deepEqual(await rows(page, 'qp-results'), [keys[1] + 'ps-q-solid'])
   assert.deepEqual(errors, [])
