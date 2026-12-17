@@ -1,6 +1,6 @@
 'use strict'
-// Go notes (Adi, 2026-12-16): a cheat sheet for all 17 chapters of Boot.dev's Learn Go, then lesson
-// notes for chapters 10 to 17. Since 2026-12-17 they sit in the DSA sidebar. It opens in-pane like JS Built-ins
+// Go notes (Adi, 2026-12-16): a cheat sheet for all 17 chapters of Boot.dev's Learn Go. Since 2026-12-17
+// it sits in the DSA sidebar, and the separate lesson notes page is gone: "Cheat sheets is enough". It opens in-pane like JS Built-ins
 // (study-tools-inpane.test.js checks loadEmbed('gocheat')).
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -13,7 +13,6 @@ const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
 const nav = HTML.slice(HTML.indexOf('<nav class="flex-grow-1'), HTML.indexOf('</nav>', HTML.indexOf('<nav class="flex-grow-1')))
 const CSS = fs.readFileSync(path.join(ROOT, 'css', 'notebook.css'), 'utf8')
 const PAGE = fs.readFileSync(path.join(ROOT, 'dsa', 'go-cheatsheet.html'), 'utf8')
-const LESSONS = fs.readFileSync(path.join(ROOT, 'dsa', 'go-lessons.html'), 'utf8')
 
 test('Go sits in the DSA sidebar, under Recently solved, with no tab or heading of its own', () => {
   // Adi, 2026-12-17: "Go is mentioned 2 times ... Go will be for DSA itself", so the 🐹 Go tab and the
@@ -23,8 +22,8 @@ test('Go sits in the DSA sidebar, under Recently solved, with no tab or heading 
   assert.doesNotMatch(nav, /Learn Go<\/p>/, 'no Go heading over the Go cheat sheet')
   const buttons = [...nav.matchAll(/<button type="button" id="(nav-[a-z]+)" data-hub="dsa"/g)].map(m => m[1])
   const at = buttons.indexOf('nav-recent')
-  assert.deepEqual(buttons.slice(at, at + 3), ['nav-recent', 'nav-gocheat', 'nav-golessons'])
-  assert.ok(nav.indexOf('id="nav-golessons"') < nav.indexOf('data-hub="dsa">Topics</p>'), 'Go comes before the topics')
+  assert.deepEqual(buttons.slice(at, at + 2), ['nav-recent', 'nav-gocheat'])
+  assert.ok(nav.indexOf('id="nav-gocheat"') < nav.indexOf('data-hub="dsa">Topics</p>'), 'Go comes before the topics')
   assert.doesNotMatch(CSS, /data-hub-mode="go"|data-hub="go"/)
 })
 
@@ -52,17 +51,34 @@ test('the cheat sheet covers all 17 chapters, then a self-test', () => {
   assert.equal((PAGE.match(/<details>/g) || []).length, 20)
 })
 
-test('the lesson notes have one entry for each of the 57 lessons in chapters 10 to 17', () => {
-  const counts = { 10: 7, 11: 9, 12: 13, 13: 10, 14: 5, 15: 9, 16: 3, 17: 1 } // Boot.dev's syllabus
-  for (const [ch, n] of Object.entries(counts)) {
-    assert.match(LESSONS, new RegExp(`<h2 id="l${ch}">${ch} · `), 'chapter ' + ch)
-    assert.match(LESSONS, new RegExp(`<a href="#l${ch}">`), 'chapter ' + ch + ' is in the page menu')
-    for (let i = 1; i <= n; i++) assert.match(LESSONS, new RegExp(`<b class="n">${ch}\\.${i}</b>`), `lesson ${ch}.${i}`)
-    assert.doesNotMatch(LESSONS, new RegExp(`<b class="n">${ch}\\.${n + 1}</b>`), `chapter ${ch} has ${n} lessons`)
+test('the Go lesson notes page is gone, with nothing left pointing at it', () => {
+  // Adi, 2026-12-17: "Go lessons notes are not needed ... Cheat sheets is enough".
+  assert.ok(!fs.existsSync(path.join(ROOT, 'dsa', 'go-lessons.html')))
+  for (const f of ['index.html', 'js/notebook/views.js', 'sitemap.xml', 'dsa/go-cheatsheet.html', 'dsa/how-to-use.html']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /go-lessons|golessons|Lesson Notes/i, f)
   }
-  assert.equal((LESSONS.match(/<li>/g) || []).length, 57)
-  assert.match(LESSONS, /<script src="\.\.\/js\/back-button\.js"><\/script>/)
-  assert.doesNotMatch(LESSONS, /<script>/, 'no inline script')
+})
+
+test('the cheat sheet keeps the other lesson points short, and lists all 19 Go proverbs', () => {
+  // Adi, 2026-12-17: "actually a cheat sheet ... You don't make it way too extremely big".
+  const extra = [...PAGE.matchAll(/<div class="box more">([\s\S]*?)<\/div>/g)].map(m => m[1])
+  assert.ok(extra.length >= 12, 'most chapters carry their extra lesson points')
+  for (const box of extra) assert.ok((box.match(/<li>/g) || []).length <= 8, 'a short list, not a lesson dump')
+  const proverbs = PAGE.slice(PAGE.indexOf('<h2 id="g17">'), PAGE.indexOf('<h2 id="g18">'))
+  assert.equal((proverbs.match(/<tr><td>/g) || []).length, 19)
+  assert.ok(PAGE.length < 80000, 'the page stays a quick read')
+})
+
+test('Go shows the real Go logo, and Adi\'s links show real LinkedIn, GitHub and LeetCode logos', () => {
+  assert.doesNotMatch(HTML + PAGE, /🐹/, 'no gopher emoji')
+  assert.match(nav, /id="nav-gocheat"[\s\S]*?<svg class="go-logo"[\s\S]*?fill="#00ADD8"/)
+  assert.match(PAGE, /<h1 class="title"><svg class="go-logo"/)
+  const social = HTML.slice(HTML.indexOf('<nav class="sf-social"'), HTML.indexOf('</nav>', HTML.indexOf('<nav class="sf-social"')))
+  for (const name of ['LinkedIn', 'GitHub', 'LeetCode']) {
+    assert.match(social, new RegExp(`aria-label="${name}"><svg class="sf-ico"[^>]*aria-hidden="true"[\\s\\S]*?<span>${name}</span>`), name)
+  }
+  assert.doesNotMatch(social, /💼|🐙|🧩/)
+  assert.match(CSS, /@media \(max-width: 340px\) \{ #sidebar \.sf-social a span \{ display: none; \}/, 'tiny screens keep just the logos')
 })
 
 test('the cheat sheet highlights Go with the bundled Prism, no autoloader, and has the back button', () => {
@@ -79,8 +95,7 @@ test('the cheat sheet highlights Go with the bundled Prism, no autoloader, and h
   assert.doesNotMatch(PAGE, /<script>/, 'no inline script, so the CSP hash list stays as it is')
 })
 
-test('the cheat sheet and the lesson notes are in the sitemap', () => {
+test('the cheat sheet is in the sitemap', () => {
   const map = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8')
   assert.match(map, /\/dsa\/go-cheatsheet\.html<\/loc>/)
-  assert.match(map, /\/dsa\/go-lessons\.html<\/loc>/)
 })
