@@ -209,3 +209,17 @@ test('the Jobs pages show a private note to visitors, and robots skip them', () 
   assert.match(guide, /<section id="jobs" data-owner-only hidden>/)
   assert.match(guide, /<script src="\.\.\/js\/owner\.js"><\/script>/)
 })
+
+test('jobs/theme.js runs whole for a visitor and for Adi (it hides the page only for the visitor)', () => {
+  const run = (store) => {
+    const ctx = {
+      localStorage: { getItem: (k) => (k in store ? store[k] : null) },
+      document: { documentElement: { dataset: {} }, head: { appendChild() {} }, createElement: () => ({}), addEventListener() {} },
+      window: { addEventListener() {} },
+    }
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'jobs', 'theme.js'), 'utf8'), ctx)
+    return ctx.document.documentElement.dataset
+  }
+  assert.deepEqual({ ...run({}) }, { theme: 'dark', private: '' })
+  assert.deepEqual({ ...run({ 'tracker-sync-token': 't', 'tracker-sync-login': 'cacti23', 'dsa-theme': 'light' }) }, { theme: 'light' })
+})

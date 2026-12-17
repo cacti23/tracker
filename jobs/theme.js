@@ -12,7 +12,8 @@
 // Jobs is the owner's own job hunt (Adi, 2026-12-17): signed in as anyone else, or not at all, a jobs
 // page shows a short note instead of its content. Same rule as js/owner.js (every jobs page loads this
 // file in <head>, so the content never flashes). Hiding only: the repo and these files are public.
-(function () {
+// The leading ; keeps this from being read as a call on the theme block above (no semicolons there).
+;(function () {
   var owner = false
   try { owner = !!localStorage.getItem('tracker-sync-token') && localStorage.getItem('tracker-sync-login') === 'cacti23' } catch (e) {}
   if (owner) return
