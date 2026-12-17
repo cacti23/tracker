@@ -2,563 +2,710 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Trie — Learning Sheet</title>
+<title>Trie — Cheat Sheet</title>
+<link rel="icon" href="../icons/trie.svg" type="image/svg+xml"/>
 <link href="../vendor/prism/themes/prism.min.css" rel="stylesheet"/><link href="../css/prism-contrast.css" rel="stylesheet"/>
 <link href="../css/notes.css" rel="stylesheet"/>
 <style>
-  :root{ --accent:#9333ea; --accent-soft:#9333ea14; --accent-line:#9333ea40; --ink:#37352f; --muted:#6b675e; --rule:#ebe9e4; --code-bg:#f6f8f8; --warn:#c2410c; }
-  body{margin:2.2em auto;max-width:900px;padding:0 18px;color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;}
+  :root{ --accent:#1d4ed8; --accent-soft:#1d4ed814; --accent-line:#1d4ed840; --ink:#37352f; --muted:#6b675e; --rule:#ebe9e4; --code-bg:#f6f7f9; --warn:#c2410c; }
+  body{margin:2.2em auto;max-width:900px;padding:0 18px;color:var(--ink);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;}
   h2{font-size:1.5rem;font-weight:700;margin:2.2em 0 .2em;letter-spacing:-.01em;padding-top:.5em;border-top:1px solid var(--rule)}
-  h3{font-size:1.13rem;font-weight:700;margin:1.4em 0 .15em}
-  h4{margin:1.2em 0 .2em;font-size:1.02rem}
+  h3{font-size:1.13rem;font-weight:700;margin:1.6em 0 .15em}
+  h3 .cx{font-size:.8rem;font-weight:600;color:var(--muted);margin-left:.4em;white-space:nowrap}
+  p.trick{margin:.2em 0 .4em;color:var(--ink)}
   code:not([class*=language]){background:var(--code-bg);padding:.08em .38em;border-radius:5px;font-size:.88em;font-family:"SF Mono",SFMono-Regular,Consolas,monospace}
-  .nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:1.4em 0 0}
+  .nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:1.4em 0 0}
   .nav a{display:block;padding:9px 12px;border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:7px;color:var(--ink);font-size:.92rem;background:#fff;transition:.12s}
   .nav a b{display:block;font-size:.7rem;color:var(--muted);font-weight:600;letter-spacing:.04em}
   .tldr{font-style:italic;color:var(--accent);font-weight:600;font-size:1.04rem;margin:.1em 0 .7em}
-  pre[class*=language]{border:1px solid var(--rule);border-radius:9px;font-size:.86rem;margin:.9em 0;line-height:1.5}
-  figure{margin:1.2em 0;text-align:center} figure svg{max-width:100%;height:auto}
-  figcaption{color:var(--muted);font-size:.84rem;margin-top:.4em}
+  pre[class*=language]{border:1px solid var(--rule);border-radius:9px;font-size:.86rem;margin:.6em 0 .9em;line-height:1.5;overflow-x:auto}
+  details{margin:.8em 0} details summary{cursor:pointer;font-weight:600}
+  @media (max-width:600px){table{display:block;overflow-x:auto}}
   .qa td.a{filter:blur(4.5px);transition:filter .1s;cursor:pointer} .qa td.a:hover,.qa td.a:active{filter:none}
+  .box.thought{border-left-color:#0d9488;background:#0d94880f}
+  .box.idea{border-left-color:#d97706;background:#f59e0b12}
+  .box.thought ul{margin:.25em 0 0;padding-left:1.1em} .box.thought li{margin:.15em 0}
+  figure.diag .panes{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  figure.diag .pane{flex:1 1 260px;max-width:340px}
+  figure.diag{margin:1em 0;padding:.8em .6em;border:1px solid var(--rule);border-radius:9px;background:#fff}
+  figure.diag svg{display:block;width:100%;height:auto;margin:0 auto}
+  figure.diag figcaption{color:var(--muted);font-size:.86rem;margin-top:.5em;text-align:center}
+  table.must tr.grp td{background:var(--accent-soft);color:var(--accent);font-weight:700;border-top:2px solid var(--accent-line)}
+  table.must tr.grp td a{color:var(--accent)} table.must tr.grp span{color:var(--muted);font-weight:600}
   .pill{display:inline-block;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);border-radius:20px;padding:.05em .6em;font-size:.78rem;font-weight:600;margin:.1em .15em}
-  @media print{.nav{display:none}body{margin:0}}
-  /* collapsible (fold) sections */
-  details.fold{margin:1em 0;border:1px solid var(--rule);border-radius:9px;overflow:hidden}
-  details.fold>summary{cursor:pointer;list-style:none;font-weight:600;color:var(--accent);padding:.55em .85em;background:var(--accent-soft)}
-  details.fold>summary::-webkit-details-marker{display:none}
-  details.fold>summary::before{content:"▸  ";font-weight:700}
-  details.fold[open]>summary{border-bottom:1px solid var(--rule)}
-  details.fold[open]>summary::before{content:"▾  "}
-  details.fold>*:not(summary){margin-left:.9em;margin-right:.9em}
-  details.fold .box{border:0;background:none;padding-left:0;padding-right:0}
+  figure.anim .r1-f0{animation:r1F0 14s linear infinite}@keyframes r1F0{0%,14.09%{opacity:1}14.29%,100%{opacity:0}}
+  figure.anim .r1-f1{animation:r1F1 14s linear infinite}@keyframes r1F1{0%,14.09%{opacity:0}14.29%,28.37%{opacity:1}28.57%,100%{opacity:0}}
+  figure.anim .r1-f2{animation:r1F2 14s linear infinite}@keyframes r1F2{0%,28.37%{opacity:0}28.57%,42.66%{opacity:1}42.86%,100%{opacity:0}}
+  figure.anim .r1-f3{animation:r1F3 14s linear infinite}@keyframes r1F3{0%,42.66%{opacity:0}42.86%,56.94%{opacity:1}57.14%,100%{opacity:0}}
+  figure.anim .r1-f4{animation:r1F4 14s linear infinite}@keyframes r1F4{0%,56.94%{opacity:0}57.14%,71.23%{opacity:1}71.43%,100%{opacity:0}}
+  figure.anim .r1-f5{animation:r1F5 14s linear infinite}@keyframes r1F5{0%,71.23%{opacity:0}71.43%,85.51%{opacity:1}85.71%,100%{opacity:0}}
+  figure.anim .r1-f6{animation:r1F6 14s linear infinite}@keyframes r1F6{0%,85.51%{opacity:0}85.71%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .r2-f0{animation:r2F0 16s linear infinite}@keyframes r2F0{0%,12.30%{opacity:1}12.5%,100%{opacity:0}}
+  figure.anim .r2-f1{animation:r2F1 16s linear infinite}@keyframes r2F1{0%,12.30%{opacity:0}12.5%,24.80%{opacity:1}25.0%,100%{opacity:0}}
+  figure.anim .r2-f2{animation:r2F2 16s linear infinite}@keyframes r2F2{0%,24.80%{opacity:0}25.0%,37.30%{opacity:1}37.5%,100%{opacity:0}}
+  figure.anim .r2-f3{animation:r2F3 16s linear infinite}@keyframes r2F3{0%,37.30%{opacity:0}37.5%,49.80%{opacity:1}50.0%,100%{opacity:0}}
+  figure.anim .r2-f4{animation:r2F4 16s linear infinite}@keyframes r2F4{0%,49.80%{opacity:0}50.0%,62.30%{opacity:1}62.5%,100%{opacity:0}}
+  figure.anim .r2-f5{animation:r2F5 16s linear infinite}@keyframes r2F5{0%,62.30%{opacity:0}62.5%,74.80%{opacity:1}75.0%,100%{opacity:0}}
+  figure.anim .r2-f6{animation:r2F6 16s linear infinite}@keyframes r2F6{0%,74.80%{opacity:0}75.0%,87.30%{opacity:1}87.5%,100%{opacity:0}}
+  figure.anim .r2-f7{animation:r2F7 16s linear infinite}@keyframes r2F7{0%,87.30%{opacity:0}87.5%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .r3-f0{animation:r3F0 12s linear infinite}@keyframes r3F0{0%,19.80%{opacity:1}20.0%,100%{opacity:0}}
+  figure.anim .r3-f1{animation:r3F1 12s linear infinite}@keyframes r3F1{0%,19.80%{opacity:0}20.0%,39.80%{opacity:1}40.0%,100%{opacity:0}}
+  figure.anim .r3-f2{animation:r3F2 12s linear infinite}@keyframes r3F2{0%,39.80%{opacity:0}40.0%,59.80%{opacity:1}60.0%,100%{opacity:0}}
+  figure.anim .r3-f3{animation:r3F3 12s linear infinite}@keyframes r3F3{0%,59.80%{opacity:0}60.0%,79.80%{opacity:1}80.0%,100%{opacity:0}}
+  figure.anim .r3-f4{animation:r3F4 12s linear infinite}@keyframes r3F4{0%,79.80%{opacity:0}80.0%,99.80%{opacity:1}100%{opacity:1}}
+  figure.anim .r5-f0{animation:r5F0 10s linear infinite}@keyframes r5F0{0%,24.80%{opacity:1}25.0%,100%{opacity:0}}
+  figure.anim .r5-f1{animation:r5F1 10s linear infinite}@keyframes r5F1{0%,24.80%{opacity:0}25.0%,49.80%{opacity:1}50.0%,100%{opacity:0}}
+  figure.anim .r5-f2{animation:r5F2 10s linear infinite}@keyframes r5F2{0%,49.80%{opacity:0}50.0%,74.80%{opacity:1}75.0%,100%{opacity:0}}
+  figure.anim .r5-f3{animation:r5F3 10s linear infinite}@keyframes r5F3{0%,74.80%{opacity:0}75.0%,99.80%{opacity:1}100%{opacity:1}}
+  @media print{
+    .nav{display:none}
+    body{margin:0;max-width:100%;padding:0;font-size:12px;line-height:1.4}
+    h1.title{font-size:1.6rem}
+    h2{font-size:1.15rem;margin-top:1em;page-break-after:avoid}
+    h3{font-size:1rem;page-break-after:avoid}
+    pre[class*=language]{font-size:.7rem;line-height:1.35}
+    tr,.box,pre,figure.diag{page-break-inside:avoid}
+    .qa td.a{filter:none}
+    details{display:block} details>*{display:block}
+    figure.anim *{animation:none!important}
+    @page{size:A4;margin:8mm}
+  }
 </style>
 <script src="../js/analytics.js" defer></script>
+<script src="../js/sheet-stepper.js" defer></script>
 </head>
-<body>
-
-<h1 class="title">🔡 Trie</h1>
-<p class="sub">A learning sheet — a tree whose edges are characters. It answers prefix questions in O(L), no matter how many words you've stored.</p>
+<body><h1 class="title">🔡 Trie</h1>
+<p class="sub">The night-before sheet: a trie is a tree of letters where words that start the same share a path. Every operation walks one letter at a time, so it costs the word's length, not the number of words. Six shapes, each written the way you already wrote it.</p>
 
 <nav class="nav">
-  <a href="#think"><b>01 · MINDSET</b>How to think &amp; invent it</a>
-  <a href="#plan"><b>02 · DECIDE</b>Attack plan &amp; anti-patterns</a>
-  <a href="#recognize"><b>03 · SPOT IT</b>Recognition map</a>
-  <a href="#patterns"><b>04 · CORE</b>The 5 patterns</a>
-  <a href="#complexity"><b>05 · COST</b>Complexity</a>
-  <a href="#pitfalls"><b>06 · BUGS</b>Pitfalls + the test that catches each</a>
-  <a href="#selfcheck"><b>07 · TEST</b>Self-check</a>
+  <a href="#think"><b>00 · THINK</b>Shared prefixes</a>
+  <a href="#spot"><b>01 · SPOT IT</b>Signal → shape</a>
+  <a href="#p-core"><b>02 · BUILD &amp; LOOK UP</b>insert, search, wildcard</a>
+  <a href="#p-store"><b>03 · KEEP AN ANSWER</b>Store it in the node</a>
+  <a href="#p-grid"><b>04 · TRIE + GRID</b>Word Search II</a>
+  <a href="#p-split"><b>05 · SPLIT A WORD</b>Into dictionary words</a>
+  <a href="#p-suffix"><b>06 · SUFFIXES</b>Insert reversed</a>
+  <a href="#p-xor"><b>07 · BIT TRIE</b>Maximum XOR</a>
+  <a href="#must"><b>08 · MUST-KNOW</b>All 14, one line each</a>
+  <a href="#pitfalls"><b>09 · TRAPS</b>Bugs + the input that shows them</a>
+  <a href="#selfcheck"><b>10 · TEST</b>Self-check</a>
 </nav>
 
+<!-- ───────────────────────── 0 ───────────────────────── -->
+<h2 id="think">🧠 0 · How to think</h2>
+<p class="tldr">"Words that start the same walk the same road. A double ring says a word stops here."</p>
+<div class="box idea"><b class="tag">📱 The idea</b> Your phone keyboard's autocomplete. Type <code>a</code>, then <code>p</code>: every word that starts with "ap" sits under that one node. You never look at "bat" again. That is why a lookup costs the length of the word (L), however many words you stored.</div>
+<figure class="diag"><svg viewBox="0 0 460 250" role="img" aria-label="A trie of app, apple, bat, ban and the parts of one node" style="max-width:621px"><defs><marker id="r0-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="r0-4338ca" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4338ca"/></marker><marker id="r0-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="r0-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="r0-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker><marker id="r0-7c3aed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker><marker id="r0-0369a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker></defs><text x="135" y="16" font-size="12" fill="#6b675e" text-anchor="middle" font-weight="700">app · apple · bat · ban</text><line x1="114.16666666666666" y1="34" x2="51.666666666666664" y2="74" stroke="#cbd5e1" stroke-width="1.6"/><line x1="51.666666666666664" y1="74" x2="51.666666666666664" y2="114" stroke="#cbd5e1" stroke-width="1.6"/><line x1="51.666666666666664" y1="114" x2="51.666666666666664" y2="154" stroke="#cbd5e1" stroke-width="1.6"/><line x1="51.666666666666664" y1="154" x2="51.666666666666664" y2="194" stroke="#cbd5e1" stroke-width="1.6"/><line x1="51.666666666666664" y1="194" x2="51.666666666666664" y2="234" stroke="#cbd5e1" stroke-width="1.6"/><line x1="114.16666666666666" y1="34" x2="176.66666666666666" y2="74" stroke="#cbd5e1" stroke-width="1.6"/><line x1="176.66666666666666" y1="74" x2="176.66666666666666" y2="114" stroke="#cbd5e1" stroke-width="1.6"/><line x1="176.66666666666666" y1="114" x2="135.0" y2="154" stroke="#cbd5e1" stroke-width="1.6"/><line x1="176.66666666666666" y1="114" x2="218.33333333333331" y2="154" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="114.16666666666666" cy="34" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="114.16666666666666" y="38.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="51.666666666666664" cy="74" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="51.666666666666664" y="78.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="51.666666666666664" cy="114" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="51.666666666666664" y="118.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">p</text><circle cx="51.666666666666664" cy="154" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="51.666666666666664" cy="154" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="51.666666666666664" y="158.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">p</text><circle cx="51.666666666666664" cy="194" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="51.666666666666664" y="198.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">l</text><circle cx="51.666666666666664" cy="234" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="51.666666666666664" cy="234" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="51.666666666666664" y="238.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">e</text><circle cx="176.66666666666666" cy="74" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="176.66666666666666" y="78.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">b</text><circle cx="176.66666666666666" cy="114" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="176.66666666666666" y="118.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="135.0" cy="154" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="135.0" cy="154" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="135.0" y="158.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><circle cx="218.33333333333331" cy="154" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="218.33333333333331" cy="154" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="218.33333333333331" y="158.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">n</text><circle cx="14" cy="236" r="7" fill="#fff" stroke="#94a3b8" stroke-width="1.6"/><circle cx="14" cy="236" r="10" fill="none" stroke="#16a34a" stroke-width="1.4"/><text x="30" y="240" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">double ring = endOfWord (a whole word stops here)</text><text x="290" y="34" font-size="13" fill="#1d4ed8" text-anchor="start" font-weight="600">one TrieNode</text><rect x="290" y="44" width="160" height="104" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/><text x="300" y="66" font-size="12" fill="#37352f" text-anchor="start" font-weight="600">children</text><rect x="300" y="74" width="30" height="26" rx="5" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.5"/><text x="315.0" y="91.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">a</text><rect x="334" y="74" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="349.0" y="91.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">b</text><rect x="368" y="74" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="383.0" y="91.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">…</text><rect x="402" y="74" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="417.0" y="91.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">z</text><text x="300" y="124" font-size="12" fill="#37352f" text-anchor="start" font-weight="600">endOfWord: false</text><text x="300" y="140" font-size="10" fill="#6b675e" text-anchor="start" font-weight="600">no letter stored: the edge is the letter</text><text x="290" y="176" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">Array(26): fast index c − 97</text><text x="290" y="194" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">Map: only real children, any char</text><text x="290" y="212" font-size="12" fill="#16a34a" text-anchor="start" font-weight="600">each op costs O(L), not O(#words)</text></svg><figcaption>"app" is a word (double ring) and also the start of "apple". The letter lives on the edge, so a node only holds its children and one flag.</figcaption></figure>
+<div class="box key"><b class="tag">🔑 Before coding, answer 3 things</b> <b>1. CHILDREN:</b> <code>Array(26)</code> for lowercase letters, a <code>Map</code> for anything else. <b>2. WHAT A NODE KNOWS:</b> just <code>endOfWord</code>, or something extra: the word itself (212), a sum (677), the best index (3093). <b>3. THE WALK:</b> stop at a missing child, or branch (a <code>.</code>, a grid)?</div>
+<div class="box warn"><b class="tag">⚠️ Trie or a Set?</b> Only "is this exact word there?" → a <code>Set</code> is simpler. Prefixes, autocomplete, many words searched at once, or cutting a search short → a trie.</div>
+
 <!-- ───────────────────────── 1 ───────────────────────── -->
-<h2 id="think">🧠 1 · How to think (and invent it)</h2>
-
-<p>A trie stores strings by their <b>shared prefixes</b>. Each node owns a map of child characters; walking a word's letters from the root traces (or builds) a path, and a boolean <b>isEnd</b> flags where real words finish. Every operation — insert, search, prefix-check — is one walk down the word: <b>O(L)</b>, completely independent of how many words are stored.</p>
-
-<h3>Watch it get invented — a prefix-searchable dictionary</h3>
-<ol>
-<li><b>Start with a hash set.</b> It answers "is <code>X</code> a word?" in <code>O(L)</code> — but "is <code>X</code> a <i>prefix</i> of some word?" forces a scan of every entry: <code>O(N·L)</code>.</li>
-<li><b>The leap.</b> Words that share a prefix should share <i>storage</i>. Lay them in a tree keyed by character; common prefixes become a single shared path that branches only where the words diverge.</li>
-<li><b>The two queries fall out.</b> <code>search(w)</code> = walk <code>w</code>; it's a word iff the path exists <i>and</i> ends on <code>isEnd</code>. <code>startsWith(p)</code> = walk <code>p</code>; true iff the path exists at all.</li>
-<li><b>Payoff.</b> <code>O(L)</code> per op regardless of <code>N</code>, and prefixes are stored once.</li>
-</ol>
-
-<figure>
-<svg viewBox="0 0 560 175" role="img" aria-label="Trie storing cat car card with a shared ca prefix">
-  <g font-size="13" text-anchor="middle">
-    <circle cx="80" cy="30" r="15" fill="#fff" stroke="#9ca3af"/><text x="80" y="35" font-size="10" fill="#6b675e">root</text>
-    <circle cx="160" cy="30" r="15" fill="#9333ea18" stroke="#9333ea"/><text x="160" y="35">c</text>
-    <circle cx="240" cy="30" r="15" fill="#9333ea18" stroke="#9333ea"/><text x="240" y="35">a</text>
-    <circle cx="330" cy="80" r="15" fill="#16a34a30" stroke="#16a34a"/><text x="330" y="85">t</text>
-    <circle cx="330" cy="30" r="15" fill="#16a34a30" stroke="#16a34a"/><text x="330" y="35">r</text>
-    <circle cx="410" cy="30" r="15" fill="#16a34a30" stroke="#16a34a"/><text x="410" y="35">d</text>
-    <g stroke="#cbd5d1"><path d="M95 30 H145 M175 30 H225 M254 38 L318 72 M255 30 H315 M345 30 H395"/></g>
-    <text x="200" y="14" fill="#9333ea" font-size="11">shared "ca"</text>
-    <g font-size="10" fill="#16a34a" text-anchor="start">
-      <text x="350" y="84">= "cat" (isEnd)</text>
-      <text x="350" y="22">= "car" (isEnd)</text>
-      <text x="428" y="34">= "card"</text>
-    </g>
-  </g>
-</svg>
-<figcaption>"cat", "car", "card" share one "ca" path; green nodes are word-ends. A prefix is just "does this path exist?"</figcaption>
-</figure>
-
-<div class="box key"><b class="tag">When a trie beats a hash set</b> Use a trie for <b>prefix</b> work (autocomplete, "starts with", longest common prefix) and as a <b>pruner</b> for searches (only explore paths that are valid prefixes). If you only need <b>exact membership</b>, a hash set is simpler, as fast, and lighter.</div>
+<h2 id="spot">🧭 1 · Spot it</h2>
+<p>Find the shape from the words in the problem:</p>
+<table>
+<tr><th>The problem says…</th><th>Shape</th><th>What you hold</th></tr>
+<tr><td>implement trie, insert, search, startsWith, prefix, wildcard <code>.</code>, longest common prefix</td><td><a href="#p-core">🔤 Build and look up</a></td><td><code>children</code> + <code>endOfWord</code>, a <code>curr</code> pointer · 🚶 walking a road letter by letter</td></tr>
+<tr><td>sum of keys with a prefix, autocomplete, top 3 suggestions, search suggestions</td><td><a href="#p-store">📦 Keep an answer in each node</a></td><td>an extra field per node, filled while inserting · 🏷️ a price tag on every shelf</td></tr>
+<tr><td>find all words on a board, grid of letters, many words at once</td><td><a href="#p-grid">🧩 Trie + grid DFS</a></td><td>the trie node for the path so far, <code>#</code> marks · 🔦 a torch that only lights real prefixes</td></tr>
+<tr><td>made of other words, concatenated, replace with root, word break, palindrome pairs</td><td><a href="#p-split">✂️ Split a word into words</a></td><td>a set or trie of words and a <code>dp</code> over cut points · ✂️ scissors at each cut</td></tr>
+<tr><td>suffix, ends with, stream of characters, prefix and suffix together</td><td><a href="#p-suffix">🔁 Suffixes: insert reversed</a></td><td>a trie of reversed words · 🪞 a mirror: the end becomes the start</td></tr>
+<tr><td>maximum XOR, bits, pair with the biggest XOR</td><td><a href="#p-xor">🔢 Bit trie for XOR</a></td><td>two children (0 and 1), 32 levels · 🔀 always take the other turn</td></tr>
+</table>
+<div class="box iv"><b class="tag">🎤 Say this before coding</b> "Each node holds its children and an end flag. Insert and search walk one character at a time, so O(L) per call. Space is O(total characters), times 26 if I use an array per node."</div>
 
 <!-- ───────────────────────── 2 ───────────────────────── -->
-<h2 id="plan">🎯 2 · Attack plan</h2>
-<table>
-<tr><th>Ask</th><th>If yes →</th><th>Pattern</th></tr>
-<tr><td>Implement insert / search / startsWith?</td><td>node = {children, isEnd}; walk the word</td><td><b><a href="#p-mech">Mechanics</a></b> (§4.1)</td></tr>
-<tr><td>Autocomplete / all words with a prefix / replace words?</td><td>walk to the prefix, DFS to collect</td><td><b><a href="#p-prefix">Prefix queries</a></b> (§4.2)</td></tr>
-<tr><td>Search allowing a <b>wildcard</b> (<code>.</code> matches any)?</td><td>branch the DFS over all children at <code>.</code></td><td><b><a href="#p-wild">Wildcard</a></b> (§4.3)</td></tr>
-<tr><td>Find all dictionary words inside a <b>grid</b> / break a string?</td><td>trie as a pruner over a DFS</td><td><b><a href="#p-grid">Trie + DFS</a></b> (§4.4)</td></tr>
-<tr><td>Maximize/compare <b>XOR</b> of numbers?</td><td>a binary trie of bits, greedy MSB-first</td><td><b><a href="#p-bit">Bit trie</a></b> (§4.5)</td></tr>
-</table>
+<h2 id="p-core">🔤 2 · Build and look up</h2>
+<p class="tldr">"curr = root. For each char: missing → create (insert) or fail (search). Then move."</p>
 
-<div class="box warn"><b class="tag">When a trie is the WRONG / overkill tool</b>
-<b>·</b> <b>Exact membership only</b>, no prefixes → a hash set is simpler and lighter.<br/>
-<b>·</b> <b>Memory:</b> a 26-pointer-array node is fast but heavy; use a <code>Map</code> for sparse alphabets, an array for dense ones — and say which trade-off you chose.<br/>
-<b>·</b> The data isn't character/bit-sequenced and has no prefix structure → a trie buys nothing.</div>
+<h3>208 · Implement Trie (Prefix Tree) (the template) <span class="cx">⏱️ O(L) per call · 📦 O(total chars × 26)</span></h3>
+<figure class="diag anim"><svg viewBox="0 0 440 238" role="img" aria-label="Insert cat next to car, then search vs startsWith on ca" style="max-width:594px"><defs><marker id="r1-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="r1-4338ca" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4338ca"/></marker><marker id="r1-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="r1-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="r1-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker><marker id="r1-7c3aed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker><marker id="r1-0369a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker></defs><g class="r1-f0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">curr = root · for each char: create if null, then move</text><line x1="120.0" y1="40" x2="120.0" y2="84" stroke="#cbd5e1" stroke-width="1.6"/><line x1="120.0" y1="84" x2="120.0" y2="128" stroke="#cbd5e1" stroke-width="1.6"/><line x1="120.0" y1="128" x2="120.0" y2="172" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="120.0" cy="40" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="120.0" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="120.0" cy="84" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="120.0" y="88.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><circle cx="120.0" cy="128" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="120.0" y="132.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="120.0" cy="172" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="120.0" cy="172" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="120.0" y="176.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">r</text><text x="240" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">word</text><rect x="240" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="255.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="274" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="289.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="308" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="323.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">insert "cat": start at the root</text></g><g class="r1-f1" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">curr = root · for each char: create if null, then move</text><line x1="120.0" y1="40" x2="120.0" y2="84" stroke="#4338ca" stroke-width="2.6"/><line x1="120.0" y1="84" x2="120.0" y2="128" stroke="#cbd5e1" stroke-width="1.6"/><line x1="120.0" y1="128" x2="120.0" y2="172" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="120.0" cy="40" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="44.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">·</text><circle cx="120.0" cy="84" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="120.0" y="88.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><circle cx="120.0" cy="128" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="120.0" y="132.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="120.0" cy="172" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="120.0" cy="172" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="120.0" y="176.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">r</text><text x="240" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">word</text><rect x="240" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="255.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="274" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="289.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="308" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="323.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">c exists → move</text></g><g class="r1-f2" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">curr = root · for each char: create if null, then move</text><line x1="120.0" y1="40" x2="120.0" y2="84" stroke="#4338ca" stroke-width="2.6"/><line x1="120.0" y1="84" x2="120.0" y2="128" stroke="#4338ca" stroke-width="2.6"/><line x1="120.0" y1="128" x2="120.0" y2="172" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="120.0" cy="40" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="44.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">·</text><circle cx="120.0" cy="84" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="88.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">c</text><circle cx="120.0" cy="128" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="120.0" y="132.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="120.0" cy="172" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="120.0" cy="172" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="120.0" y="176.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">r</text><text x="240" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">word</text><rect x="240" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="255.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="274" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="289.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="308" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="323.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">a exists → move</text></g><g class="r1-f3" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">curr = root · for each char: create if null, then move</text><line x1="120.0" y1="40" x2="120.0" y2="84" stroke="#4338ca" stroke-width="2.6"/><line x1="120.0" y1="84" x2="120.0" y2="128" stroke="#4338ca" stroke-width="2.6"/><line x1="120.0" y1="128" x2="70.0" y2="172" stroke="#cbd5e1" stroke-width="1.6"/><line x1="120.0" y1="128" x2="170.0" y2="172" stroke="#4338ca" stroke-width="2.6"/><circle cx="120.0" cy="40" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="44.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">·</text><circle cx="120.0" cy="84" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="88.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">c</text><circle cx="120.0" cy="128" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="132.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">a</text><circle cx="70.0" cy="172" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="70.0" cy="172" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="70.0" y="176.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">r</text><circle cx="170.0" cy="172" r="13" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/><text x="170.0" y="176.5" font-size="13" fill="#7c3aed" text-anchor="middle" font-weight="700">t</text><text x="240" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">word</text><rect x="240" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="255.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="274" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="289.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="308" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="323.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">t missing → new TrieNode → move</text></g><g class="r1-f4" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">curr = root · for each char: create if null, then move</text><line x1="120.0" y1="40" x2="120.0" y2="84" stroke="#4338ca" stroke-width="2.6"/><line x1="120.0" y1="84" x2="120.0" y2="128" stroke="#4338ca" stroke-width="2.6"/><line x1="120.0" y1="128" x2="70.0" y2="172" stroke="#cbd5e1" stroke-width="1.6"/><line x1="120.0" y1="128" x2="170.0" y2="172" stroke="#4338ca" stroke-width="2.6"/><circle cx="120.0" cy="40" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="44.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">·</text><circle cx="120.0" cy="84" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="88.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">c</text><circle cx="120.0" cy="128" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="132.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">a</text><circle cx="70.0" cy="172" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="70.0" cy="172" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="70.0" y="176.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">r</text><circle cx="170.0" cy="172" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="170.0" cy="172" r="13" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/><text x="170.0" y="176.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">t</text><text x="240" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">word</text><rect x="240" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="255.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="274" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="289.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="308" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="323.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><text x="14" y="226" font-size="12" fill="#16a34a" text-anchor="start" font-weight="600">last char → endOfWord = true ✅</text></g><g class="r1-f5" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">curr = root · for each char: create if null, then move</text><line x1="120.0" y1="40" x2="120.0" y2="84" stroke="#4338ca" stroke-width="2.6"/><line x1="120.0" y1="84" x2="120.0" y2="128" stroke="#4338ca" stroke-width="2.6"/><line x1="120.0" y1="128" x2="70.0" y2="172" stroke="#cbd5e1" stroke-width="1.6"/><line x1="120.0" y1="128" x2="170.0" y2="172" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="120.0" cy="40" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="44.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">·</text><circle cx="120.0" cy="84" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="88.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">c</text><circle cx="120.0" cy="128" r="13" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8"/><text x="120.0" y="132.5" font-size="13" fill="#dc2626" text-anchor="middle" font-weight="700">a</text><circle cx="70.0" cy="172" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="70.0" cy="172" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="70.0" y="176.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">r</text><circle cx="170.0" cy="172" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="170.0" cy="172" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="170.0" y="176.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><text x="240" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">word</text><rect x="240" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="255.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="274" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="289.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><text x="240" y="124" font-size="12" fill="#dc2626" text-anchor="start" font-weight="600">return curr.endOfWord → false</text><text x="14" y="226" font-size="12" fill="#dc2626" text-anchor="start" font-weight="600">search("ca"): path exists, endOfWord false → false</text></g><g class="r1-f6" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">curr = root · for each char: create if null, then move</text><line x1="120.0" y1="40" x2="120.0" y2="84" stroke="#4338ca" stroke-width="2.6"/><line x1="120.0" y1="84" x2="120.0" y2="128" stroke="#4338ca" stroke-width="2.6"/><line x1="120.0" y1="128" x2="70.0" y2="172" stroke="#cbd5e1" stroke-width="1.6"/><line x1="120.0" y1="128" x2="170.0" y2="172" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="120.0" cy="40" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="44.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">·</text><circle cx="120.0" cy="84" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="88.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">c</text><circle cx="120.0" cy="128" r="13" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/><text x="120.0" y="132.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">a</text><circle cx="70.0" cy="172" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="70.0" cy="172" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="70.0" y="176.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">r</text><circle cx="170.0" cy="172" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="170.0" cy="172" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="170.0" y="176.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><text x="240" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">word</text><rect x="240" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="255.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="274" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="289.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><text x="240" y="124" font-size="12" fill="#16a34a" text-anchor="start" font-weight="600">return true (no end check)</text><text x="14" y="226" font-size="12" fill="#16a34a" text-anchor="start" font-weight="600">startsWith("ca"): path exists → true ✅</text></g></svg><figcaption>▶ Insert "cat" next to "car": it reuses c and a, adds t. Then the same path answers two questions: <code>search("ca")</code> is false (no ring), <code>startsWith("ca")</code> is true.</figcaption></figure>
+<pre class="language-tsx"><code class="language-tsx">class TrieNode {
+    children: Array&lt;TrieNode | null&gt;;
+    endOfWord: boolean;
 
-<!-- ───────────────────────── 3 ───────────────────────── -->
-<h2 id="recognize">🔎 3 · Recognition map</h2>
-<table>
-<tr><th>Words in the prompt</th><th>Reach for</th></tr>
-<tr><td>"implement a trie / prefix tree", "insert / search / startsWith"</td><td><a href="#p-mech">Mechanics §4.1</a></td></tr>
-<tr><td>"autocomplete", "search suggestions", "replace words", "longest common prefix", "map sum"</td><td><a href="#p-prefix">Prefix §4.2</a></td></tr>
-<tr><td>"add and search word", "<code>.</code> matches any character", "wildcard"</td><td><a href="#p-wild">Wildcard §4.3</a></td></tr>
-<tr><td>"word search II", "find all words in a board", "concatenated words", "word break II"</td><td><a href="#p-grid">Trie + DFS §4.4</a></td></tr>
-<tr><td>"maximum XOR of two numbers", "binary trie", "XOR pairs"</td><td><a href="#p-bit">Bit trie §4.5</a></td></tr>
-</table>
-
-<!-- ───────────────────────── 4 ───────────────────────── -->
-<h2 id="patterns">🧩 4 · The five core patterns</h2>
-<p class="hint">Node throughout: <code>{ children: Map&lt;char, Node&gt;, isEnd: boolean }</code>. Each pattern: a one-liner, a 🔑 invariant, a template, a 🎤 interview lens.</p>
-
-<!-- 4.1 -->
-<h3 id="p-mech">4.1 · Mechanics — insert / search / startsWith</h3>
-<p class="tldr">“Walk the word; create missing children on insert, follow them on lookup.”</p>
-
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> <b>The invariant:</b> after inserting a word, exactly one root-to-node path spells it, and that final node has <code>isEnd = true</code>. <b>Why that's enough:</b> a lookup follows the same characters, so it lands on that node iff the word was inserted — and <code>isEnd</code> is what separates a stored <i>word</i> from a path that's merely a <i>prefix</i> of one.</div>
-
-<pre class="language-tsx"><code class="language-tsx">class TrieNode { children = new Map&lt;string, TrieNode&gt;(); isEnd = false; }
+    constructor() {
+        this.children = new Array(26).fill(null);
+        this.endOfWord = false;
+    }
+}
 
 class Trie {
-  root = new TrieNode();
+    root: TrieNode;
 
-  insert(word: string): void {
-    let node = this.root;
-    for (const c of word) {
-      if (!node.children.has(c)) node.children.set(c, new TrieNode());
-      node = node.children.get(c)!;
+    constructor() {
+        this.root = new TrieNode();
     }
-    node.isEnd = true;
-  }
 
-  walk(s: string): TrieNode | null {     // shared helper: follow a string; null if the path breaks
-    let node = this.root;
-    for (const c of s) {
-      const next = node.children.get(c);
-      if (!next) return null;
-      node = next;
-    }
-    return node;
-  }
+    insert(word: string): void {
+        let curr = this.root;
+        for(const c of word) {
+            const i = c.charCodeAt(0) - 97;
+            if(curr.children[i] === null) {
+                curr.children[i] = new TrieNode();
+            }
 
-  search(word: string): boolean {
-    const node = this.walk(word);
-    return node !== null &amp;&amp; node.isEnd;
-  }
-
-  startsWith(prefix: string): boolean {
-    return this.walk(prefix) !== null;
-  }
-}</code></pre>
-
-<p>The escalation interviewers reach for: swap the <code>isEnd</code> boolean for two <b>counts</b> per node — and <code>erase</code> plus "how many words/prefixes?" become one-line decrements (LC 1804, Implement Trie II).</p>
-<pre class="language-tsx"><code class="language-tsx">// Trie II — counts make delete + "how many?" trivial
-class CTrieNode { children = new Map&lt;string, CTrieNode&gt;(); ends = 0; passing = 0; }
-
-class CountingTrie {
-  root = new CTrieNode();
-  insert(word: string): void {
-    let node = this.root;
-    for (const c of word) {
-      if (!node.children.has(c)) node.children.set(c, new CTrieNode());
-      node = node.children.get(c)!;
-      node.passing++;                              // +1 word runs through this node
-    }
-    node.ends++;                                   // +1 word ends here
-  }
-  private walk(s: string): CTrieNode | null {
-    let node = this.root;
-    for (const c of s) {
-      const next = node.children.get(c);
-      if (!next) return null;
-      node = next;
-    }
-    return node;
-  }
-
-  countWordsEqualTo(word: string): number { return this.walk(word)?.ends ?? 0; }
-  countWordsStartingWith(pre: string): number { return this.walk(pre)?.passing ?? 0; }
-
-  erase(word: string): void {                      // assumes the word was inserted
-    let node = this.root;
-    for (const c of word) {
-      node = node.children.get(c)!;
-      node.passing--;
-    }
-    node.ends--;                                   // (a real impl may also prune dead nodes)
-  }
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>What they're really testing:</b> can you justify the node shape (a <code>Map</code> for sparse alphabets vs a 26-slot array for dense — and <i>say</i> which you chose), explain why every op is <code>O(L)</code> no matter how many words are stored, and keep <code>search</code> vs <code>startsWith</code> straight (<code>isEnd</code>). <b>Nail it and they escalate:</b> implement → add <code>erase</code> → counts per node (the <code>passing</code>/<code>ends</code> split above, LC 1804).</div>
-
-<!-- 4.2 -->
-<h3 id="p-prefix">4.2 · Prefix queries — autocomplete</h3>
-<p class="tldr">“Walk to the prefix node, then DFS everything beneath it.”</p>
-<p><b>Setup:</b> the subtree rooted at the prefix node contains <i>exactly</i> the words sharing that prefix — collect them with a DFS.</p>
-
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> <b>The invariant:</b> every word in the subtree below the prefix node starts with exactly that prefix — insertion could not have placed it there otherwise. <b>Why that's enough:</b> reach the prefix node and DFS; every <code>isEnd</code> you meet is a completion, and no completion can live outside that subtree.</div>
-
-<pre class="language-tsx"><code class="language-tsx">// All stored words that start with `prefix` (uses Trie.walk from §4.1)
-function wordsWithPrefix(trie: Trie, prefix: string): string[] {
-  const start = trie.walk(prefix);       // the node where the prefix ends
-  if (!start) return [];                 // prefix not present → no completions
-  const out: string[] = [];
-  function dfs(node: TrieNode, suffix: string): void {
-    if (node.isEnd) out.push(prefix + suffix);
-    for (const [c, child] of node.children) {
-      dfs(child, suffix + c);
-    }
-  }
-  dfs(start, '');
-  return out;
-}</code></pre>
-
-<p>The FAANG version of this pattern (a top Amazon question): as the user types each letter, return the <b>3 lexicographically-smallest completions</b>. Trick: sort once, then have every node remember the first ≤3 words inserted through it — queries become a plain walk.</p>
-<pre class="language-tsx"><code class="language-tsx">// Search Suggestions System (1268) — top-3 completions per typed prefix
-class SNode {
-  children = new Map&lt;string, SNode&gt;();
-  suggestions: string[] = [];            // the ≤3 lexicographically-smallest words through here
-}
-
-function suggestedProducts(products: string[], searchWord: string): string[][] {
-  products.sort();                                 // sort once → insertion order = lexicographic
-  const root = new SNode();
-  for (const word of products) {
-    let node = root;
-    for (const ch of word) {
-      if (!node.children.has(ch)) node.children.set(ch, new SNode());
-      node = node.children.get(ch)!;
-      if (node.suggestions.length &lt; 3) node.suggestions.push(word);   // first 3 = smallest 3
-    }
-  }
-  const out: string[][] = [];
-  let node: SNode | null = root;
-  for (const ch of searchWord) {                   // type the word letter by letter
-    node = node ? (node.children.get(ch) ?? null) : null;   // dead prefix stays dead
-    out.push(node ? node.suggestions : []);
-  }
-  return out;
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>What they're really testing:</b> the walk-then-DFS split, and whether your suggestions come out in <b>lexicographic order</b> — either iterate children in sorted order, or precompute per node like 1268 above (sort once, store ≤3 per node, O(1) per keystroke). <b>Nail it and they escalate:</b> words-with-prefix → Search Suggestions (1268) → Replace Words (648, shortest root wins) → Map Sum Pairs (677).</div>
-
-<!-- 4.3 -->
-<h3 id="p-wild">4.3 · Wildcard search (<code>.</code> matches any)</h3>
-<p class="tldr">“On a literal, follow one child; on a dot, try them all.”</p>
-<p><b>Setup:</b> a normal walk can't handle <code>.</code> because it could match several children — so the walk becomes a branching DFS that recurses into every child whenever it sees a dot.</p>
-
-<figure>
-<svg viewBox="0 0 520 110" role="img" aria-label="Wildcard branches over all children">
-  <g font-size="12" text-anchor="middle">
-    <circle cx="90" cy="55" r="15" fill="#9333ea18" stroke="#9333ea"/><text x="90" y="60">.</text>
-    <circle cx="200" cy="25" r="15" fill="#9333ea18" stroke="#9333ea"/><text x="200" y="30">a</text>
-    <circle cx="200" cy="55" r="15" fill="#9333ea18" stroke="#9333ea"/><text x="200" y="60">b</text>
-    <circle cx="200" cy="85" r="15" fill="#9333ea18" stroke="#9333ea"/><text x="200" y="90">c</text>
-    <g stroke="#cbd5d1"><path d="M105 50 L185 30 M105 55 H185 M105 60 L185 82"/></g>
-    <text x="320" y="50" text-anchor="start" fill="#6b675e">a '.' tries every child;</text>
-    <text x="320" y="68" text-anchor="start" fill="#6b675e">succeed if any branch matches</text>
-  </g>
-</svg>
-<figcaption>A literal character is one step; a dot fans out into a DFS over all children.</figcaption>
-</figure>
-
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> <b>The invariant:</b> <code>dfs(node, i)</code> returns true iff the word's suffix from index <code>i</code> can be matched starting at <code>node</code>. <b>Why that's enough:</b> a literal advances one definite child; a <code>.</code> succeeds iff <i>any</i> child can match the rest — together they exhaust the only possibilities, so no match is ever missed.</div>
-
-<pre class="language-tsx"><code class="language-tsx">// Add and Search Word (211) — '.' matches any single character
-class WordDictionary {
-  root = new TrieNode();
-
-  addWord(word: string): void {
-    let node = this.root;
-    for (const c of word) {
-      if (!node.children.has(c)) node.children.set(c, new TrieNode());
-      node = node.children.get(c)!;
-    }
-    node.isEnd = true;
-  }
-
-  search(word: string): boolean {
-    function dfs(node: TrieNode, i: number): boolean {
-      if (i === word.length) return node.isEnd;
-      const c = word[i];
-      if (c === '.') {                              // wildcard → try every child
-        for (const child of node.children.values()) {
-          if (dfs(child, i + 1)) return true;
+            curr = curr.children[i];
         }
+
+        curr.endOfWord = true;
+    }
+
+    search(word: string): boolean {
+        let curr = this.root;
+        for(const c of word) {
+            const i = c.charCodeAt(0) - 97;
+            if(curr.children[i] === null) {
+                return false;
+            }
+
+            curr = curr.children[i];
+        }
+
+        return curr.endOfWord;
+    }
+
+    startsWith(prefix: string): boolean {
+        let curr = this.root;
+        for(const c of prefix) {
+            const i = c.charCodeAt(0) - 97;
+            if(curr.children[i] === null) {
+                return false;
+            }
+
+            curr = curr.children[i];
+        }
+
+
+        return true;
+    }
+}</code></pre>
+<div class="box idea"><b class="tag">🧑‍🏫 Principal's tip</b> <code>search</code> and <code>startsWith</code> run the same loop. Write it once as <code>walk</code>; the two methods differ by one check. Less to type, and one place to get wrong.</div>
+<pre class="language-tsx"><code class="language-tsx">class Trie {
+    // constructor and insert stay as they are
+
+    walk(s: string): TrieNode | null { // ✅ the one loop search and startsWith shared
+        let curr = this.root;
+        for(const c of s) {
+            const i = c.charCodeAt(0) - 97;
+            if(curr.children[i] === null) {
+                return null;
+            }
+
+            curr = curr.children[i];
+        }
+
+        return curr;
+    }
+
+    search(word: string): boolean {
+        const node = this.walk(word);
+        return node !== null &amp;&amp; node.endOfWord; // ✅ a word must end here
+    }
+
+    startsWith(prefix: string): boolean {
+        return this.walk(prefix) !== null; // ✅ a prefix only needs the path
+    }
+}</code></pre>
+
+<h3>211 · Design Add and Search Words Data Structure <span class="cx">⏱️ add O(L) · search O(26² · L) (at most 2 dots) · 📦 O(total chars × 26)</span></h3>
+<figure class="diag anim"><svg viewBox="0 0 440 238" role="img" aria-label="Wildcard search: a dot branches into every child" style="max-width:594px"><defs><marker id="r2-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="r2-4338ca" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4338ca"/></marker><marker id="r2-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="r2-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="r2-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker><marker id="r2-7c3aed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker><marker id="r2-0369a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker></defs><g class="r2-f0"><text x="220" y="16" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">"." → for (child of curr.children) if (child && dfs(i + 1, child)) return true</text><line x1="123.99999999999999" y1="40" x2="50.666666666666664" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="50.666666666666664" y1="86" x2="50.666666666666664" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="50.666666666666664" y1="132" x2="50.666666666666664" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="124.0" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="86" x2="124.0" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="132" x2="124.0" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="197.33333333333331" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="86" x2="197.33333333333331" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="132" x2="197.33333333333331" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="123.99999999999999" cy="40" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="123.99999999999999" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="50.666666666666664" cy="86" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="50.666666666666664" y="90.5" font-size="13" fill="#d97706" text-anchor="middle" font-weight="700">b</text><circle cx="50.666666666666664" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="50.666666666666664" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="50.666666666666664" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="50.666666666666664" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="50.666666666666664" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="86" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="124.0" y="90.5" font-size="13" fill="#d97706" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="124.0" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="124.0" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="197.33333333333331" cy="86" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="197.33333333333331" y="90.5" font-size="13" fill="#d97706" text-anchor="middle" font-weight="700">m</text><circle cx="197.33333333333331" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="197.33333333333331" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="197.33333333333331" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><text x="256" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">pattern · i = 0</text><rect x="256" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="271.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">.</text><rect x="290" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="305.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="324" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="339.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">search(".ad"): a dot → try every child</text></g><g class="r2-f1" opacity="0"><text x="220" y="16" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">"." → for (child of curr.children) if (child && dfs(i + 1, child)) return true</text><line x1="123.99999999999999" y1="40" x2="50.666666666666664" y2="86" stroke="#4338ca" stroke-width="2.6"/><line x1="50.666666666666664" y1="86" x2="50.666666666666664" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="50.666666666666664" y1="132" x2="50.666666666666664" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="124.0" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="86" x2="124.0" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="132" x2="124.0" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="197.33333333333331" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="86" x2="197.33333333333331" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="132" x2="197.33333333333331" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="123.99999999999999" cy="40" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="123.99999999999999" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="50.666666666666664" cy="86" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="50.666666666666664" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">b</text><circle cx="50.666666666666664" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="50.666666666666664" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="50.666666666666664" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="50.666666666666664" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="50.666666666666664" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="124.0" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="124.0" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="197.33333333333331" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">m</text><circle cx="197.33333333333331" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="197.33333333333331" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="197.33333333333331" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><text x="256" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">pattern · i = 1</text><rect x="256" y="68" width="30" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="271.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">.</text><rect x="290" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="305.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="324" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="339.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">dfs(i + 1, child b): need "a"</text></g><g class="r2-f2" opacity="0"><text x="220" y="16" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">"." → for (child of curr.children) if (child && dfs(i + 1, child)) return true</text><line x1="123.99999999999999" y1="40" x2="50.666666666666664" y2="86" stroke="#4338ca" stroke-width="2.6"/><line x1="50.666666666666664" y1="86" x2="50.666666666666664" y2="132" stroke="#4338ca" stroke-width="2.6"/><line x1="50.666666666666664" y1="132" x2="50.666666666666664" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="124.0" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="86" x2="124.0" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="132" x2="124.0" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="197.33333333333331" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="86" x2="197.33333333333331" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="132" x2="197.33333333333331" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="123.99999999999999" cy="40" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="123.99999999999999" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="50.666666666666664" cy="86" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="50.666666666666664" y="90.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">b</text><circle cx="50.666666666666664" cy="132" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="50.666666666666664" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="50.666666666666664" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="50.666666666666664" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="50.666666666666664" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="124.0" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="124.0" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="197.33333333333331" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">m</text><circle cx="197.33333333333331" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="197.33333333333331" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="197.33333333333331" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><text x="256" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">pattern · i = 2</text><rect x="256" y="68" width="30" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="271.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">.</text><rect x="290" y="68" width="30" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="305.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">a</text><rect x="324" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="339.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">a matches → need "d"</text></g><g class="r2-f3" opacity="0"><text x="220" y="16" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">"." → for (child of curr.children) if (child && dfs(i + 1, child)) return true</text><line x1="123.99999999999999" y1="40" x2="50.666666666666664" y2="86" stroke="#4338ca" stroke-width="2.6"/><line x1="50.666666666666664" y1="86" x2="50.666666666666664" y2="132" stroke="#4338ca" stroke-width="2.6"/><line x1="50.666666666666664" y1="132" x2="50.666666666666664" y2="178" stroke="#4338ca" stroke-width="2.6"/><line x1="123.99999999999999" y1="40" x2="124.0" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="86" x2="124.0" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="132" x2="124.0" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="197.33333333333331" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="86" x2="197.33333333333331" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="132" x2="197.33333333333331" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="123.99999999999999" cy="40" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="123.99999999999999" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="50.666666666666664" cy="86" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="50.666666666666664" y="90.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">b</text><circle cx="50.666666666666664" cy="132" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="50.666666666666664" y="136.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">a</text><circle cx="50.666666666666664" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="50.666666666666664" cy="178" r="13" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/><text x="50.666666666666664" y="182.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="124.0" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="124.0" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="197.33333333333331" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">m</text><circle cx="197.33333333333331" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="197.33333333333331" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="197.33333333333331" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><text x="256" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">pattern · i = 3</text><rect x="256" y="68" width="30" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="271.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">.</text><rect x="290" y="68" width="30" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="305.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">a</text><rect x="324" y="68" width="30" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="339.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">d</text><text x="14" y="226" font-size="12" fill="#16a34a" text-anchor="start" font-weight="600">d matches · end of word, endOfWord true → true ✅</text></g><g class="r2-f4" opacity="0"><text x="220" y="16" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">"." → for (child of curr.children) if (child && dfs(i + 1, child)) return true</text><line x1="123.99999999999999" y1="40" x2="50.666666666666664" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="50.666666666666664" y1="86" x2="50.666666666666664" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="50.666666666666664" y1="132" x2="50.666666666666664" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="124.0" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="86" x2="124.0" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="132" x2="124.0" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="197.33333333333331" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="86" x2="197.33333333333331" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="132" x2="197.33333333333331" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="123.99999999999999" cy="40" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="123.99999999999999" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="50.666666666666664" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="50.666666666666664" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">b</text><circle cx="50.666666666666664" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="50.666666666666664" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="50.666666666666664" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="50.666666666666664" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="50.666666666666664" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="124.0" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="124.0" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="197.33333333333331" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">m</text><circle cx="197.33333333333331" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="197.33333333333331" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="197.33333333333331" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><text x="256" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">pattern · i = 0</text><rect x="256" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="271.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">b</text><rect x="290" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="305.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">.</text><rect x="324" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="339.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">.</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">search("b.."): b is a normal char → one path</text></g><g class="r2-f5" opacity="0"><text x="220" y="16" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">"." → for (child of curr.children) if (child && dfs(i + 1, child)) return true</text><line x1="123.99999999999999" y1="40" x2="50.666666666666664" y2="86" stroke="#4338ca" stroke-width="2.6"/><line x1="50.666666666666664" y1="86" x2="50.666666666666664" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="50.666666666666664" y1="132" x2="50.666666666666664" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="124.0" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="86" x2="124.0" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="132" x2="124.0" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="197.33333333333331" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="86" x2="197.33333333333331" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="132" x2="197.33333333333331" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="123.99999999999999" cy="40" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="123.99999999999999" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="50.666666666666664" cy="86" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="50.666666666666664" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">b</text><circle cx="50.666666666666664" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="50.666666666666664" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="50.666666666666664" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="50.666666666666664" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="50.666666666666664" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="124.0" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="124.0" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="197.33333333333331" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">m</text><circle cx="197.33333333333331" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="197.33333333333331" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="197.33333333333331" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><text x="256" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">pattern · i = 1</text><rect x="256" y="68" width="30" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="271.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">b</text><rect x="290" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="305.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">.</text><rect x="324" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="339.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">.</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">dot → every child of b (only a)</text></g><g class="r2-f6" opacity="0"><text x="220" y="16" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">"." → for (child of curr.children) if (child && dfs(i + 1, child)) return true</text><line x1="123.99999999999999" y1="40" x2="50.666666666666664" y2="86" stroke="#4338ca" stroke-width="2.6"/><line x1="50.666666666666664" y1="86" x2="50.666666666666664" y2="132" stroke="#4338ca" stroke-width="2.6"/><line x1="50.666666666666664" y1="132" x2="50.666666666666664" y2="178" stroke="#4338ca" stroke-width="2.6"/><line x1="123.99999999999999" y1="40" x2="124.0" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="86" x2="124.0" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="132" x2="124.0" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="197.33333333333331" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="86" x2="197.33333333333331" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="132" x2="197.33333333333331" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="123.99999999999999" cy="40" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="123.99999999999999" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="50.666666666666664" cy="86" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="50.666666666666664" y="90.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">b</text><circle cx="50.666666666666664" cy="132" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="50.666666666666664" y="136.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">a</text><circle cx="50.666666666666664" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="50.666666666666664" cy="178" r="13" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/><text x="50.666666666666664" y="182.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="124.0" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="124.0" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="197.33333333333331" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">m</text><circle cx="197.33333333333331" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="197.33333333333331" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="197.33333333333331" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><text x="256" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">pattern · i = 3</text><rect x="256" y="68" width="30" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="271.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">b</text><rect x="290" y="68" width="30" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="305.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">.</text><rect x="324" y="68" width="30" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="339.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">.</text><text x="14" y="226" font-size="12" fill="#16a34a" text-anchor="start" font-weight="600">dot → d · endOfWord → true ✅</text></g><g class="r2-f7" opacity="0"><text x="220" y="16" font-size="11" fill="#37352f" text-anchor="middle" font-weight="700">"." → for (child of curr.children) if (child && dfs(i + 1, child)) return true</text><line x1="123.99999999999999" y1="40" x2="50.666666666666664" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="50.666666666666664" y1="86" x2="50.666666666666664" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="50.666666666666664" y1="132" x2="50.666666666666664" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="124.0" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="86" x2="124.0" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="124.0" y1="132" x2="124.0" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="123.99999999999999" y1="40" x2="197.33333333333331" y2="86" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="86" x2="197.33333333333331" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="197.33333333333331" y1="132" x2="197.33333333333331" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="123.99999999999999" cy="40" r="13" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="123.99999999999999" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="50.666666666666664" cy="86" r="13" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="50.666666666666664" y="90.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">b</text><circle cx="50.666666666666664" cy="132" r="13" fill="#fee2e2" stroke="#dc2626" stroke-width="1.8"/><text x="50.666666666666664" y="136.5" font-size="13" fill="#dc2626" text-anchor="middle" font-weight="700">a</text><circle cx="50.666666666666664" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="50.666666666666664" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="50.666666666666664" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="124.0" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="124.0" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="124.0" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="124.0" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><circle cx="197.33333333333331" cy="86" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="90.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">m</text><circle cx="197.33333333333331" cy="132" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="197.33333333333331" cy="178" r="17" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="197.33333333333331" cy="178" r="13" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="197.33333333333331" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><text x="256" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">pattern · i = 0</text><rect x="256" y="68" width="30" height="26" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="271.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">b</text><rect x="290" y="68" width="30" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="305.0" y="85.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><text x="14" y="226" font-size="12" fill="#dc2626" text-anchor="start" font-weight="600">search("ba") → reaches a, endOfWord false → false</text></g></svg><figcaption>▶ A normal letter follows one child. A <code>.</code> tries every child with <code>dfs(i + 1, child)</code> and stops at the first true. If none works, <code>return false</code>.</figcaption></figure>
+<pre class="language-tsx"><code class="language-tsx">class TrieNode {
+    children: Array&lt;TrieNode | null&gt;;
+    endOfWord: boolean;
+
+    constructor() {
+        this.children = Array(26).fill(null);
+        this.endOfWord = false;
+    }
+}
+
+class WordDictionary {
+    root: TrieNode;
+
+    constructor() {
+        this.root = new TrieNode();
+    }
+
+    addWord(word: string): void {
+        let curr = this.root;
+
+        for(const ch of word) {
+            const i = ch.charCodeAt(0) - 'a'.charCodeAt(0);
+
+            if(curr.children[i] === null) {
+                curr.children[i] = new TrieNode();
+            }
+
+            curr = curr.children[i];
+        }
+
+        curr.endOfWord = true;
+    }
+
+    search(word: string): boolean {
+        // if a char is there then we can match and move on
+        // if '.' is there we have to explore all posibilities
+
+        return this.dfs(0, word, this.root);
+    }
+
+    dfs(j: number, word: string, root: TrieNode) {
+        let curr = root;
+
+        // iterate over word to find matches
+        for(let i = j; i &lt; word.length; i++) {
+            const ch = word[i];
+            // if ch is dot
+            if(ch === '.') {
+                for(const child of curr.children) {
+                    if(child !== null &amp;&amp; this.dfs(i + 1, word, child)) {
+                        // think recursion here like we want if child is not null call dfs cuz we want to explore and return true
+                        return true;
+                    }
+                }
+
+                return false;
+            } else {
+                const ind = ch.charCodeAt(0) - 'a'.charCodeAt(0);
+
+                if(curr.children[ind] === null) {
+                    return false;
+                }
+
+                curr = curr.children[ind];
+            }
+        }
+
+        return curr.endOfWord;
+    }
+}</code></pre>
+<details><summary>📚 Deep dive: your latest accepted 211 is a plain scan (no trie)</summary>
+<p>It stores the words in an array and compares each one of the same length, letter by letter. It passes because words are short, but every search is O(n · L). If the interviewer asks "what if there are a million words?", the trie above is the answer.</p>
+<pre class="language-tsx"><code class="language-tsx">class WordDictionary {
+    store: Array&lt;string&gt;;
+
+    constructor() {
+        this.store = [];
+    }
+
+    addWord(word: string): void {
+        this.store.push(word);
+        return;
+    }
+
+    search(word: string): boolean {
+        for(const w of this.store) {
+            if(w.length !== word.length) continue;
+            let i = 0;
+            while(i &lt; w.length) {
+                if(w[i] === word[i] || word[i] === '.') {
+                    i++;
+                } else {
+                    break;
+                }
+            }
+
+            if(i === w.length) {
+                return true;
+            }
+        }
+
         return false;
-      }
-      const next = node.children.get(c);            // literal → one definite child
-      if (!next) return false;
-      return dfs(next, i + 1);
     }
-    return dfs(this.root, 0);
-  }
 }</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>What they're really testing:</b> that you branch <i>only</i> on <code>.</code> (a literal follows one child, never a scan), and that you can state the worst case when the dots come early — each one fans out over every child. <b>Nail it and they escalate:</b> a single <code>.</code> → many wildcards → regex-style <code>*</code>.</div>
-
-<!-- 4.4 -->
-<h3 id="p-grid">4.4 · Trie as a pruner (grid / word break)</h3>
-<p class="tldr">“Drive one DFS by the trie — abandon any path that isn't a live prefix.”</p>
-<p><b>Setup:</b> instead of searching the grid once per word, build a trie of all words and run a <i>single</i> DFS; at each cell, only continue if the trie has that character as a child. The trie collapses many searches into one and prunes dead ends instantly.</p>
-
-<figure>
-<svg viewBox="0 0 540 155" role="img" aria-label="The trie node moves in lockstep with the grid path; a missing child prunes the branch">
-  <g font-size="12" text-anchor="middle">
-    <text x="20" y="42" text-anchor="start" fill="#6b675e" font-size="11">GRID</text>
-    <rect x="70" y="22" width="32" height="32" rx="4" fill="#9333ea18" stroke="#9333ea"/><text x="86" y="43">c</text>
-    <rect x="142" y="22" width="32" height="32" rx="4" fill="#9333ea18" stroke="#9333ea"/><text x="158" y="43">a</text>
-    <rect x="214" y="22" width="32" height="32" rx="4" fill="#9333ea18" stroke="#9333ea"/><text x="230" y="43">r</text>
-    <rect x="286" y="22" width="32" height="32" rx="4" fill="#fde8e8" stroke="#dc2626"/><text x="302" y="43" fill="#dc2626">z</text>
-    <g stroke="#9ca3af"><path d="M102 38 H142 M174 38 H214 M246 38 H286"/></g>
-
-    <text x="20" y="115" text-anchor="start" fill="#6b675e" font-size="11">TRIE</text>
-    <circle cx="86" cy="110" r="14" fill="#9333ea18" stroke="#9333ea"/><text x="86" y="115">c</text>
-    <circle cx="158" cy="110" r="14" fill="#9333ea18" stroke="#9333ea"/><text x="158" y="115">a</text>
-    <circle cx="230" cy="110" r="14" fill="#9333ea18" stroke="#9333ea"/><text x="230" y="115">r</text>
-    <g stroke="#cbd5d1"><path d="M100 110 H144 M172 110 H216"/></g>
-    <text x="270" y="115" text-anchor="start" fill="#dc2626" font-weight="700">✗ no 'z' child → PRUNE</text>
-
-    <g stroke="#cbd5d1" stroke-dasharray="3 3"><path d="M86 54 V96 M158 54 V96 M230 54 V96"/></g>
-  </g>
-</svg>
-<figcaption>The trie node moves cell-for-cell with the grid path. The instant the next letter isn't a child (here <code>z</code>), no dictionary word continues — the whole branch is abandoned.</figcaption>
-</figure>
-
-<div class="box key"><b class="tag">🔑 Invariant — why it's safe</b> <b>The invariant:</b> the trie node the DFS carries always spells exactly the current grid path. <b>Why that's enough:</b> if the next cell's letter isn't a child of that node, no dictionary word continues this way — the whole branch is safely pruned. And a node's <code>word</code> field firing means a complete dictionary word ends on this very path.</div>
-
-<pre class="language-tsx"><code class="language-tsx">// Word Search II (212) — all dictionary words found in the board
-class WNode { children = new Map&lt;string, WNode&gt;(); word: string | null = null; }
-
-function findWords(board: string[][], words: string[]): string[] {
-  const root = new WNode();
-  for (const w of words) {                       // build the trie; tag each end with its full word
-    let node = root;
-    for (const c of w) {
-      if (!node.children.has(c)) node.children.set(c, new WNode());
-      node = node.children.get(c)!;
-    }
-    node.word = w;
-  }
-
-  const out: string[] = [];
-  const R = board.length, C = board[0].length;
-
-  function dfs(r: number, c: number, node: WNode): void {
-    const ch = board[r][c];
-    const child = node.children.get(ch);
-    if (!child) return;                          // PRUNE: not a live prefix
-    if (child.word) {                            // a complete dictionary word ends here
-      out.push(child.word);
-      child.word = null;                         // dedup: collect each word once
-    }
-    board[r][c] = '#';                           // mark visited
-    for (const [dr, dc] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-      const nr = r + dr, nc = c + dc;
-      if (nr &gt;= 0 &amp;&amp; nr &lt; R &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; C &amp;&amp; board[nr][nc] !== '#') {
-        dfs(nr, nc, child);
-      }
-    }
-    board[r][c] = ch;                            // restore (backtrack)
-  }
-
-  for (let r = 0; r &lt; R; r++) {
-    for (let c = 0; c &lt; C; c++) {
-      dfs(r, c, root);
-    }
-  }
-  return out;
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>What they're really testing:</b> why <i>one</i> trie-driven DFS beats searching the grid once per word, plus the <a href="backtracking.html">backtracking</a> hygiene — mark the cell, restore it, dedup found words (null the <code>word</code> on collect). <b>Nail it and they escalate:</b> Word Search II → Word Squares (425 — full code in backtracking.html §8.7) → Word Break II (140 — trie + memo, code in backtracking.html §12).</div>
-
-<!-- 4.5 -->
-<h3 id="p-bit">4.5 · Bit trie — XOR greedily</h3>
-<p class="tldr">“Store numbers as bit-paths; to maximize XOR, walk choosing the opposite bit.”</p>
-<p><b>Setup:</b> insert each number's bits MSB→LSB into a binary trie. To maximize <code>a XOR b</code>, for each <code>a</code> walk the trie always preferring the <i>opposite</i> bit (which sets that XOR bit to 1) when it exists.</p>
-
-<figure>
-<svg viewBox="0 0 520 110" role="img" aria-label="Bit trie choosing opposite bits to maximize XOR">
-  <g font-size="12" text-anchor="middle">
-    <circle cx="80" cy="55" r="14" fill="#fff" stroke="#9ca3af"/>
-    <circle cx="170" cy="30" r="14" fill="#9333ea18" stroke="#9333ea"/><text x="170" y="35">0</text>
-    <circle cx="170" cy="80" r="14" fill="#9333ea18" stroke="#9333ea"/><text x="170" y="85">1</text>
-    <g stroke="#cbd5d1"><path d="M93 50 L157 34 M93 60 L157 76"/></g>
-    <text x="260" y="36" text-anchor="start" fill="#6b675e">my bit = 1 → prefer the <tspan fill="#16a34a" font-weight="700">0</tspan> branch</text>
-    <text x="260" y="62" text-anchor="start" fill="#6b675e">(opposite bits ⇒ XOR bit = 1)</text>
-    <text x="260" y="86" text-anchor="start" fill="#6b675e">fall back to the same bit if absent</text>
-  </g>
-</svg>
-<figcaption>Greedy from the most significant bit: every "opposite" turn you can take adds a higher-value 1 to the XOR.</figcaption>
-</figure>
-
-<div class="box key"><b class="tag">🔑 Invariant — why greedy is optimal</b> <b>The invariant:</b> XOR is decided bit by bit from the MSB, and a 1 in a higher bit outweighs <i>all</i> lower bits combined. <b>Why that's enough:</b> at each level, taking the opposite-bit branch whenever it exists is strictly best — no later choice can win back a higher bit you passed up.</div>
-
-<pre class="language-tsx"><code class="language-tsx">// Maximum XOR of Two Numbers in an array (421) — 31-bit ints, bits 30…0
-type BitNode = { [b in 0 | 1]?: BitNode };
-
-function findMaximumXOR(nums: number[]): number {
-  const root: BitNode = {};
-  for (const num of nums) {                      // insert bits MSB → LSB
-    let node = root;
-    for (let b = 30; b &gt;= 0; b--) {
-      const bit = ((num &gt;&gt; b) &amp; 1) as 0 | 1;
-      node = node[bit] ??= {};
-    }
-  }
-  let best = 0;
-  for (const num of nums) {
-    let node = root;
-    let cur = 0;
-    for (let b = 30; b &gt;= 0; b--) {
-      const bit = ((num &gt;&gt; b) &amp; 1) as 0 | 1;
-      const want = (bit ^ 1) as 0 | 1;           // greedily seek the OPPOSITE bit
-      if (node[want]) {
-        cur |= (1 &lt;&lt; b);                         // opposite exists → this XOR bit is 1
-        node = node[want]!;
-      } else {
-        node = node[bit]!;                       // same-bit branch must exist (paths are full depth)
-      }
-    }
-    best = Math.max(best, cur);
-  }
-  return best;
-}</code></pre>
-<div class="box iv"><b class="tag">🎤 Interview lens</b> <b>What they're really testing:</b> MSB-first insertion (low-bit-first breaks the greedy argument), the opposite-bit walk, and stating <code>O(n · 31)</code>. <b>Nail it and they escalate:</b> max XOR → Count Pairs With XOR in a Range → Maximum XOR With an Element From Array (1707, offline + sort).</div>
-
-<!-- ───────────────────────── 5 ───────────────────────── -->
-<h2 id="complexity">⏱️ 5 · Complexity</h2>
-<table>
-<tr><th>Operation</th><th>Time</th><th>Space</th><th>Note</th></tr>
-<tr><td>insert / search / startsWith</td><td><code>O(L)</code></td><td><code>O(total chars)</code></td><td><code>L</code> = word length; independent of word count</td></tr>
-<tr><td>Collect words with a prefix</td><td><code>O(L + S)</code></td><td><code>O(S)</code></td><td><code>S</code> = total length of the matches</td></tr>
-<tr><td>Wildcard search</td><td><code>O(26<sup>k</sup>·L)</code> worst</td><td><code>O(L)</code></td><td><code>k</code> = number of dots (branching)</td></tr>
-<tr><td>Bit trie (max XOR)</td><td><code>O(n · 31)</code></td><td><code>O(n · 31)</code></td><td>one path of 31 bits (bits 30…0) per number</td></tr>
-</table>
-<div class="box"><b class="tag">The size-independence insight</b> A trie's per-word cost depends on the <i>word's length</i>, never on the dictionary size — that's its superpower over scanning. Its weakness is memory: many sparse nodes; a <code>Map</code> keeps them lean.</div>
-
-<!-- ───────────────────────── 6 ───────────────────────── -->
-<h2 id="pitfalls">⚠️ 6 · Pitfalls — and the test that catches each</h2>
-<table>
-<tr><th>Bug</th><th>The input that exposes it</th></tr>
-<tr><td>Forgetting <code>isEnd</code> — treating any path as a word.</td><td>Insert <code>"cat"</code>, <code>search("ca")</code> → must be <b>false</b>, but a no-flag trie says true.</td></tr>
-<tr><td>Confusing <code>search</code> (needs <code>isEnd</code>) with <code>startsWith</code> (doesn't).</td><td>After <code>"cat"</code>: <code>startsWith("ca")</code> true, <code>search("ca")</code> false.</td></tr>
-<tr><td>Wildcard <code>.</code> not branching over <b>all</b> children.</td><td>Words <code>["ab","cb"]</code>, search <code>".b"</code> → must try both <code>a</code> and <code>c</code>.</td></tr>
-<tr><td>Grid DFS: not restoring the cell / not marking visited.</td><td>A word that would reuse a neighboring cell → false positive or revisits.</td></tr>
-<tr><td>Grid DFS: not deduping found words.</td><td>The same word reachable two ways → appears twice; null-out the <code>word</code> on collect.</td></tr>
-<tr><td>Bit trie: wrong bit order or too few bits.</td><td>Numbers needing the top bit → low-bit-first insertion gives wrong XOR.</td></tr>
-</table>
-
-<div class="box"><b class="tag">🔗 This pattern, elsewhere</b>
-<b>A trie is a tree</b> — every walk/collect is the tree DFS from <a href="trees.html">trees.html</a>.
-<b>Trie-pruned grid search</b> is <a href="backtracking.html">backtracking</a> with a smarter "is this still viable?" test; "Word Break" pairs it with <a href="dp.html">DP</a>.
-<b>The bit trie</b> is the structural side of <a href="bit-manipulation.html">bit manipulation</a>.
-<b>vs a hash set:</b> tries win on prefixes and pruning, lose on memory for exact-membership-only.</div>
-
-<!-- ───────────────────────── 7 ───────────────────────── -->
-<details class="fold" open>
-<summary>➕ More trie shapes — Autocomplete (642) · Palindrome Pairs (336) · Stream of Characters (1032)</summary>
-<div class="box"><b>642</b>: trie nodes that store counts → ranked suggestions. <b>336</b>: palindromes via prefix/suffix splits (a hash map or a reversed trie). <b>1032</b>: insert words <i>reversed</i>, read the stream newest-first. (<b>14</b> Longest Common Prefix: vertical scan; the trie only pays off across many queries.)</div>
-<pre class="language-tsx"><code class="language-tsx">// 642 Design Search Autocomplete System — every node keeps sentence → count for everything passing through it
-type TNode = { kids: Map&lt;string, TNode&gt;; counts: Map&lt;string, number&gt; };
-class AutocompleteSystem {
-  private root: TNode = { kids: new Map(), counts: new Map() };
-  private cur: TNode | null; private typed = '';
-  constructor(sentences: string[], times: number[]) { this.cur = this.root; sentences.forEach((s, i) =&gt; this.add(s, times[i])); }
-  private add(s: string, t: number) {
-    let n = this.root;
-    for (const ch of s) {
-      if (!n.kids.has(ch)) n.kids.set(ch, { kids: new Map(), counts: new Map() });
-      n = n.kids.get(ch)!; n.counts.set(s, (n.counts.get(s) ?? 0) + t);
-    }
-  }
-  input(c: string): string[] {
-    if (c === '#') { this.add(this.typed, 1); this.typed = ''; this.cur = this.root; return []; }
-    this.typed += c;
-    this.cur = this.cur ? this.cur.kids.get(c) ?? null : null;          // once off the trie, stay off until '#'
-    if (!this.cur) return [];
-    return [...this.cur.counts].sort((a, b) =&gt; b[1] - a[1] || (a[0] &lt; b[0] ? -1 : 1)).slice(0, 3).map(e =&gt; e[0]);
-  }
-}
-
-// 336 Palindrome Pairs — split every word; a palindromic half needs the reverse of the other half to exist
-function palindromePairs(words: string[]): number[][] {
-  const idx = new Map(words.map((w, i) =&gt; [w, i] as [string, number]));
-  const isPal = (s: string) =&gt; { let l = 0, r = s.length - 1; while (l &lt; r) if (s[l++] !== s[r--]) return false; return true; };
-  const rev = (s: string) =&gt; s.split('').reverse().join('');
-  const res: number[][] = [];
-  words.forEach((w, i) =&gt; {
-    for (let k = 0; k &lt;= w.length; k++) {
-      const left = w.slice(0, k), right = w.slice(k);
-      if (isPal(left)) { const j = idx.get(rev(right)); if (j !== undefined &amp;&amp; j !== i) res.push([j, i]); }                    // rev(right) + w
-      if (right.length &gt; 0 &amp;&amp; isPal(right)) { const j = idx.get(rev(left)); if (j !== undefined &amp;&amp; j !== i) res.push([i, j]); } // w + rev(left)  (right.length &gt; 0 avoids double counting)
-    }
-  });
-  return res;
-}
-
-// 1032 Stream of Characters — REVERSED-word trie, walk newest → oldest
-class StreamChecker {
-  private root: any = {}; private buf: string[] = []; private maxLen = 0;
-  constructor(words: string[]) {
-    for (const w of words) {
-      this.maxLen = Math.max(this.maxLen, w.length);
-      let n = this.root;
-      for (let i = w.length - 1; i &gt;= 0; i--) n = n[w[i]] ??= {};
-      n.end = true;
-    }
-  }
-  query(c: string): boolean {
-    this.buf.push(c); if (this.buf.length &gt; this.maxLen) this.buf.shift();
-    let n = this.root;
-    for (let i = this.buf.length - 1; i &gt;= 0; i--) {
-      n = n[this.buf[i]];
-      if (!n) return false;
-      if (n.end) return true;                                             // ANY suffix that is a word counts
-    }
-    return false;
-  }
-}</code></pre>
-<div class="box warn"><b class="tag">⚠️ Traps</b> <b>642:</b> the committed sentence must update <i>every</i> node on its path; after a dead branch stay dead until <code>#</code>. <b>336:</b> guard <code>right.length &gt; 0</code> in the second branch and skip <code>j === i</code>. <b>1032:</b> check <code>end</code> at every step of the walk, and cap the buffer at the longest word.</div>
 </details>
 
-<h2 id="coverage">📊 Coverage — pattern → LeetCode (medium &amp; hard)</h2>
-<p class="hint">Own each pattern and these are in range. <b>Bold</b> = Hard tier.</p>
-<table>
-<tr><th>Pattern</th><th>Representative LeetCode</th><th>Tier</th></tr>
-<tr><td><a href="#p-mech">Mechanics</a></td><td>208 Implement Trie · 1804 Implement Trie II</td><td>Med</td></tr>
-<tr><td><a href="#p-prefix">Prefix queries</a></td><td>1268 Search Suggestions · 648 Replace Words · 677 Map Sum Pairs · 720 Longest Word · 14 Longest Common Prefix · <b>642 Search Autocomplete</b> · <b>336 Palindrome Pairs</b> · <b>1032 Stream of Characters</b></td><td>Med</td></tr>
-<tr><td><a href="#p-wild">Wildcard</a></td><td>211 Add &amp; Search Word (the <code>.</code> branch)</td><td>Med</td></tr>
-<tr><td><a href="#p-grid">Grid + trie</a></td><td><b>212 Word Search II</b> · <b>425 Word Squares</b></td><td><b>Hard</b></td></tr>
-<tr><td><a href="#p-bit">XOR / bit trie</a></td><td><b>421 Maximum XOR of Two Numbers</b> · <b>1707 Max XOR With an Element</b></td><td>Med → <b>Hard</b></td></tr>
+<h3>14 · Longest Common Prefix</h3>
+<p class="trick">💡 No TypeScript in your submissions yet. Compare column <code>i</code> of every word and stop at the first mismatch (or the end of the shortest word). As a trie: insert all, then walk down while the node has exactly one child and is not a word end.</p>
+
+<!-- ───────────────────────── 3 ───────────────────────── -->
+<h2 id="p-store">📦 3 · Keep an answer in each node</h2>
+<p class="tldr">"Pay while inserting, so a query is just a walk."</p>
+
+<h3>677 · Map Sum Pairs <span class="cx">⏱️ insert O(L) · sum O(n · L) · 📦 O(n · L)</span></h3>
+<p class="trick">💡 Your accepted code keeps a map and scans every key with <code>startsWith</code>. It is right and short; say the cost out loud.</p>
+<pre class="language-tsx"><code class="language-tsx">class MapSum {
+    map: Map&lt;string, number&gt;;
+    constructor() {
+        this.map = new Map();
+    }
+
+    insert(key: string, val: number): void {
+        this.map.set(key, val);
+    }
+
+    sum(prefix: string): number {
+        let sum = 0;
+
+        for(const [key, val] of this.map.entries()) {
+            if(key.startsWith(prefix)) {
+                sum += val;
+            }
+        }
+
+        return sum;
+    }
+
+}</code></pre>
+<figure class="diag"><svg viewBox="0 0 440 214" role="img" aria-label="Map Sum: each trie node keeps the total of the keys below it" style="max-width:594px"><defs><marker id="r4-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="r4-4338ca" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4338ca"/></marker><marker id="r4-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="r4-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="r4-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker><marker id="r4-7c3aed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker><marker id="r4-0369a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker></defs><line x1="60.0" y1="30" x2="60.0" y2="64" stroke="#cbd5e1" stroke-width="1.6"/><line x1="60.0" y1="64" x2="60.0" y2="98" stroke="#cbd5e1" stroke-width="1.6"/><line x1="60.0" y1="98" x2="60.0" y2="132" stroke="#cbd5e1" stroke-width="1.6"/><line x1="60.0" y1="132" x2="60.0" y2="166" stroke="#cbd5e1" stroke-width="1.6"/><line x1="60.0" y1="166" x2="60.0" y2="200" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="60.0" cy="30" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="60.0" y="34.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="60.0" cy="64" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="60.0" y="68.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">a</text><circle cx="60.0" cy="98" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="60.0" y="102.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">p</text><circle cx="60.0" cy="132" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="60.0" cy="132" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="60.0" y="136.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">p</text><circle cx="60.0" cy="166" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="60.0" y="170.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">l</text><circle cx="60.0" cy="200" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="60.0" cy="200" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="60.0" y="204.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">e</text><text x="94.0" y="68" font-size="11" fill="#4338ca" text-anchor="start" font-weight="700">sum 5</text><text x="94.0" y="102" font-size="11" fill="#4338ca" text-anchor="start" font-weight="700">sum 5</text><text x="94.0" y="136" font-size="11" fill="#6b675e" text-anchor="start" font-weight="700">sum 5</text><text x="94.0" y="170" font-size="11" fill="#6b675e" text-anchor="start" font-weight="700">sum 3</text><text x="94.0" y="204" font-size="11" fill="#6b675e" text-anchor="start" font-weight="700">sum 3</text><text x="170" y="40" font-size="12" fill="#37352f" text-anchor="start" font-weight="600">insert("apple", 3), insert("app", 2)</text><text x="170" y="62" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">every node on the way adds the value</text><text x="170" y="96" font-size="13" fill="#16a34a" text-anchor="start" font-weight="600">sum("ap") → walk 2 nodes → 5 ✅</text><text x="170" y="130" font-size="12" fill="#37352f" text-anchor="start" font-weight="600">insert("apple", 2) again:</text><text x="170" y="150" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">delta = 2 − 3 = −1 on each node</text><text x="170" y="170" font-size="11" fill="#dc2626" text-anchor="start" font-weight="600">(adding 2 would make sum("ap") 7)</text><text x="170" y="200" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">map keeps the old value per key</text></svg><figcaption>Each node holds the total of every key that passes through it. A re-insert of the same key adds only the change.</figcaption></figure>
+<div class="box idea"><b class="tag">🧑‍🏫 Principal's tip</b> The follow-up is "make <code>sum</code> fast". Put a <code>sum</code> on every node and add <code>delta = val − old</code> on the way down. Both calls become O(L).</div>
+<pre class="language-tsx"><code class="language-tsx">class TrieNode {
+    children: Map&lt;string, TrieNode&gt; = new Map();
+    sum = 0; // ✅ total of every key that passes through here
+}
+
+class MapSum {
+    root: TrieNode;
+    map: Map&lt;string, number&gt;;
+    constructor() {
+        this.root = new TrieNode();
+        this.map = new Map();
+    }
+
+    insert(key: string, val: number): void {
+        const delta = val - (this.map.get(key) ?? 0); // ✅ an old key adds only the change
+        this.map.set(key, val);
+
+        let node = this.root;
+        for(const ch of key) {
+            if(!node.children.has(ch)) node.children.set(ch, new TrieNode());
+            node = node.children.get(ch);
+            node.sum += delta;
+        }
+    }
+
+    sum(prefix: string): number {
+        let node = this.root;
+        for(const ch of prefix) {
+            if(!node.children.has(ch)) return 0;
+            node = node.children.get(ch);
+        }
+
+        return node.sum; // ✅ was: scan every key with startsWith
+    }
+}</code></pre>
+
+<h3>1268 · Search Suggestions System</h3>
+<p class="trick">💡 No TypeScript yet. Sort the products first. While inserting, each node keeps the first 3 words that reach it; sorted order means they are the 3 smallest. Each typed letter is one step down; a missing child means empty lists from there on.</p>
+
+<h3>642 · Design Search Autocomplete System</h3>
+<p class="trick">💡 No TypeScript yet. Each node keeps sentence → count for every sentence below it. On each typed char, step down and return the top 3 by count, ties by text. <code>#</code> ends the sentence: insert it with +1 and go back to the root.</p>
+
+<!-- ───────────────────────── 4 ───────────────────────── -->
+<h2 id="p-grid">🧩 4 · Trie + grid DFS</h2>
+<p class="tldr">"Carry the trie node into the DFS. No child for this letter → no word can continue → turn back."</p>
+
+<h3>212 · Word Search II <span class="cx">⏱️ O(Σ|words| + m · n · 3^L) · 📦 O(Σ|words|)</span></h3>
+<figure class="diag anim"><svg viewBox="0 0 440 238" role="img" aria-label="Word Search II: one DFS follows the board and the trie at once" style="max-width:594px"><defs><marker id="r3-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="r3-4338ca" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4338ca"/></marker><marker id="r3-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="r3-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="r3-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker><marker id="r3-7c3aed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker><marker id="r3-0369a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker></defs><g class="r3-f0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">walk the board and the trie together: no child → stop</text><rect x="20" y="46" width="38" height="38" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="39.0" y="69.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">o</text><rect x="64" y="46" width="38" height="38" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="83.0" y="69.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="20" y="90" width="38" height="38" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="39.0" y="113.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">h</text><rect x="64" y="90" width="38" height="38" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="83.0" y="113.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">t</text><line x1="210.0" y1="40" x2="210.0" y2="78" stroke="#4338ca" stroke-width="2.6"/><line x1="210.0" y1="78" x2="210.0" y2="116" stroke="#cbd5e1" stroke-width="1.6"/><line x1="210.0" y1="116" x2="210.0" y2="154" stroke="#cbd5e1" stroke-width="1.6"/><line x1="210.0" y1="154" x2="210.0" y2="192" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="210.0" cy="40" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="210.0" cy="78" r="12" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="210.0" y="82.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">o</text><circle cx="210.0" cy="116" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="120.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="210.0" cy="154" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="210.0" cy="154" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="158.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><circle cx="210.0" cy="192" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="210.0" cy="192" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="196.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">h</text><text x="300" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">res</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">start at (0,0) "o": root has child o → go</text></g><g class="r3-f1" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">walk the board and the trie together: no child → stop</text><rect x="20" y="46" width="38" height="38" rx="5" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.5"/><text x="39.0" y="69.5" font-size="16" fill="#4338ca" text-anchor="middle" font-weight="700">#</text><rect x="64" y="46" width="38" height="38" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="83.0" y="69.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="20" y="90" width="38" height="38" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="39.0" y="113.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">h</text><rect x="64" y="90" width="38" height="38" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="83.0" y="113.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">t</text><line x1="39" y1="65" x2="83" y2="65" stroke="#d97706" stroke-width="1.6" marker-end="url(#r3-d97706)"/><line x1="210.0" y1="40" x2="210.0" y2="78" stroke="#4338ca" stroke-width="2.6"/><line x1="210.0" y1="78" x2="210.0" y2="116" stroke="#4338ca" stroke-width="2.6"/><line x1="210.0" y1="116" x2="210.0" y2="154" stroke="#cbd5e1" stroke-width="1.6"/><line x1="210.0" y1="154" x2="210.0" y2="192" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="210.0" cy="40" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="210.0" cy="78" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="210.0" y="82.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">o</text><circle cx="210.0" cy="116" r="12" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="210.0" y="120.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="210.0" cy="154" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="210.0" cy="154" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="158.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><circle cx="210.0" cy="192" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="210.0" cy="192" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="196.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">h</text><text x="300" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">res</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">mark (0,0) "#" · neighbour "a" is a child → go</text></g><g class="r3-f2" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">walk the board and the trie together: no child → stop</text><rect x="20" y="46" width="38" height="38" rx="5" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.5"/><text x="39.0" y="69.5" font-size="16" fill="#4338ca" text-anchor="middle" font-weight="700">#</text><rect x="64" y="46" width="38" height="38" rx="5" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.5"/><text x="83.0" y="69.5" font-size="16" fill="#4338ca" text-anchor="middle" font-weight="700">#</text><rect x="20" y="90" width="38" height="38" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="39.0" y="113.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">h</text><rect x="64" y="90" width="38" height="38" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="83.0" y="113.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">t</text><line x1="39" y1="65" x2="83" y2="65" stroke="#d97706" stroke-width="1.6" marker-end="url(#r3-d97706)"/><line x1="83" y1="65" x2="83" y2="109" stroke="#d97706" stroke-width="1.6" marker-end="url(#r3-d97706)"/><line x1="210.0" y1="40" x2="210.0" y2="78" stroke="#4338ca" stroke-width="2.6"/><line x1="210.0" y1="78" x2="210.0" y2="116" stroke="#4338ca" stroke-width="2.6"/><line x1="210.0" y1="116" x2="210.0" y2="154" stroke="#4338ca" stroke-width="2.6"/><line x1="210.0" y1="154" x2="210.0" y2="192" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="210.0" cy="40" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="210.0" cy="78" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="210.0" y="82.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">o</text><circle cx="210.0" cy="116" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="210.0" y="120.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">a</text><circle cx="210.0" cy="154" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="210.0" cy="154" r="12" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="210.0" y="158.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><circle cx="210.0" cy="192" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="210.0" cy="192" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="196.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">h</text><text x="300" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">res</text><rect x="300" y="68" width="60" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="330.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">oat</text><text x="14" y="226" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">"t": node.word = "oat" → push, set word = null</text></g><g class="r3-f3" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">walk the board and the trie together: no child → stop</text><rect x="20" y="46" width="38" height="38" rx="5" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.5"/><text x="39.0" y="69.5" font-size="16" fill="#4338ca" text-anchor="middle" font-weight="700">#</text><rect x="64" y="46" width="38" height="38" rx="5" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.5"/><text x="83.0" y="69.5" font-size="16" fill="#4338ca" text-anchor="middle" font-weight="700">#</text><rect x="20" y="90" width="38" height="38" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="39.0" y="113.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">h</text><rect x="64" y="90" width="38" height="38" rx="5" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.5"/><text x="83.0" y="113.5" font-size="16" fill="#4338ca" text-anchor="middle" font-weight="700">#</text><line x1="39" y1="65" x2="83" y2="65" stroke="#d97706" stroke-width="1.6" marker-end="url(#r3-d97706)"/><line x1="83" y1="65" x2="83" y2="109" stroke="#d97706" stroke-width="1.6" marker-end="url(#r3-d97706)"/><line x1="83" y1="109" x2="39" y2="109" stroke="#d97706" stroke-width="1.6" marker-end="url(#r3-d97706)"/><line x1="210.0" y1="40" x2="210.0" y2="78" stroke="#4338ca" stroke-width="2.6"/><line x1="210.0" y1="78" x2="210.0" y2="116" stroke="#4338ca" stroke-width="2.6"/><line x1="210.0" y1="116" x2="210.0" y2="154" stroke="#4338ca" stroke-width="2.6"/><line x1="210.0" y1="154" x2="210.0" y2="192" stroke="#4338ca" stroke-width="2.6"/><circle cx="210.0" cy="40" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="210.0" cy="78" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="210.0" y="82.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">o</text><circle cx="210.0" cy="116" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="210.0" y="120.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">a</text><circle cx="210.0" cy="154" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="210.0" cy="154" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="210.0" y="158.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">t</text><circle cx="210.0" cy="192" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="210.0" cy="192" r="12" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/><text x="210.0" y="196.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">h</text><text x="300" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">res</text><rect x="300" y="68" width="60" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="330.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">oat</text><rect x="300" y="100" width="60" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="330.0" y="117.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">oath</text><text x="14" y="226" font-size="12" fill="#16a34a" text-anchor="start" font-weight="600">"h": node.word = "oath" → push ✅</text></g><g class="r3-f4" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">walk the board and the trie together: no child → stop</text><rect x="20" y="46" width="38" height="38" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="39.0" y="69.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">o</text><rect x="64" y="46" width="38" height="38" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="83.0" y="69.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="20" y="90" width="38" height="38" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="39.0" y="113.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">h</text><rect x="64" y="90" width="38" height="38" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="83.0" y="113.5" font-size="16" fill="#37352f" text-anchor="middle" font-weight="700">t</text><line x1="210.0" y1="40" x2="210.0" y2="78" stroke="#cbd5e1" stroke-width="1.6"/><line x1="210.0" y1="78" x2="210.0" y2="116" stroke="#cbd5e1" stroke-width="1.6"/><line x1="210.0" y1="116" x2="210.0" y2="154" stroke="#cbd5e1" stroke-width="1.6"/><line x1="210.0" y1="154" x2="210.0" y2="192" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="210.0" cy="40" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="44.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="210.0" cy="78" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="82.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">o</text><circle cx="210.0" cy="116" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="120.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="210.0" cy="154" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="210.0" cy="154" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="158.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><circle cx="210.0" cy="192" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="210.0" cy="192" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="196.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">h</text><text x="300" y="60" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">res</text><rect x="300" y="68" width="60" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="330.0" y="85.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">oat</text><rect x="300" y="100" width="60" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="330.0" y="117.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">oath</text><text x="14" y="226" font-size="12" fill="#16a34a" text-anchor="start" font-weight="600">unwind: put every cell back · found both in one walk ✅</text></g></svg><figcaption>▶ One walk finds "oat" and "oath". The node stores the whole word, so there is no string to build. <code>#</code> stops the walk from reusing a cell; the cell is put back on the way out.</figcaption></figure>
+<pre class="language-tsx"><code class="language-tsx">class TrieNode {
+    children: Map&lt;string, TrieNode&gt; = new Map();
+    word: string| null = null;
+}
+
+function findWords(board: string[][], words: string[]): string[] {
+    const m = board.length;
+    const n = board[0].length;
+    const res: string[] = [];
+
+    function buildTree() {
+        const root = new TrieNode();
+
+        for(const word of words) {
+            let node = root;
+            for(const ch of word) {
+                if(!node.children.has(ch)) {
+                    node.children.set(ch, new TrieNode());
+                }
+
+                node = node.children.get(ch);
+            }
+
+            node.word = word;
+        }
+
+        return root;
+    }
+
+    const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+
+    function backtrack(node: TrieNode, row: number, col: number) {
+        // Read char
+        // Move in Trie
+        // Then check word
+        if (row &lt; 0 || row &gt;= m || col &lt; 0 || col &gt;= n) return;
+        const char = board[row][col];
+
+        if(!node.children.has(char)) return;
+
+        node = node.children.get(char);
+
+        if(node.word) {
+            res.push(node.word);
+            node.word = null; // avoid duplicates
+        }
+
+        board[row][col] = '#';
+
+        for(const [dr, dc] of dirs) {
+            const nr = dr + row;
+            const nc = dc + col;
+
+            backtrack(node, nr, nc);
+        }
+
+        board[row][col] = char;
+    }
+
+    const root = buildTree();
+
+    for(let i = 0; i &lt; m; i++) {
+        for(let j = 0; j &lt; n; j++) {
+            backtrack(root, i, j);
+        }
+    }
+
+    return res;
+};</code></pre>
+<details><summary>📚 Deep dive: why not run Word Search (79) once per word?</summary>
+<p>That is O(W · m · n · 3^L): the board is searched again for every word. The trie searches it once for all words, and a dead prefix stops every word that shares it. A further speed-up: after a word is found, delete leaf nodes that have no children left, so later walks stop sooner. Your newer 212 is the same idea with the bounds check inside the loop and <code>'.'</code> as the mark.</p>
+</details>
+
+<!-- ───────────────────────── 5 ───────────────────────── -->
+<h2 id="p-split">✂️ 5 · Split a word into words</h2>
+<p class="tldr">"dp[i] = the first i letters can be cut into dictionary words."</p>
+
+<h3>472 · Concatenated Words <span class="cx">⏱️ O(n · L³) · 📦 O(n · L)</span></h3>
+<figure class="diag anim"><svg viewBox="0 0 440 198" role="img" aria-label="Concatenated words: dp[i] = the first i letters split into words" style="max-width:594px"><defs><marker id="r5-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="r5-4338ca" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4338ca"/></marker><marker id="r5-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="r5-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="r5-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker><marker id="r5-7c3aed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker><marker id="r5-0369a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker></defs><g class="r5-f0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">set = {cat, dog} (w itself deleted first)</text><text x="40" y="46" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">w</text><rect x="60" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="98" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="115.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="136" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="153.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><rect x="174" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="191.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><rect x="212" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="229.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">o</text><rect x="250" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="267.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">g</text><text x="14" y="98" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">dp</text><rect x="40" y="86" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="57.0" y="103.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">T</text><rect x="78" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="95.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="116" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="133.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="154" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="171.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="192" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="209.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="230" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="247.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="268" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="285.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><text x="57" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">0</text><text x="95" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">1</text><text x="133" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">2</text><text x="171" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">3</text><text x="209" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">4</text><text x="247" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">5</text><text x="285" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">6</text><text x="14" y="186" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">dp[0] = true: the empty prefix is fine</text></g><g class="r5-f1" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">set = {cat, dog} (w itself deleted first)</text><text x="40" y="46" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">w</text><rect x="60" y="34" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="77.0" y="51.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">c</text><rect x="98" y="34" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="115.0" y="51.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">a</text><rect x="136" y="34" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="153.0" y="51.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">t</text><rect x="174" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="191.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">d</text><rect x="212" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="229.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">o</text><rect x="250" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="267.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">g</text><text x="14" y="98" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">dp</text><rect x="40" y="86" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="57.0" y="103.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">T</text><rect x="78" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="95.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="116" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="133.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="154" y="86" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="171.0" y="103.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">T</text><rect x="192" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="209.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="230" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="247.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="268" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="285.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><text x="57" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">0</text><text x="95" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">1</text><text x="133" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">2</text><text x="171" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">3</text><text x="209" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">4</text><text x="247" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">5</text><text x="285" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">6</text><line x1="57" y1="150" x2="171" y2="150" stroke="#16a34a" stroke-width="1.6" marker-end="url(#r5-16a34a)"/><text x="14" y="186" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">i = 3: dp[0] && "cat" in set → dp[3] = true</text></g><g class="r5-f2" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">set = {cat, dog} (w itself deleted first)</text><text x="40" y="46" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">w</text><rect x="60" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="98" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="115.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="136" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="153.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><rect x="174" y="34" width="34" height="26" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="191.0" y="51.5" font-size="13" fill="#dc2626" text-anchor="middle" font-weight="700">d</text><rect x="212" y="34" width="34" height="26" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="229.0" y="51.5" font-size="13" fill="#dc2626" text-anchor="middle" font-weight="700">o</text><rect x="250" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="267.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">g</text><text x="14" y="98" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">dp</text><rect x="40" y="86" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="57.0" y="103.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">T</text><rect x="78" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="95.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="116" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="133.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="154" y="86" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="171.0" y="103.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">T</text><rect x="192" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="209.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="230" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="247.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="268" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="285.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><text x="57" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">0</text><text x="95" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">1</text><text x="133" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">2</text><text x="171" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">3</text><text x="209" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">4</text><text x="247" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">5</text><text x="285" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">6</text><line x1="171" y1="150" x2="247" y2="150" stroke="#dc2626" stroke-width="1.6" marker-end="url(#r5-dc2626)"/><text x="14" y="186" font-size="12" fill="#d97706" text-anchor="start" font-weight="600">i = 5: dp[3] && "do"? no · other j: no</text></g><g class="r5-f3" opacity="0"><text x="220" y="16" font-size="12" fill="#37352f" text-anchor="middle" font-weight="700">set = {cat, dog} (w itself deleted first)</text><text x="40" y="46" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">w</text><rect x="60" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="77.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">c</text><rect x="98" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="115.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><rect x="136" y="34" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="153.0" y="51.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">t</text><rect x="174" y="34" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="191.0" y="51.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">d</text><rect x="212" y="34" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="229.0" y="51.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">o</text><rect x="250" y="34" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="267.0" y="51.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">g</text><text x="14" y="98" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">dp</text><rect x="40" y="86" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="57.0" y="103.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">T</text><rect x="78" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="95.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="116" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="133.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="154" y="86" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="171.0" y="103.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">T</text><rect x="192" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="209.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="230" y="86" width="34" height="26" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/><text x="247.0" y="103.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><rect x="268" y="86" width="34" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/><text x="285.0" y="103.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">T</text><text x="57" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">0</text><text x="95" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">1</text><text x="133" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">2</text><text x="171" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">3</text><text x="209" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">4</text><text x="247" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">5</text><text x="285" y="132" font-size="10" fill="#6b675e" text-anchor="middle" font-weight="700">6</text><line x1="171" y1="150" x2="285" y2="150" stroke="#16a34a" stroke-width="1.6" marker-end="url(#r5-16a34a)"/><text x="14" y="186" font-size="12" fill="#16a34a" text-anchor="start" font-weight="600">i = 6: dp[3] && "dog" in set → dp[6] = true ✅</text></g></svg><figcaption>▶ A cut at <code>j</code> works when <code>dp[j]</code> is true and <code>w.slice(j, i)</code> is a word. The word is taken out of the set first, so it can't count itself.</figcaption></figure>
+<pre class="language-tsx"><code class="language-tsx">function findAllConcatenatedWordsInADict(words: string[]): string[] {
+    const res = [];
+    const set = new Set(words);
+
+    for(const w of words) {
+        const m = w.length;
+        set.delete(w);
+        const dp: boolean[] = Array(m + 1).fill(false);
+
+        dp[0] = true; // empty string
+        for(let i = 1; i &lt;= m; i++) {
+            for(let j = 0; j &lt; i; j++) {
+                if(dp[j] &amp;&amp; set.has(w.slice(j, i))) {
+                    dp[i] = true;
+                    break
+                }
+            }
+        }
+
+        if(dp[m]) {
+            res.push(w);
+        }
+        set.add(w);
+    }
+
+    return res;
+};</code></pre>
+<p class="trick">💡 Your code uses a set, not a trie, and that is fine in an interview. The trie version walks from <code>j</code> and checks <code>endOfWord</code> at each step instead of slicing, which saves the string copies.</p>
+
+<h3>648 · Replace Words</h3>
+<p class="trick">💡 No TypeScript yet. Insert the roots. For each word, walk down and stop at the first <code>endOfWord</code>: that root replaces the word. Hit a missing child first → keep the word.</p>
+
+<h3>336 · Palindrome Pairs</h3>
+<p class="trick">💡 No TypeScript yet. For each word and each split <code>w = left + right</code>: if <code>left</code> is a palindrome and reverse(<code>right</code>) is another word, that word goes in front. If <code>right</code> is a palindrome and reverse(<code>left</code>) is another word, it goes after. A map of word → index is enough; watch the empty split so a pair isn't counted twice.</p>
+
+<!-- ───────────────────────── 6 ───────────────────────── -->
+<h2 id="p-suffix">🔁 6 · Suffixes: insert reversed</h2>
+<p class="tldr">"Reverse every word, and 'ends with' becomes 'starts with'."</p>
+
+<h3>3093 · Longest Common Suffix Queries <span class="cx">⏱️ O(Σ|container| + Σ|queries|) · 📦 O(Σ|container|)</span></h3>
+<figure class="diag"><svg viewBox="0 0 440 236" role="img" aria-label="Longest common suffix: insert reversed words and cache the best index per node" style="max-width:594px"><defs><marker id="r6-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="r6-4338ca" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4338ca"/></marker><marker id="r6-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="r6-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="r6-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker><marker id="r6-7c3aed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker><marker id="r6-0369a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker></defs><text x="10" y="30" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">container</text><text x="10" y="52" font-size="12" fill="#37352f" text-anchor="start" font-weight="600">0: abcd → dcba</text><text x="10" y="74" font-size="12" fill="#37352f" text-anchor="start" font-weight="600">1: bcd → dcb</text><text x="10" y="96" font-size="12" fill="#37352f" text-anchor="start" font-weight="600">2: xbcd → dcbx</text><line x1="260.0" y1="34" x2="260.0" y2="70" stroke="#4338ca" stroke-width="2.6"/><line x1="260.0" y1="70" x2="260.0" y2="106" stroke="#4338ca" stroke-width="2.6"/><line x1="260.0" y1="106" x2="260.0" y2="142" stroke="#cbd5e1" stroke-width="1.6"/><line x1="260.0" y1="142" x2="210.0" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><line x1="260.0" y1="142" x2="310.0" y2="178" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="260.0" cy="34" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="260.0" y="38.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">·</text><circle cx="260.0" cy="70" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="260.0" y="74.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">d</text><circle cx="260.0" cy="106" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="260.0" y="110.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">c</text><circle cx="260.0" cy="142" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="260.0" cy="142" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="260.0" y="146.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">b</text><circle cx="210.0" cy="178" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="210.0" cy="178" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="210.0" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">a</text><circle cx="310.0" cy="178" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="310.0" cy="178" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="310.0" y="182.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">x</text><text x="278.0" y="24" font-size="10" fill="#4338ca" text-anchor="start" font-weight="700">idx 1</text><text x="278.0" y="60" font-size="10" fill="#4338ca" text-anchor="start" font-weight="700">idx 1</text><text x="278.0" y="96" font-size="10" fill="#4338ca" text-anchor="start" font-weight="700">idx 1</text><text x="278.0" y="132" font-size="10" fill="#6b675e" text-anchor="start" font-weight="700">idx 1</text><text x="228.0" y="168" font-size="10" fill="#6b675e" text-anchor="start" font-weight="700">idx 0</text><text x="328.0" y="168" font-size="10" fill="#6b675e" text-anchor="start" font-weight="700">idx 2</text><text x="10" y="148" font-size="12" fill="#37352f" text-anchor="start" font-weight="600">query "cd" → walk "dc"</text><text x="10" y="166" font-size="12" fill="#16a34a" text-anchor="start" font-weight="600">→ stop at dc → idx 1 ✅</text><text x="10" y="192" font-size="12" fill="#37352f" text-anchor="start" font-weight="600">query "xyz" → "zyx": no z →</text><text x="10" y="210" font-size="12" fill="#16a34a" text-anchor="start" font-weight="600">stay at root → idx 1 (shortest)</text><text x="160" y="226" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">each node caches the best word below it: shorter, then earlier</text></svg><figcaption>Every node caches the best container word below it (shorter first, then the smaller index). A query walks as far as it can and reads that node, the root included.</figcaption></figure>
+<pre class="language-tsx"><code class="language-tsx">class TrieNode {
+    children: Record&lt;string, TrieNode&gt;;
+    idx: number;
+    len: number;
+
+    constructor() {
+        this.children = {};
+        this.idx = Infinity;
+        this.len = Infinity;
+    }
+}
+
+class Trie {
+    root: TrieNode;
+
+    constructor() {
+        this.root = new TrieNode();
+    }
+
+    // Helper to evaluate tie-breaker rules:
+    // 1. Prioritize shorter length
+    // 2. If lengths are equal, prioritize smaller index
+    update(node: TrieNode, len: number, idx: number) {
+        if (len &lt; node.len || (len === node.len &amp;&amp; idx &lt; node.idx)) {
+            node.len = len;
+            node.idx = idx;
+        }
+    }
+
+    insert(word: string, idx: number) {
+        let node = this.root;
+
+        // Update root for the case where query shares NO suffix with any word
+        this.update(node, word.length, idx);
+
+        for (const char of word) {
+            if (!node.children[char]) {
+                node.children[char] = new TrieNode();
+            }
+            node = node.children[char];
+
+            // Cache the best possible index at this specific prefix/suffix depth
+            this.update(node, word.length, idx);
+        }
+    }
+
+    search(word: string): number {
+        let node = this.root;
+
+        for (const char of word) {
+            // If the suffix path breaks, we stop and use the best answer found so far
+            if (!node.children[char]) {
+                break;
+            }
+            node = node.children[char];
+        }
+
+        // The node we stopped at inherently stores the optimal index
+        return node.idx;
+    }
+}
+
+// Utility function to reverse strings
+function reverseStr(s: string): string {
+    return s.split('').reverse().join('');
+}
+
+function stringIndices(
+    wordsContainer: string[],
+    wordsQuery: string[]
+): number[] {
+    const trie = new Trie();
+
+    // 1. Build the Trie using reversed container words (Suffix Trie)
+    for (let i = 0; i &lt; wordsContainer.length; i++) {
+        trie.insert(reverseStr(wordsContainer[i]), i);
+    }
+
+    const ans: number[] = [];
+
+    // 2. Query the Trie using reversed query words
+    for (const word of wordsQuery) {
+        ans.push(trie.search(reverseStr(word)));
+    }
+
+    return ans;
+}</code></pre>
+<p class="trick">💡 Your <code>len === node.len &amp;&amp; idx &lt; node.idx</code> check never fires: you insert in index order, so the earlier word already holds the spot. It does no harm, and it states the rule clearly.</p>
+
+<h3>1032 · Stream of Characters</h3>
+<p class="trick">💡 No TypeScript yet. Insert every word reversed. Keep the letters seen so far; on each query walk them newest first through the trie and return true at the first <code>endOfWord</code>. Keep only the last <i>max word length</i> letters.</p>
+
+<h3>745 · Prefix and Suffix Search</h3>
+<p class="trick">💡 Your TypeScript try timed out, so no code. For each word, insert <code>suffix + "#" + word</code> for every suffix, and let each node keep the latest index. A query walks <code>suff + "#" + pref</code>.</p>
+
+<!-- ───────────────────────── 7 ───────────────────────── -->
+<h2 id="p-xor">🔢 7 · Bit trie for XOR</h2>
+<p class="tldr">"Alphabet of two letters, 0 and 1. Highest bit first, always take the opposite turn."</p>
+
+<h3>421 · Maximum XOR of Two Numbers in an Array</h3>
+<figure class="diag"><svg viewBox="0 0 440 228" role="img" aria-label="Maximum XOR: a bit trie, walk to the opposite bit whenever it exists" style="max-width:594px"><defs><marker id="r7-94a3b8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="r7-4338ca" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4338ca"/></marker><marker id="r7-16a34a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="r7-dc2626" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="r7-d97706" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker><marker id="r7-7c3aed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker><marker id="r7-0369a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0369a1"/></marker></defs><line x1="103.33333333333334" y1="34" x2="53.333333333333336" y2="78" stroke="#cbd5e1" stroke-width="1.6"/><line x1="53.333333333333336" y1="78" x2="53.333333333333336" y2="122" stroke="#cbd5e1" stroke-width="1.6"/><line x1="53.333333333333336" y1="122" x2="53.333333333333336" y2="166" stroke="#cbd5e1" stroke-width="1.6"/><line x1="103.33333333333334" y1="34" x2="153.33333333333334" y2="78" stroke="#16a34a" stroke-width="2.6"/><line x1="153.33333333333334" y1="78" x2="120.0" y2="122" stroke="#16a34a" stroke-width="2.6"/><line x1="120.0" y1="122" x2="120.0" y2="166" stroke="#16a34a" stroke-width="2.6"/><line x1="153.33333333333334" y1="78" x2="186.66666666666669" y2="122" stroke="#cbd5e1" stroke-width="1.6"/><line x1="186.66666666666669" y1="122" x2="186.66666666666669" y2="166" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="103.33333333333334" cy="34" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="103.33333333333334" y="38.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">·</text><circle cx="53.333333333333336" cy="78" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="53.333333333333336" y="82.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">0</text><circle cx="53.333333333333336" cy="122" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="53.333333333333336" y="126.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">1</text><circle cx="53.333333333333336" cy="166" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="53.333333333333336" cy="166" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="53.333333333333336" y="170.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">0</text><circle cx="153.33333333333334" cy="78" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="153.33333333333334" y="82.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">1</text><circle cx="120.0" cy="122" r="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.8"/><text x="120.0" y="126.5" font-size="13" fill="#4338ca" text-anchor="middle" font-weight="700">0</text><circle cx="120.0" cy="166" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="120.0" cy="166" r="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/><text x="120.0" y="170.5" font-size="13" fill="#16a34a" text-anchor="middle" font-weight="700">1</text><circle cx="186.66666666666669" cy="122" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="186.66666666666669" y="126.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">1</text><circle cx="186.66666666666669" cy="166" r="16" fill="none" stroke="#16a34a" stroke-width="1.6"/><circle cx="186.66666666666669" cy="166" r="12" fill="#fff" stroke="#94a3b8" stroke-width="1.8"/><text x="186.66666666666669" y="170.5" font-size="13" fill="#37352f" text-anchor="middle" font-weight="700">1</text><text x="53.333333333333336" y="198" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="700">2</text><text x="120.0" y="198" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="700">5</text><text x="186.66666666666669" y="198" font-size="11" fill="#6b675e" text-anchor="middle" font-weight="700">7</text><text x="240" y="40" font-size="12" fill="#37352f" text-anchor="start" font-weight="600">x = 2 = 010 · want each bit flipped</text><text x="240" y="64" font-size="11" fill="#16a34a" text-anchor="start" font-weight="600">bit 2: x has 0 → want 1 · exists ✅</text><text x="240" y="84" font-size="11" fill="#16a34a" text-anchor="start" font-weight="600">bit 1: x has 1 → want 0 · exists ✅</text><text x="240" y="104" font-size="11" fill="#16a34a" text-anchor="start" font-weight="600">bit 0: x has 0 → want 1 · exists ✅</text><text x="240" y="134" font-size="13" fill="#4338ca" text-anchor="start" font-weight="600">reached 101 = 5 · 2 ^ 5 = 7</text><text x="240" y="162" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">high bit first: one high 1 beats</text><text x="240" y="178" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">all the lower bits together</text><text x="20" y="216" font-size="11" fill="#6b675e" text-anchor="start" font-weight="600">alphabet = {0, 1}, depth = 32 bits → O(32·n)</text></svg><figcaption>For each number, walk from the top bit and pick the child with the other bit whenever it exists. One high 1 is worth more than all the lower bits together, so the greedy choice is always right.</figcaption></figure>
+<p class="trick">💡 No TypeScript yet. Insert each number with <code>(x &gt;&gt; b) &amp; 1</code> for <code>b</code> from 31 down to 0, then walk each number to its best partner. O(32 · n) time and space.</p>
+
+<!-- ───────────────────────── 8 ───────────────────────── -->
+<h2 id="must">📋 8 · Must-know</h2>
+<p class="hint">🧾 = your code is on this page. The rest have no TypeScript in your submissions yet, so they get one line.</p>
+<table class="must">
+<tr><th>#</th><th>Problem</th><th>The trick</th></tr>
+<tr class="grp"><td colspan="3"><a href="#p-core">🔤 Build and look up</a> <span>· 3</span></td></tr>
+<tr><td>208</td><td>Implement Trie (Prefix Tree) 🧾</td><td>Walk one char at a time, create missing nodes; <code>search</code> needs <code>endOfWord</code>, <code>startsWith</code> only the path.</td></tr>
+<tr><td>211</td><td>Design Add and Search Words Data Structure 🧾</td><td>A <code>.</code> tries every child with <code>dfs(i + 1, child)</code>; any true → true.</td></tr>
+<tr><td>14</td><td>Longest Common Prefix</td><td>Compare column <code>i</code> of every word, stop at the first mismatch. Trie view: walk while a node has one child and is not a word end.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-store">📦 Keep an answer in each node</a> <span>· 3</span></td></tr>
+<tr><td>677</td><td>Map Sum Pairs 🧾</td><td>Each node keeps the sum of the keys below it; a re-insert adds only <code>val − old</code>.</td></tr>
+<tr><td>1268</td><td>Search Suggestions System</td><td>Sort products first; while inserting, each node keeps the first 3 words that pass through it. Each typed letter is one step down.</td></tr>
+<tr><td>642</td><td>Design Search Autocomplete System</td><td>Each node keeps sentence → count; return the top 3 by count, ties by text; <code>#</code> saves the typed sentence with +1.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-grid">🧩 Trie + grid DFS</a> <span>· 1</span></td></tr>
+<tr><td>212</td><td>Word Search II 🧾</td><td>One DFS walks the board and the trie together; no child → stop; found → push and set <code>node.word = null</code>.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-split">✂️ Split a word into words</a> <span>· 3</span></td></tr>
+<tr><td>472</td><td>Concatenated Words 🧾</td><td>Take the word out of the set; <code>dp[i]</code> = first i letters split into words; put it back.</td></tr>
+<tr><td>648</td><td>Replace Words</td><td>Insert the roots; walk each word and stop at the first <code>endOfWord</code>. No root on the path → keep the word.</td></tr>
+<tr><td>336</td><td>Palindrome Pairs</td><td>For each split <code>w = left + right</code>: left is a palindrome and reverse(right) is a word → pair; same for right with reverse(left).</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-suffix">🔁 Suffixes: insert reversed</a> <span>· 3</span></td></tr>
+<tr><td>3093</td><td>Longest Common Suffix Queries (extra) 🧾</td><td>Insert reversed words; every node caches the best index below it; a query walks as far as it can.</td></tr>
+<tr><td>1032</td><td>Stream of Characters</td><td>Insert words reversed; on each letter walk the stream newest first; true at the first <code>endOfWord</code>.</td></tr>
+<tr><td>745</td><td>Prefix and Suffix Search</td><td>Insert <code>suffix + "#" + word</code> for every suffix, nodes keep the latest index; query <code>suff + "#" + pref</code>.</td></tr>
+<tr class="grp"><td colspan="3"><a href="#p-xor">🔢 Bit trie for XOR</a> <span>· 1</span></td></tr>
+<tr><td>421</td><td>Maximum XOR of Two Numbers in an Array</td><td>Insert each number bit by bit from bit 31; for each number walk to the opposite bit when it exists.</td></tr>
 </table>
-<h2 id="selfcheck">✅ 7 · Self-check</h2>
-<p class="hint">Cover the right column (blurred — hover/tap to reveal). Say your answer out loud first.</p>
+
+<!-- ───────────────────────── 9 ───────────────────────── -->
+<h2 id="pitfalls">🪤 9 · Traps</h2>
+<p class="hint">Each bug next to the input that shows it. All of them were run against your code.</p>
+<table>
+<tr><th>Bug</th><th>Input → what goes wrong</th></tr>
+<tr><td>208: <code>search</code> returns true at the end</td><td>insert "apple", search "app" → true instead of false</td></tr>
+<tr><td>208: <code>startsWith</code> checks <code>endOfWord</code></td><td>insert "apple", startsWith "app" → false instead of true</td></tr>
+<tr><td>211: no <code>return false</code> after the dot loop</td><td>add "abc", search "...." → true instead of false</td></tr>
+<tr><td>211: <code>dfs(i, …)</code> instead of <code>dfs(i + 1, …)</code></td><td>LeetCode example: ".ad" and "b.." → false instead of true</td></tr>
+<tr><td>211: return true at the end instead of <code>endOfWord</code></td><td>add "abc", search "ab" → true instead of false</td></tr>
+<tr><td>212: no <code>node.word = null</code></td><td>words ["oa"] on a board with two paths → "oa" twice</td></tr>
+<tr><td>212: cell not put back after the DFS</td><td>LeetCode example 1 → ["oath"], "eat" is missed</td></tr>
+<tr><td>212: no <code>#</code> mark</td><td><code>[["a","a"]]</code>, ["aaa"] → finds "aaa" by reusing a cell</td></tr>
+<tr><td>472: no <code>set.delete(w)</code></td><td>every word comes back, since each one is made of itself</td></tr>
+<tr><td>472: <code>dp[0] = false</code></td><td>nothing comes back: []</td></tr>
+<tr><td>677 tip: add <code>val</code>, not the change</td><td>insert apple 3, then apple 2 → sum "ap" is 5 instead of 2</td></tr>
+<tr><td>3093: no update at the root</td><td>query "xyz" (no shared suffix) → Infinity instead of 1</td></tr>
+<tr><td>3093: query not reversed</td><td>LeetCode example 2 → [2,2,2] instead of [2,0,2]</td></tr>
+<tr><td>3093: return −1 on a missing char</td><td>LeetCode example 1 → [1,1,−1] instead of [1,1,1]</td></tr>
+</table>
+
+<h3>Complexity</h3>
+<table>
+<tr><th>Operation</th><th>Time</th><th>Space</th></tr>
+<tr><td>insert / search / startsWith</td><td>O(L)</td><td>O(total chars), × 26 with an array per node</td></tr>
+<tr><td>Wildcard search, k dots</td><td>O(26^k · L)</td><td>O(L) recursion</td></tr>
+<tr><td>Word Search II</td><td>O(Σ|words| + m · n · 3^L)</td><td>O(Σ|words|) + O(L) recursion</td></tr>
+<tr><td>Bit trie (421)</td><td>O(32 · n)</td><td>O(32 · n)</td></tr>
+</table>
+<div class="box warn"><b class="tag">⚠️ Memory</b> A 26-slot array per node is fast but heavy: 10⁵ words of length 10 can mean up to 10⁶ nodes × 26 slots. Say "I'd switch to a Map per node if memory matters."</div>
+
+<!-- ───────────────────────── 10 ───────────────────────── -->
+<h2 id="selfcheck">✅ 10 · Self-check</h2>
+<p class="hint">Cover the right column (it's blurred; hover or tap to reveal). Say the answer out loud first.</p>
 <table class="qa">
-<tr><th style="width:52%">Prompt</th><th>Answer</th></tr>
-<tr><td>What's a trie op's cost, and what is it independent of?</td><td class="a"><code>O(L)</code> in the word's length — independent of how many words are stored.</td></tr>
-<tr><td>What distinguishes a stored word from a mere prefix?</td><td class="a">The <code>isEnd</code> flag. <code>search</code> requires it; <code>startsWith</code> doesn't.</td></tr>
-<tr><td>When does a trie beat a hash set, and when not?</td><td class="a">Beats it for prefix queries and as a search pruner; loses for exact-membership-only (a set is simpler/lighter).</td></tr>
-<tr><td>How does a wildcard <code>.</code> change the walk?</td><td class="a">It branches: the DFS recurses into <i>every</i> child and succeeds if any branch matches the rest.</td></tr>
-<tr><td>How does a trie prune Word Search II?</td><td class="a">The DFS carries the trie node for the current path; if the next letter isn't a child, no word continues — prune the branch.</td></tr>
-<tr><td>Why is the bit-trie XOR walk greedy-optimal?</td><td class="a">A higher bit outweighs all lower bits, so taking the opposite branch at the MSB whenever possible is never beaten later.</td></tr>
-<tr><td>A trie's main weakness?</td><td class="a">Memory — many sparse nodes; a <code>Map</code> per node keeps it lean vs a 26-slot array.</td></tr>
-<tr><td>Search Suggestions (1268): how do you serve top-3 per keystroke in O(1)?</td><td class="a">Sort the products once, then during insertion each node keeps the <b>first ≤3 words</b> that pass through it (sorted insertion = lexicographically smallest). A query is just a walk — each node already holds its answer.</td></tr>
-<tr><td>Stream of Characters — why insert the words reversed?</td><td class="a">A match is any <b>suffix</b> of the stream that is a word; reading the stream newest-first through a reversed-word trie turns "suffix match" into a normal prefix walk (check <code>end</code> at every step).</td></tr>
-<tr><td>Palindrome Pairs — the two cases per split?</td><td class="a"><code>left</code> palindrome and <code>rev(right)</code> is a word → <code>rev(right)+w</code>; <code>right</code> palindrome (non-empty) and <code>rev(left)</code> is a word → <code>w+rev(left)</code>.</td></tr>
+<tr><th style="width:50%">Prompt</th><th>Answer</th></tr>
+<tr><td>Cost of a trie insert, and what doesn't it depend on?</td><td class="a">O(L), the word's length. Not the number of words stored.</td></tr>
+<tr><td>search vs startsWith: the one difference?</td><td class="a">search also needs <code>endOfWord</code> at the last node.</td></tr>
+<tr><td>When is a Set better than a trie?</td><td class="a">When you only ask "is this exact word there?"</td></tr>
+<tr><td>211: what does a <code>.</code> do to the walk?</td><td class="a">It branches: try every child with <code>dfs(i + 1, child)</code>; any true → true.</td></tr>
+<tr><td>212: why store the word in the node?</td><td class="a">No string to build on the way; at a word node just push it.</td></tr>
+<tr><td>212: why <code>node.word = null</code>?</td><td class="a">So a word reached by two paths is added once.</td></tr>
+<tr><td>677: why add <code>val − old</code>?</td><td class="a">A key inserted again replaces its old value, it doesn't add to it.</td></tr>
+<tr><td>1268: how is each keystroke O(1) after the walk?</td><td class="a">Sort first; each node already holds its first 3 words.</td></tr>
+<tr><td>1032 and 3093: why insert reversed?</td><td class="a">"Ends with" becomes "starts with", so a normal walk works.</td></tr>
+<tr><td>421: why is the greedy bit walk right?</td><td class="a">One higher bit is worth more than all lower bits together.</td></tr>
+<tr><td>472: why delete the word from the set first?</td><td class="a">Otherwise it matches itself and every word counts.</td></tr>
 </table>
 
 <h3>Write these cold (no peeking)</h3>
 <ul>
-<li><span class="pill">mechanics</span> <code>Trie</code> (insert / search / startsWith)</li>
-<li><span class="pill">prefix</span> <code>wordsWithPrefix</code> (walk + DFS) · <code>suggestedProducts</code> (1268)</li>
-<li><span class="pill">wildcard</span> <code>WordDictionary</code> (addWord + <code>.</code>-search DFS)</li>
-<li><span class="pill">grid</span> <code>findWords</code> (trie pruning)</li>
-<li><span class="pill">bit</span> <code>findMaximumXOR</code></li>
+<li><span class="pill">Build</span> 208 with <code>walk</code>, 211 with the dot</li>
+<li><span class="pill">Keep an answer</span> 677 with a sum per node</li>
+<li><span class="pill">Grid</span> 212</li>
+<li><span class="pill">Split</span> 472</li>
+<li><span class="pill">Suffix</span> 3093</li>
 </ul>
-<p class="hint">For each: write "what does <code>isEnd</code>/the trie node mean here?" as a comment <i>before</i> the code.</p>
-
+<p class="hint">The code on this page is your own accepted LeetCode code, with comments at the top taken out, re-tested on the LeetCode examples plus edge cases (empty prefix, a one-cell board, a word reachable two ways): every case passes, and every trap above was caught by those tests. The 208 and 677 tips pass the same tests. 211's plain scan is your latest accepted version; the trie one is your first accepted. Problems with no TypeScript in your submissions get one line and no code.</p>
 <script src="../vendor/prism/components/prism-core.min.js"></script>
 <!-- TSX and what it builds on, loaded with the core in one go: the autoloader would fetch them one after another (4 rounds) -->
 <script src="../vendor/prism/components/prism-clike.min.js"></script>
