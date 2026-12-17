@@ -80,7 +80,10 @@ const SR_MAX_PAGES = 10
 
 // One company's raw board data. Greenhouse, Lever and Ashby send every job in one answer;
 // SmartRecruiters pages, so its pages are joined into one { content: [...] }.
-async function fetchBoard(fetchImpl, ats, token, init) {
+// country (SmartRecruiters only, from the watchlist): read only that country's postings. Global
+// boards such as Bosch post thousands of roles, more than SR_MAX_PAGES pages, so India roles past
+// the first 1,000 would be lost; with country "in" they all fit.
+async function fetchBoard(fetchImpl, ats, token, init, country) {
   if (ats !== 'smartrecruiters') {
     const res = await fetchImpl(API[ats](token), init)
     if (!res.ok) return { error: 'HTTP ' + res.status }
@@ -88,7 +91,7 @@ async function fetchBoard(fetchImpl, ats, token, init) {
   }
   const content = []
   for (let page = 0; page < SR_MAX_PAGES; page++) {
-    const res = await fetchImpl(API.smartrecruiters(token) + '&offset=' + page * 100, init)
+    const res = await fetchImpl(API.smartrecruiters(token) + (country ? '&country=' + encodeURIComponent(country) : '') + '&offset=' + page * 100, init)
     if (!res.ok) return { error: 'HTTP ' + res.status }
     const body = await res.json()
     const batch = (body && body.content) || []
@@ -250,7 +253,7 @@ async function main() {
   try { previous = JSON.parse(fs.readFileSync(prevPath, 'utf8')) } catch {}
   const results = await Promise.all(companies.map(async c => {
     try {
-      return await fetchBoard(fetch, c.ats, c.token, { headers: { 'User-Agent': 'interview-prep-hub-jobs-feed' }, signal: AbortSignal.timeout(20000) })
+      return await fetchBoard(fetch, c.ats, c.token, { headers: { 'User-Agent': 'interview-prep-hub-jobs-feed' }, signal: AbortSignal.timeout(20000) }, c.country)
     } catch (e) { return { error: e.name === 'TimeoutError' ? 'timeout' : 'network' } }
   }))
   const feed = build(companies, results, previous, new Date().toISOString())

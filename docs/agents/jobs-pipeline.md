@@ -10,7 +10,7 @@ This file maps **what exists today** (audited 2026-12-06). Proposed changes live
 
 ```text
 Discover companies → Verify board → Watchlist → Fetch (~every 2.5-3 h) → Feed → Today → Save → Apply → Follow up
-   (Cline + AI Studio)   (API 200 +      (157)      (GitHub Action)    (≤1,000)  (daily 15 min)  (localStorage + gist)
+   (Cline + AI Studio)   (API 200 +      (177)      (GitHub Action)    (≤1,000)  (daily 15 min)  (localStorage + gist)
                           India role)
 ```
 
@@ -22,7 +22,7 @@ Analogy 🎣: the **watchlist** is the list of ponds, the **fetcher** is the net
 |---|---|---|---|---|
 | 1 | **Discover** | Find new companies that hire engineers in India on Greenhouse, Lever, Ashby or SmartRecruiters. | AI Studio search → candidate rows | `.clinerules/workflows/find-companies.md` (Cline), `jobs/candidate-boards.json` |
 | 2 | **Verify board** | Call the ATS public API; keep only HTTP 200 boards with at least one India target role. | Candidate → ADD/DROP | Cline step 3, or Actions → `verify-candidate-boards` (manual) → `jobs/verified-candidates.md` |
-| 3 | **Watchlist** | Approved boards, one line each. | Verified rows → `{name, ats, token, verifiedOn}` | `jobs/watchlist.json`, review log `jobs/watchlist-review.md` |
+| 3 | **Watchlist** | Approved boards, one line each. | Verified rows → `{name, ats, token, verifiedOn}`, plus `country` for a big SmartRecruiters board read for one country only | `jobs/watchlist.json`, review log `jobs/watchlist-review.md` |
 | 4 | **Fetch** | Read every watched board, normalise, filter by role, level and location, rank, cap. | Watchlist → `feed.json` + `feed.xml` (RSS) | `scripts/fetch-jobs.js`, `.github/workflows/jobs-feed.yml` |
 | 5 | **Feed** | Browse all kept roles with where/role/freshness filters; 🆕 marks roles new since the last visit. | `feed.json` → table | `jobs/feed.html` + `feed.js` |
 | 6 | **Today** | Daily start: new India roles (last 3 days), follow-ups due, saved-not-applied. | Feed + applications → 3 lists | `jobs/today.html` + `today.js` |
@@ -63,7 +63,7 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 | Staff+/new-grad roles in the feed | ✅ fixed 2026-12-06 (`levelFit`) |
 | verify-boards PR every 6 h | ✅ fixed 2026-12-06 (manual only) |
 | Funding signals stale unless the daily PR is merged | ✅ fixed 2026-12-06 (commits to main) |
-| Discovery ran dry on the old 537 names | ✅ 2026-12-16: 217 new names checked, 26 boards with India target roles added (watchlist 129 → 155) |
+| Discovery ran dry on the old 537 names | ✅ 2026-12-16: 217 new names checked, 26 boards with India target roles added (watchlist 129 → 155). 2026-12-17: 187 more names, 20 boards added (157 → 177) |
 | Many big India employers use Workday/own sites (Razorpay, Swiggy, PhonePe, Flipkart…) and can't be watched | 🟡 2026-12-16: SmartRecruiters reader added (pages 100 at a time, up to 1,000 roles). Freshworks and Swiggy added. Zomato and the rest answered with no postings there. Workday still a candidate |
 | 500-role cap cut the 126 oldest India roles (47 companies) on 2026-12-17; a cut role lost its firstSeen and came back as 🆕 | ✅ fixed 2026-12-17 (cap 1,000) |
 | India given only in Lever's `country` or Ashby's address was read as a bare "Remote" | ✅ fixed 2026-12-17 |
