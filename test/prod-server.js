@@ -44,8 +44,17 @@ async function openBrowser() {
   return { browser, context, external }
 }
 
+// The Life pages (Habits, the gym split) send anyone but the owner to the hub, so a test that opens them
+// signs in as the owner first. The token is fake: every request off this server is aborted anyway.
+function signInAsOwner(context) {
+  return context.addInitScript(() => {
+    localStorage.setItem('tracker-sync-token', 'test-token')
+    localStorage.setItem('tracker-sync-login', 'cacti23')
+  })
+}
+
 // Browser tests are skipped (not failed) where Playwright isn't installed, like the others.
 let SKIP = false
 try { require.resolve('playwright') } catch (e) { SKIP = 'playwright not installed' }
 
-module.exports = { startServer, openBrowser, ROOT, SKIP }
+module.exports = { startServer, openBrowser, signInAsOwner, ROOT, SKIP }

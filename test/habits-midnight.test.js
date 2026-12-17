@@ -53,6 +53,8 @@ after(async () => {
 async function openBeforeMidnight() {
   const ctx = await browser.newContext({ serviceWorkers: 'block', timezoneId: 'UTC' })
   await ctx.route(url => !url.href.startsWith(base), r => r.abort())
+  // Habits opens only for the owner (js/owner.js), so sign in as cacti23 first. The token is fake: requests off this server are aborted.
+  await ctx.addInitScript(() => { localStorage.setItem('tracker-sync-token', 'test-token'); localStorage.setItem('tracker-sync-login', 'cacti23') })
   const page = await ctx.newPage()
   await page.clock.install({ time: new Date('2026-11-15T23:58:00Z') })
   await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v) }, [KEY, JSON.stringify(SEED)])

@@ -8,11 +8,12 @@
 // apps don't.)
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { startServer, openBrowser, SKIP } = require('./prod-server')
+const { startServer, openBrowser, signInAsOwner, SKIP } = require('./prod-server')
 
 test('habits: a stale second tab must not erase a habit added in the first tab', { skip: SKIP }, async () => {
   const { server, base } = await startServer()
   const { browser, context } = await openBrowser()
+  await signInAsOwner(context)
   try {
     const seed = JSON.stringify({ habits: [{ id: 'h_old', name: 'Read', color: '#ff6b6b', emoji: 'x', slot: '', mon: 0 }], logs: {} })
     const a = await context.newPage()
@@ -36,6 +37,7 @@ test('habits: a stale second tab must not erase a habit added in the first tab',
 test('gym: a stale second tab must not erase a day note typed in the first tab', { skip: SKIP }, async () => {
   const { server, base } = await startServer()
   const { browser, context } = await openBrowser()
+  await signInAsOwner(context)
   try {
     const a = await context.newPage()
     await a.goto(base + '/apps/gym-5day.html')
