@@ -34,6 +34,40 @@ const TOPICS = [
   { key: 'design',              icon: '🏗️', label: 'Design',                 cheatsheetUrl: 'dsa/design.html' },
 ];
 
+// How often Google L3/L4 onsite reports name each topic: the counts in google/company-topics.json
+// (35 LeetCode Discuss reports, 2022–2025). The dashboard's plain 🎲 set shares its slots by these,
+// so a 10-question set over Graph, DP and Stack leans to Graph instead of landing wherever chance puts it.
+// Mapping onto our topics: graphs + unionfind both count for graph; "window" (sliding window / two
+// pointers) counts for both of those. Topics the reports never name get the floor of 3, so they still
+// come up. Strings, hash maps, greedy and segment trees have no topic of their own here.
+const TOPIC_WEIGHT_FLOOR = 3
+const GOOGLE_TOPIC_WEIGHT = {
+  'trees': 23, 'graph': 28, 'dynamic-programming': 16, 'heap': 12, 'binary-search': 11,
+  'sliding-window': 10, 'two-pointers': 10, 'intervals': 8, 'design': 8, 'trie': 7,
+  'stack': 5, 'linked-list': 3,
+}
+function topicWeight(key) { return GOOGLE_TOPIC_WEIGHT[key] || TOPIC_WEIGHT_FLOOR }
+
+// The morning cheat sheet: one sheet for two days, in this order, then round again. Worked out from
+// the date alone, so there is nothing to store or sync. Order: most-asked at Google first, with the
+// recursion cluster kept together and the light sheets at the end.
+const CHEATSHEET_PLAN = {
+  start: '2026-12-18',
+  daysEach: 2,
+  order: ['graph', 'dynamic-programming', 'trees', 'backtracking', 'recursion', 'sliding-window',
+    'two-pointers', 'binary-search', 'heap', 'stack', 'intervals', 'linked-list', 'sorting', 'trie',
+    'design', 'bit-manipulation'],
+}
+// Which sheet a day gets: { key, day (1-based within its days), of, upcoming }. Before the start date
+// it names the first sheet with upcoming: true, so the dashboard can say what is coming.
+function cheatsheetForDay(dayKey, plan = CHEATSHEET_PLAN) {
+  const toDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d) }
+  const diff = Math.round((toDate(dayKey) - toDate(plan.start)) / 86400000)
+  if (diff < 0) return { key: plan.order[0], day: 1, of: plan.daysEach, upcoming: true }
+  const slot = Math.floor(diff / plan.daysEach) % plan.order.length
+  return { key: plan.order[slot], day: diff % plan.daysEach + 1, of: plan.daysEach, upcoming: false }
+}
+
 // Every save of user data goes through here. A full browser storage (about 5 MB) used to throw
 // out of the save with no message, so the edit looked saved but was gone on reload. The older
 // sync snapshots ("-presync-2", "-presync-3") are full copies kept only for undo: drop them to

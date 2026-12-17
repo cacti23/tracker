@@ -490,6 +490,7 @@ function loadDashboard() {
     '<section class="dash-sheet dash-today" aria-label="Today">' +
       '<div>' +
         '<h2>Today</h2>' +
+        _dashCheatsheetHtml() +
         '<div class="dash-due"><span class="dash-due-num' + (reviseDue ? '' : ' is-zero') + '" id="due-revise-count">' + reviseDue + '</span>' +
         '<span class="dash-due-label">' + (reviseDue === 1 ? 'question to revise' : 'questions to revise') + '</span></div>' +
         dueBody +
@@ -529,6 +530,23 @@ function loadDashboard() {
         '</button>'
     }).join('') + '</div>'
   _renderQuickPractice()
+}
+
+// The morning cheat sheet (CHEATSHEET_PLAN in data.js): read it before the day's practice. Derived
+// from today's date, so it moves on by itself and there is nothing to store.
+function _dashCheatsheetHtml() {
+  const c = cheatsheetForDay(LocalDate.key())
+  const t = TOPICS.find(x => x.key === c.key)
+  if (!t || !t.cheatsheetUrl) return ''
+  const link = '<a class="dash-link" href="' + escHtml(t.cheatsheetUrl) + '">' + t.icon + ' ' + escHtml(t.label) + '</a>'
+  return '<p class="dash-cheatsheet">📖 ' + (c.upcoming
+    ? 'Cheat sheets start ' + escHtml(_dashDayLabel(CHEATSHEET_PLAN.start)) + ' with ' + link
+    : 'Today\'s cheat sheet: ' + link + ' <span class="dash-cheatsheet-day">· day ' + c.day + ' of ' + c.of + '</span>') + '</p>'
+}
+
+function _dashDayLabel(dayKey) {
+  const [y, m, d] = dayKey.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 }
 
 // Someone with real progress and no sign-in has one copy, in this browser: clearing site data
