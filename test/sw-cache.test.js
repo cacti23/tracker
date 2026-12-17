@@ -25,7 +25,7 @@ async function activate(file, existing) {
   return deleted.sort()
 }
 
-const ALL = ['tracker-cache-v0', 'tracker-cache-v1', 'habits-cache-v4', 'habits-cache-v5', 'someone-else']
+const ALL = ['tracker-cache-v0', 'tracker-cache-v1', 'habits-cache-v4', 'habits-cache-v5', 'habits-cache-v6', 'someone-else']
 
 
 test('offline app shells precache the self-hosted font CSS and font files', () => {
@@ -54,7 +54,7 @@ test('main service worker keeps the habits cache', async () => {
 
 test('habits service worker keeps the main app cache', async () => {
   const deleted = await activate('apps/habits-sw.js', ALL)
-  assert.deepStrictEqual(deleted, ['habits-cache-v4'])
+  assert.deepStrictEqual(deleted, ['habits-cache-v4', 'habits-cache-v5'])
 })
 
 // Engineering audit 2026-11-25. The first visit to the site root "/" happens before the

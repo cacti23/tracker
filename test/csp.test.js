@@ -9,7 +9,7 @@ const path = require('path')
 const vm = require('vm')
 const { execFileSync } = require('child_process')
 const { pages } = require('../scripts/csp-hashes.js')
-const { startServer, openBrowser, SKIP } = require('./prod-server')
+const { startServer, openBrowser, signInAsOwner, SKIP } = require('./prod-server')
 const { loadApp, evalIn } = require('./load-app')
 
 const ROOT = path.join(__dirname, '..')
@@ -103,6 +103,7 @@ test('under the production CSP every page runs without a violation, and actions 
   const { server, base } = await startServer()
   const { browser, context } = await openBrowser()
   try {
+    await signInAsOwner(context)
     const violations = []
     await context.exposeBinding('__cspViolation', (_src, v) => violations.push(v))
     await context.addInitScript(() => {

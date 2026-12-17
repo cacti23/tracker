@@ -7,13 +7,14 @@
 // The habits control test passes: habits renders names with textContent.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { startServer, openBrowser, SKIP } = require('./prod-server')
+const { startServer, openBrowser, signInAsOwner, SKIP } = require('./prod-server')
 
 const HANDLER = `window.__pwned=1`
 
 test('gym: a stored day note must render as text, not markup', { skip: SKIP }, async () => {
   const { server, base } = await startServer()
   const { browser, context } = await openBrowser()
+  await signInAsOwner(context)
   try {
     const page = await context.newPage()
     page.on('dialog', d => d.accept())
@@ -33,6 +34,7 @@ test('gym: a stored day note must render as text, not markup', { skip: SKIP }, a
 test('habits (control, passes): a stored habit name renders as text', { skip: SKIP }, async () => {
   const { server, base } = await startServer()
   const { browser, context } = await openBrowser()
+  await signInAsOwner(context)
   try {
     const page = await context.newPage()
     await page.goto(base + '/apps/habits.html')
