@@ -14,6 +14,7 @@ for (const [key, src, title] of [
   ['thoughts', 'dsa/dsa-thoughts.html', 'DSA Thoughts'],
   ['jsbuiltins', 'dsa/js-builtins.html', 'JS Built-ins'],
   ['gocheat', 'dsa/go-cheatsheet.html', 'Go Cheat Sheet'],
+  ['tscheat', 'dsa/ts-cheatsheet.html', 'TypeScript Cheat Sheet'],
   ['sites', 'dsa/study-sites.html#dsa', 'Study Sites'],
 ]) {
   test(title + ' opens in-pane, and a reload returns to it', () => {
