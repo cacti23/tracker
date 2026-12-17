@@ -309,6 +309,8 @@ function _saveQpState() {
       // showing what you'd already graded would vanish, since that's normally in-memory only.
       // Cleared by _qpGenerate() on every real regenerate, same as the in-memory Set always was.
       doneThisSession: Array.from(_qpDoneThisSession),
+      // The day of the last save: a set from an earlier day isn't brought back (see _loadQpState).
+      day: LocalDate.key(),
     }
     localStorage.setItem(QP_STATE_KEY, JSON.stringify(state))
   } catch {}
@@ -339,6 +341,10 @@ function _loadQpState() {
     // Mock / "Worked-on only" are NOT restored: their dashboard toggle chips were removed, so a
     // `true` saved from before that removal would otherwise be permanently stuck on with no
     // button left to turn it back off, silently shrinking the pool or hiding everything.
+    // A set from an earlier day is over: its rows and their colours are yesterday's, and some are
+    // now resting. Start the day empty (topics, count and Graded stay, so one click makes today's).
+    // States saved before `day` existed have none and load as before.
+    if (state.day && state.day !== LocalDate.key()) return
     if (Array.isArray(state.results)) {
       // Re-hydrate [lcKey, q] pairs from TOPIC_MODULES
       const pairs = []
