@@ -69,3 +69,11 @@ test('the hub opens Study Sites for the notebook it is in', () => {
   evalIn(sandbox, "loadEmbed('sites')")
   assert.equal(getElement('page-frame').getAttribute('src'), 'dsa/study-sites.html#sd')
 })
+
+// Adi, 2026-12-17: Inside the Database is a System Design (Databases) site, and the hub's CSP lets it open in the pane.
+test('Inside the Database shows in System Design, not DSA, and may open in the pane', () => {
+  assert.ok(page('#sd').names().includes('Inside the Database'))
+  assert.ok(!page('#dsa').names().includes('Inside the Database'))
+  const csp = fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8')
+  assert.match(csp, /frame-src [^;]*https:\/\/database-visuals\.vercel\.app/)
+})
