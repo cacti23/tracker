@@ -73,7 +73,7 @@ test('search builder: newest-first links filtered to the chosen place and window
 })
 
 test('Job Toolkit and Company Directory open in the Jobs notebook', () => {
-  const { sandbox, getElement } = loadAppWithDom()
+  const { sandbox, getElement } = loadAppWithDom({ 'tracker-sync-token': 'test-token', 'tracker-sync-login': 'cacti23' })   // Jobs opens only for Adi
   evalIn(sandbox, "loadEmbed('jobtools')")
   assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/toolkit.html')
   assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
@@ -98,6 +98,8 @@ test('every company has an https careers link and an explicit location status, l
 test('the tools page answers as you type', { skip: SKIP }, async () => {
   const { server, base } = await startServer()
   const { browser, context } = await openBrowser()
+  // The Jobs pages open only for Adi's GitHub account (jobs/theme.js); sign this browser in as him.
+  await context.addInitScript(() => { localStorage.setItem('tracker-sync-token', 'test-token'); localStorage.setItem('tracker-sync-login', 'cacti23') })
   try {
     const page = await context.newPage()
     const errors = []

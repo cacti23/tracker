@@ -7,6 +7,8 @@ const fs = require('fs')
 const path = require('path')
 const vm = require('vm')
 const { loadAppWithDom, evalIn, notebookSource } = require('./load-app')
+// Jobs is Adi's own job hunt: only his GitHub account (cacti23) opens it (2026-12-17).
+const OWNER = { 'tracker-sync-token': 'test-token', 'tracker-sync-login': 'cacti23' }
 const { startServer, openBrowser, SKIP } = require('./prod-server')
 
 const ROOT = path.join(__dirname, '..')
@@ -27,16 +29,16 @@ test('Jobs is a fourth tab, and its sidebar shows only its own pages', () => {
   assert.doesNotMatch(HTML, /id="nav-inventory"|id="nav-jobs"|id="nav-jobtools"|id="nav-apply"/)
   assert.match(HTML, /id="nav-applications" data-hub="jobs" data-click="loadEmbed" data-args='\["applications"\]'/)
   assert.match(CSS, /body\[data-hub-mode="jobs"\] #sidebar \.sidebar-nav > :not\(\[data-hub="jobs"\]\)/)
-  // Go became the fifth tab (Adi, 2026-12-16): the phone bottom bar shares its width five ways.
-  assert.match(CSS, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/, 'five tabs in the phone bottom bar')
+  // The phone bottom bar gives each visible tab an equal column: three for a visitor, four for Adi.
+  assert.match(CSS, /grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\);/, 'one column per visible tab')
 })
 
 test('the Jobs tab opens Today, and a reload restores the last Jobs page', () => {
-  const { sandbox, getElement } = loadAppWithDom()
+  const { sandbox, getElement } = loadAppWithDom(OWNER)
   evalIn(sandbox, "switchHub('jobs')")
   assert.equal(evalIn(sandbox, 'document.body.dataset.hubMode'), 'jobs')
   assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/today.html')
-  const again = loadAppWithDom({ 'dsa-hub-mode': 'jobs', 'dsa-current-view-v1': 'applications' })
+  const again = loadAppWithDom({ ...OWNER, 'dsa-hub-mode': 'jobs', 'dsa-current-view-v1': 'applications' })
   assert.equal(again.getElement('jobs-frame').getAttribute('src'), 'jobs/applications.html')
   assert.equal(evalIn(again.sandbox, 'document.body.dataset.hubMode'), 'jobs')
 })
@@ -45,7 +47,7 @@ test('the Jobs tab opens Today, and a reload restores the last Jobs page', () =>
 // so leaving and coming back keeps the page; a swap to another Jobs page hides the old one until the
 // new one loads, instead of fading in on the old page and then jumping.
 test('Jobs keeps its own frame across tabs, and hides a stale page while swapping', () => {
-  const { sandbox, getElement } = loadAppWithDom()
+  const { sandbox, getElement } = loadAppWithDom(OWNER)
   evalIn(sandbox, "switchHub('jobs')")
   evalIn(sandbox, "loadEmbed('myquestions')")
   assert.equal(getElement('page-frame').getAttribute('src'), 'sysdesign/my-questions.html')
@@ -68,18 +70,18 @@ test('Jobs keeps its own frame across tabs, and hides a stale page while swappin
 })
 
 test('start-up warms only the notebooks this device has opened', () => {
-  const fresh = loadAppWithDom()
+  const fresh = loadAppWithDom(OWNER)
   evalIn(fresh.sandbox, '_warmFrames()')
   assert.equal(fresh.getElement('sysdesign-frame')?.getAttribute('src') || null, null, 'a new visitor loads nothing extra')
   assert.equal(fresh.getElement('jobs-frame')?.getAttribute('src') || null, null)
-  const used = loadAppWithDom({ 'dsa-hub-mode': 'dsa', 'dsa-hub-last-view-v1': JSON.stringify({ sd: 'sysdesign', jobs: 'applications' }) })
+  const used = loadAppWithDom({ ...OWNER, 'dsa-hub-mode': 'dsa', 'dsa-hub-last-view-v1': JSON.stringify({ sd: 'sysdesign', jobs: 'applications' }) })
   evalIn(used.sandbox, '_warmFrames()')
   assert.equal(used.getElement('sysdesign-frame').getAttribute('src'), 'sysdesign/system-design.html')
   assert.equal(used.getElement('jobs-frame').getAttribute('src'), 'jobs/applications.html')
 })
 
 test('legacy Jobs views redirect to the consolidated destinations', () => {
-  const { sandbox, getElement } = loadAppWithDom()
+  const { sandbox, getElement } = loadAppWithDom(OWNER)
   for (const key of ['jobs','inventory','companies']) {
     evalIn(sandbox, "loadEmbed('" + key + "')")
     assert.equal(getElement('jobs-frame').getAttribute('src'), 'jobs/companies.html', key)
@@ -91,7 +93,7 @@ test('legacy Jobs views redirect to the consolidated destinations', () => {
 })
 
 test('applications sync across devices, merged job by job', () => {
-  const { sandbox } = loadAppWithDom()
+  const { sandbox } = loadAppWithDom(OWNER)
   assert.ok(evalIn(sandbox, 'BACKUP_KEYS').includes('jobs-applications-v1'))
   assert.match(fs.readFileSync(path.join(ROOT, 'jobs', 'applications.js'), 'utf8'), /const KEY\s*=\s*'jobs-applications-v1'/)
 })
@@ -123,6 +125,8 @@ test('job pages run only their own script files (no inline scripts to pin in the
 test('Job sites filters, and My applications adds, re-statuses and deletes a job', { skip: SKIP }, async () => {
   const { server, base } = await startServer()
   const { browser, context } = await openBrowser()
+  // The Jobs pages open only for Adi's GitHub account (jobs/theme.js); sign this browser in as him.
+  await context.addInitScript(() => { localStorage.setItem('tracker-sync-token', 'test-token'); localStorage.setItem('tracker-sync-login', 'cacti23') })
   try {
     const page = await context.newPage()
     const errors = []
@@ -178,4 +182,44 @@ test('Job sites filters, and My applications adds, re-statuses and deletes a job
 test('Job sites keeps a 🧰 tools card with JobHacker and the build-our-own idea (Adi, 2026-11-30)', () => {
   const page = fs.readFileSync(path.join(ROOT, 'jobs', 'jobs.html'), 'utf8')
   assert.match(page, /id="kit"[\s\S]*href="https:\/\/jobhacker\.space\/"[\s\S]*Idea for later/)
+})
+
+test('a visitor never sees Jobs: no tab, and every way in lands on DSA', () => {
+  assert.match(CSS, /body:not\(\[data-signed-in-as="cacti23"\]\) \.hub-tabs button\[data-mode="jobs"\] \{ display: none; \}/)
+  const visitor = loadAppWithDom()
+  evalIn(visitor.sandbox, "switchHub('jobs')")
+  assert.equal(evalIn(visitor.sandbox, 'document.body.dataset.hubMode'), 'dsa')
+  evalIn(visitor.sandbox, "loadEmbed('applications')")
+  assert.equal(evalIn(visitor.sandbox, 'document.body.dataset.hubMode'), 'dsa')
+  assert.equal(visitor.getElement('jobs-frame')?.getAttribute('src') || null, null, 'no Jobs page loaded')
+  const saved = loadAppWithDom({ 'dsa-hub-mode': 'jobs', 'dsa-current-view-v1': 'applications' })
+  assert.equal(evalIn(saved.sandbox, 'document.body.dataset.hubMode'), 'dsa')
+  // Someone else signed in with GitHub is still a visitor.
+  const other = loadAppWithDom({ 'tracker-sync-token': 't', 'tracker-sync-login': 'someone-else' })
+  evalIn(other.sandbox, "switchHub('jobs')")
+  assert.equal(evalIn(other.sandbox, 'document.body.dataset.hubMode'), 'dsa')
+})
+
+test('the Jobs pages show a private note to visitors, and robots skip them', () => {
+  const theme = fs.readFileSync(path.join(ROOT, 'jobs', 'theme.js'), 'utf8')
+  assert.match(theme, /tracker-sync-login/)
+  assert.match(theme, /Jobs is private/)
+  assert.match(fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8'), /^Disallow: \/jobs\/$/m)
+  const guide = fs.readFileSync(path.join(ROOT, 'dsa', 'how-to-use.html'), 'utf8')
+  assert.match(guide, /<section id="jobs" data-owner-only hidden>/)
+  assert.match(guide, /<script src="\.\.\/js\/owner\.js"><\/script>/)
+})
+
+test('jobs/theme.js runs whole for a visitor and for Adi (it hides the page only for the visitor)', () => {
+  const run = (store) => {
+    const ctx = {
+      localStorage: { getItem: (k) => (k in store ? store[k] : null) },
+      document: { documentElement: { dataset: {} }, head: { appendChild() {} }, createElement: () => ({}), addEventListener() {} },
+      window: { addEventListener() {} },
+    }
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'jobs', 'theme.js'), 'utf8'), ctx)
+    return ctx.document.documentElement.dataset
+  }
+  assert.deepEqual({ ...run({}) }, { theme: 'dark', private: '' })
+  assert.deepEqual({ ...run({ 'tracker-sync-token': 't', 'tracker-sync-login': 'cacti23', 'dsa-theme': 'light' }) }, { theme: 'light' })
 })

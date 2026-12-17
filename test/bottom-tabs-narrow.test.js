@@ -16,11 +16,12 @@ test('bottom tab bar: every tab fills the bar, centred, clear of the 🧰 corner
       await page.goto(base + '/')
       const m = await page.evaluate(() => {
         const bar = document.querySelector('.hub-tabs').getBoundingClientRect()
-        const tabs = [...document.querySelectorAll('.hub-tabs button')].map(b => b.getBoundingClientRect())
+        const tabs = [...document.querySelectorAll('.hub-tabs button')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect())   // a visitor has no 🎯 Jobs tab
         const dock = document.querySelector('#study-tools').getBoundingClientRect()
         return { bar: { top: bar.top, bottom: bar.bottom }, tabs: tabs.map(r => ({ top: r.top, bottom: r.bottom, width: r.width })), dockBottom: dock.bottom }
       })
       assert.equal(Math.round(m.bar.bottom), 800, `${width}px: bar sits on the bottom edge`)
+      assert.equal(m.tabs.length, 3, `${width}px: a visitor sees DSA, System Design and Interviews`)
       for (const t of m.tabs) {
         assert.ok(t.bottom - t.top >= 50, `${width}px: tab is ${t.bottom - t.top}px tall, should fill the 56px bar`)
         assert.ok(Math.abs(t.width - m.tabs[0].width) < 1, `${width}px: tabs share the width equally`)

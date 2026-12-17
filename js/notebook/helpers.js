@@ -2,6 +2,13 @@
 // Plain scripts that share one global scope, loaded in this order by index.html (see CLAUDE.md).
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
+// The 🎯 Jobs notebook is Adi's own job hunt, so only his GitHub account sees it (Adi, 2026-12-17).
+// Same rule as <body data-signed-in-as> in js/sync.js and TrackerOwner in js/owner.js: a sync token on
+// this device and the login it belongs to. It hides, it does not protect: the jobs files are public.
+const OWNER_LOGIN = 'cacti23'
+function isOwner() {
+  try { return !!localStorage.getItem('tracker-sync-token') && localStorage.getItem('tracker-sync-login') === OWNER_LOGIN } catch { return false }
+}
 function showView(id) {
   const embed = id === 'view-google' || id === 'view-papers' || id === 'view-visuals' || id === 'view-page' || id === 'view-sysdesign' || id === 'view-jobs' || id === 'view-site'
   document.body.classList.toggle('embed-view', embed)
