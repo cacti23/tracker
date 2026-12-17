@@ -77,3 +77,11 @@ test('Inside the Database shows in System Design, not DSA, and may open in the p
   const csp = fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8')
   assert.match(csp, /frame-src [^;]*https:\/\/database-visuals\.vercel\.app/)
 })
+
+// Adi, 2026-12-17: the LSM Tree Visualizer sits beside it.
+test('LSM Tree Visualizer shows in System Design, not DSA, and may open in the pane', () => {
+  assert.ok(page('#sd').names().includes('LSM Tree Visualizer'))
+  assert.ok(!page('#dsa').names().includes('LSM Tree Visualizer'))
+  const csp = fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8')
+  assert.match(csp, /frame-src [^;]*https:\/\/lsm-tree-visualizer\.vercel\.app/)
+})
