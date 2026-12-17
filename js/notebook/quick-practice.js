@@ -34,16 +34,72 @@ function _qpPool() {
         if (!getRevise(k)) return                                       // Graded: only problems you've graded
         if (_weaknessRank(k) === 2 && !isReviseDue(k)) return            // ✓ solid: wait for the ladder before resurfacing
       }
-      pool.push([k, q])
+      pool.push([k, q, key])                                            // key: the topic it counts for in a plain set's topic shares
     })
   })
   return pool
 }
 // Order a pool for the set. Graded: every ✗/~ row first (never cut by the count), then ✓ rows up to
-// count, weighted by interview frequency. Plain set: weakest first (✗ forgot → ~ shaky → rest),
-// unsolved before solved within a tier.
+// count, weighted by interview frequency. Plain set: ✗ forgot and ~ shaky rows first, then the rest
+// shared across the picked topics by how often Google asks each (_qpFairShare).
 function _qpOrder(pool, count) {
-  return _qpRevised ? _weakThenSolid(pool, _weaknessRank, count) : _orderByWeakness(_orderPracticePool(pool)).slice(0, count)
+  if (_qpRevised) return _weakThenSolid(pool, _weaknessRank, count)
+  const weak = _orderByWeakness(_orderPracticePool(pool.filter(([k]) => _weaknessRank(k) < 2)))
+  if (weak.length >= count) return weak.slice(0, count)
+  return [...weak, ..._qpFairShare(pool.filter(([k]) => _weaknessRank(k) === 2), count - weak.length)]
+}
+// Plain set, the rows after the weak ones. A purely random draw can give a picked topic nothing, so
+// slots are shared out instead: every topic gets one before any gets two, then each next slot goes to
+// the topic with the most Google weight per slot it already has (topicWeight in data.js). A topic with
+// too few questions left passes its slots on. Fewer slots than topics: a weighted draw picks which
+// topics get one, so heavier topics are likelier but none is shut out for good. Inside a topic,
+// unsolved come first, then the rest with High-frequency questions favoured. Rows take turns by
+// topic, heaviest first, so the top of the list already mixes topics.
+function _qpFairShare(pool, slots) {
+  const byTopic = new Map()
+  pool.forEach(e => {
+    const t = e[2] || ''
+    if (!byTopic.has(t)) byTopic.set(t, [])
+    byTopic.get(t).push(e)
+  })
+  const groups = Array.from(byTopic, ([key, entries]) => ({ key, entries, w: topicWeight(key), n: entries.length }))
+  const alloc = _qpShareSlots(groups, slots)
+  const lists = groups
+    .filter(g => alloc.get(g.key))
+    .sort((a, b) => b.w - a.w)
+    .map(g => {
+      const unsolved = g.entries.filter(([k]) => getStatus(k) !== 'Solved')
+      const solved = g.entries.filter(([k]) => getStatus(k) === 'Solved')
+      return [..._weightedShuffleByImpact(unsolved), ..._weightedShuffleByImpact(solved)].slice(0, alloc.get(g.key))
+    })
+  const out = []
+  for (let i = 0; lists.some(l => i < l.length); i++) lists.forEach(l => { if (i < l.length) out.push(l[i]) })
+  return out
+}
+// How many slots each topic gets: groups are { key, w, n }, the result maps key → slots.
+function _qpShareSlots(groups, slots) {
+  const alloc = new Map(groups.map(g => [g.key, 0]))
+  const live = groups.filter(g => g.n > 0)
+  if (slots <= 0 || !live.length) return alloc
+  if (slots < live.length) {
+    live.map(g => ({ g, r: Math.pow(Math.random(), 1 / g.w) }))
+      .sort((a, b) => b.r - a.r)
+      .slice(0, slots)
+      .forEach(({ g }) => alloc.set(g.key, 1))
+    return alloc
+  }
+  live.forEach(g => alloc.set(g.key, 1))
+  for (let left = slots - live.length; left > 0; left--) {
+    let best = null
+    live.forEach(g => {
+      const a = alloc.get(g.key)
+      if (a >= g.n) return
+      if (!best || g.w / (a + 1) > best.w / (alloc.get(best.key) + 1)) best = g
+    })
+    if (!best) break
+    alloc.set(best.key, alloc.get(best.key) + 1)
+  }
+  return alloc
 }
 // How many rows a set could hold right now: what's on screen plus what the pool could still add.
 function _qpAvailable() {
@@ -94,7 +150,7 @@ function _renderQuickPractice() {
   html += '<div class="d-flex align-items-center gap-2 mb-3">'
   html += '<span class="icon-xl">🎲</span>'
   html += '<h6 class="mb-0 fw-semibold">Quick Practice</h6>'
-  html += '<span class="text-secondary text-xs mt-1">— pick topics, get a random set</span>'
+  html += '<span class="text-secondary text-xs mt-1">— pick topics, get a set shared by how often Google asks each</span>'
   html += '</div>'
 
   // Topic chips
@@ -209,7 +265,10 @@ function _qpAdjCount(delta) {
   // Add or remove rows in place: rows you've graded keep their marks, in Graded as well.
   if (_qpCount > _qpResults.length) {
     const have = new Set(_qpResults.map(([k]) => k))
-    const toAdd = _qpOrder(_qpPool().filter(([k]) => !have.has(k)), _qpCount).slice(0, _qpCount - _qpResults.length)
+    const need = _qpCount - _qpResults.length
+    const rest = _qpPool().filter(([k]) => !have.has(k))
+    // Plain: share just the new slots across topics. Graded keeps its own rule (✗/~ rows are never cut).
+    const toAdd = _qpOrder(rest, _qpRevised ? _qpCount : need).slice(0, need)
     _qpResults = [..._qpResults, ...toAdd]
   } else if (_qpCount < _qpResults.length) {
     _qpResults = _qpRevised ? _qpTrimGraded(_qpResults, _qpCount, _qpDoneThisSession) : _trimKeepDone(_qpResults, _qpCount, _qpDoneThisSession)
