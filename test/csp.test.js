@@ -122,10 +122,7 @@ test('under the production CSP every page runs without a violation, and actions 
     await page.click('#theme-toggle-btn')
     const theme = await page.evaluate(() => localStorage.getItem('dsa-theme'))
     assert.ok(theme === 'light' || theme === 'dark', 'the theme button ran')
-    const gym = await context.newPage()
-    await gym.goto(base + '/apps/gym-5day.html')
-    await gym.click('.tab-btn >> text=Principles')
-    assert.ok(await gym.evaluate(() => /active/.test([...document.querySelectorAll('.tab-btn')].find((b) => /Principles/.test(b.textContent)).className)))
+    // The gym page's tabs are checked under this CSP in cacti23/life, where the page lives now.
     assert.deepEqual(violations.filter((v) => !/fonts\.g|font-src|img-src|frame-src/.test(v)), [])
   } finally {
     await browser.close(); server.close()

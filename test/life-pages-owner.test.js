@@ -1,6 +1,8 @@
 'use strict'
 // 🌱 Life pages (Habits, the 5-day gym split) are Adi's own: anyone not signed in as cacti23 is sent to
 // the hub, even when they type the page's address. The sidebar link is hidden too (github-signin.test.js).
+// The pages themselves live in the private repo cacti23/life (served here through vercel.json rewrites);
+// that repo checks that each page loads js/owner.js in <head> and that Habits caches it offline.
 const test = require('node:test')
 const assert = require('node:assert')
 const fs = require('fs')
@@ -9,7 +11,6 @@ const vm = require('vm')
 
 const ROOT = path.join(__dirname, '..')
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
-const PAGES = ['apps/habits.html', 'apps/gym-5day.html']
 
 // Runs js/owner.js the way a page's <head> would, and reports where it sent the browser.
 function run(store, attrs = { 'data-owner-page': '../index.html' }) {
@@ -27,15 +28,6 @@ function run(store, attrs = { 'data-owner-page': '../index.html' }) {
   vm.runInNewContext(read('js/owner.js'), sandbox)
   return { sentTo, hidden: docEl.style.visibility === 'hidden' }
 }
-
-test('each Life page loads the owner check in <head>, before anything draws', () => {
-  for (const p of PAGES) {
-    const html = read(p)
-    const head = html.slice(0, html.indexOf('</head>'))
-    assert.match(head, /<script src="\.\.\/js\/owner\.js" data-owner-page="\.\.\/index\.html"><\/script>/, p)
-    assert.ok(head.indexOf('owner.js') < head.indexOf('<link rel="stylesheet"'), p + ': runs before the styles load')
-  }
-})
 
 test('not signed in: sent to the hub, page hidden', () => {
   assert.deepEqual(run({}), { sentTo: '../index.html', hidden: true })
@@ -56,8 +48,4 @@ test('signed in as cacti23: the page opens', () => {
 test('owner.js without data-owner-page (Guide page) never redirects', () => {
   assert.equal(run({}, {}).sentTo, null)
   assert.equal(run({}, null).sentTo, null)
-})
-
-test('the Habits app works offline with the check cached', () => {
-  assert.match(read('apps/habits-sw.js'), /'\.\.\/js\/owner\.js'/)
 })

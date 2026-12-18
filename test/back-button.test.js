@@ -36,7 +36,7 @@ test('sidebar app links open in the same tab (a new tab/window has no way back i
 
 test('service workers precache the back-button script', () => {
   assert.match(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), /js\/back-button\.js/)
-  assert.match(fs.readFileSync(path.join(ROOT, 'apps', 'habits-sw.js'), 'utf8'), /\.\.\/js\/back-button\.js/)
+  // The Habits worker is checked in cacti23/life.
 })
 
 function run({ top = true, referrer = '', historyLength = 3, pageUrl = 'https://t.example/dsa/dsa-thoughts.html' } = {}) {

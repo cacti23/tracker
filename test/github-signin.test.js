@@ -171,8 +171,9 @@ test('⚙ stays the manual paste-a-token path and never starts a sign-in', () =>
   assert.equal(location.href, 'https://t.example/apps/habits.html')
 })
 
+// The Life pages (Habits, gym) are checked in cacti23/life.
 test('every synced page has the separate account button', () => {
-  for (const f of ['index.html', 'apps/habits.html', 'apps/gym-5day.html']) {
+  for (const f of ['index.html']) {
     assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /id="dataAccountBtn"[^>]*data-click="DataSync\.account"/, f)
   }
 })

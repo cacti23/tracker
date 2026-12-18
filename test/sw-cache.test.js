@@ -30,7 +30,6 @@ const ALL = ['tracker-cache-v0', 'tracker-cache-v1', 'habits-cache-v4', 'habits-
 
 test('offline app shells precache the self-hosted font CSS and font files', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8')
-  const habits = fs.readFileSync(path.join(__dirname, '..', 'apps', 'habits-sw.js'), 'utf8')
   for (const asset of [
     'css/fonts.css',
     'fonts/AtkinsonHyperlegible-Regular.woff2',
@@ -38,13 +37,7 @@ test('offline app shells precache the self-hosted font CSS and font files', () =
     'fonts/AtkinsonHyperlegible-Italic.woff2',
     'fonts/AtkinsonHyperlegible-BoldItalic.woff2',
   ]) assert.ok(main.includes(asset), asset)
-  for (const asset of [
-    '../css/fonts.css',
-    '../fonts/AtkinsonHyperlegible-Regular.woff2',
-    '../fonts/AtkinsonHyperlegible-Bold.woff2',
-    '../fonts/AtkinsonHyperlegible-Italic.woff2',
-    '../fonts/AtkinsonHyperlegible-BoldItalic.woff2',
-  ]) assert.ok(habits.includes(asset), asset)
+  // The Habits worker's fonts are checked in cacti23/life.
 })
 
 test('main service worker keeps the habits cache', async () => {
@@ -52,10 +45,7 @@ test('main service worker keeps the habits cache', async () => {
   assert.deepStrictEqual(deleted, ['tracker-cache-v0'])
 })
 
-test('habits service worker keeps the main app cache', async () => {
-  const deleted = await activate('apps/habits-sw.js', ALL)
-  assert.deepStrictEqual(deleted, ['habits-cache-v4', 'habits-cache-v5'])
-})
+// The Habits worker keeps the main app cache too: checked in cacti23/life.
 
 // Engineering audit 2026-11-25. The first visit to the site root "/" happens before the
 // service worker controls the page, so only the precached "index.html" is in the cache, not
@@ -84,22 +74,7 @@ test('offline, a cached page still opens itself, and an uncached page is not swa
   assert.strictEqual(await offlineFetch('sw.js', 'https://t.example/apps/gym-5day.html', ['https://t.example/index.html']), undefined)
 })
 
-// Pokémon sprites showed as ⚪ in production: the habits worker re-fetched them itself, and a
-// worker's fetch is checked against connect-src, which doesn't list the sprite hosts.
-// Requests to other sites must go straight to the browser (no respondWith).
-test('habits service worker leaves other sites\' requests alone', () => {
-  const handlers = {}
-  const self = { addEventListener: (t, fn) => { handlers[t] = fn }, skipWaiting() {}, clients: { claim() {} }, location: { origin: 'https://tracker.example' } }
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'apps/habits-sw.js'), 'utf8'), { self, caches: { match: async () => undefined }, fetch: async () => ({}), URL })
-  const handled = (url) => {
-    let used = false
-    handlers.fetch({ request: { method: 'GET', url, mode: 'no-cors' }, respondWith() { used = true } })
-    return used
-  }
-  assert.strictEqual(handled('https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/4.png'), false)
-  assert.strictEqual(handled('https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/4.png'), false)
-  assert.strictEqual(handled('https://tracker.example/icons/icon-192.png'), true)
-})
+// The Habits worker leaves other sites' requests alone (Pokémon sprites): checked in cacti23/life.
 
 // Tabs were slow (2026-12-07): every page and script waited a full trip to the server first.
 // A cached page or script now opens at once, and the network answer refreshes the cache for next time.
