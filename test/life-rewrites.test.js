@@ -14,11 +14,14 @@ const LIFE = [
   'apps/habits.html', 'apps/habits-app.js', 'apps/habits-sw.js', 'apps/habits-manifest.json',
   'apps/gym-5day.html', 'apps/gym-5day-app.js',
 ]
+// The gym plan is Adi's own, so the Life project serves it from a function that answers only his
+// GitHub token (cacti23/life api/gym-plan.js); the gym page fetches it here on the same origin.
+const LIFE_API = ['api/gym-plan']
 
 test('every Life file is rewritten, path for path, to one Life host', () => {
   const rewrites = vercel.rewrites || []
   const hosts = new Set()
-  for (const f of LIFE) {
+  for (const f of [...LIFE, ...LIFE_API]) {
     const r = rewrites.find((x) => x.source === '/' + f)
     assert.ok(r, `no rewrite for /${f}`)
     const u = new URL(r.destination)
@@ -28,11 +31,12 @@ test('every Life file is rewritten, path for path, to one Life host', () => {
     hosts.add(u.host)
   }
   assert.equal(hosts.size, 1, 'all Life files come from one project')
-  assert.equal(rewrites.length, LIFE.length, 'no other rewrites')
+  assert.equal(rewrites.length, LIFE.length + LIFE_API.length, 'no other rewrites')
 })
 
 test('the Life files are gone from this repo, so the rewrites apply (a file on disk wins over a rewrite)', () => {
   for (const f of LIFE) assert.ok(!fs.existsSync(path.join(ROOT, f)), f + ' must not be in this repo')
+  for (const f of LIFE_API) assert.ok(!fs.existsSync(path.join(ROOT, f + '.js')), f + '.js must not be in this repo')
 })
 
 test('the Life pages are not redirects, so the browser stays on this site', () => {
@@ -43,4 +47,9 @@ test('the sidebar still links to both Life pages at their old addresses', () => 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
   assert.match(html, /<a href="apps\/habits\.html"/)
   assert.match(html, /<a href="apps\/gym-5day\.html"/)
+})
+
+test('DataSync.token renews a token about to run out before handing it over', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'sync.js'), 'utf8')
+  assert.match(src, /token: function \(\) \{\s*return \(needsRenew\(\) \? renewToken\(\) : Promise\.resolve\(true\)\)\.then\(function \(\) \{ return getToken\(\); \}\);/)
 })

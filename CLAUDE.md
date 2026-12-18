@@ -38,7 +38,7 @@ Vercel serves the repo root as-is, and a push redeploys. `vercel.json` sets a st
 
 The service worker (`sw.js`) caches an app-shell list in `ASSETS`. If you add a new file the main app needs offline, add it there.
 
-The 🌱 Life pages (`apps/habits.html`, `apps/gym-5day.html` and their files) live in the private repo cacti23/life, deployed as its own Vercel project. `vercel.json` rewrites their `/apps/` paths to it, so they open at the same addresses on this site with the same sign-in and saved data. Don't add files at those paths here (a file on disk wins over a rewrite), and change those pages in cacti23/life. `test/life-rewrites.test.js` guards the rewrites.
+The 🌱 Life pages (`apps/habits.html`, `apps/gym-5day.html` and their files) live in the private repo cacti23/life, deployed as its own Vercel project. `vercel.json` rewrites their `/apps/` paths to it, so they open at the same addresses on this site with the same sign-in and saved data. Don't add files at those paths here (a file on disk wins over a rewrite), and change those pages in cacti23/life. The gym plan itself comes from a function in that project, at `/api/gym-plan` here (also a rewrite), which answers only the owner's GitHub token; the gym page gets the token from `DataSync.token()`. `test/life-rewrites.test.js` guards the rewrites.
 
 ## Conventions
 

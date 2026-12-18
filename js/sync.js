@@ -1313,6 +1313,11 @@
     // local data (a backup import), so they keep the same undo copy a sync pull keeps.
     snapshot: function () { if (cfg.appId) snapshotLocal(cfg.appId, cfg.keys); },
     isConfigured: function () { return !!getToken(); },
+    // The token for this site's own functions (the gym page sends it to /api/gym-plan, which asks
+    // GitHub whose it is). Resolves '' when signed out; a token about to run out is renewed first.
+    token: function () {
+      return (needsRenew() ? renewToken() : Promise.resolve(true)).then(function () { return getToken(); });
+    },
     health: function () { return { state: health.state, text: healthText() }; }
   };
 })();
