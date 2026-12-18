@@ -4037,6 +4037,29 @@ GEOSEARCH restaurants FROMLONLAT
     <div class="bx">↗ top-right → 4 smaller children (1, 1, 1, 2 pts)</div>
   </div>
   <p class="figcap">🖼️ Same idea as the standard picture (it uses k = 5): busy areas get small squares, quiet areas keep big ones. Points made up. </p>
+  <h5>⚙️ How it works inside</h5>
+  <p>The tree is just <b>nodes</b>. A node is one square, and it is one of two kinds:</p>
+  <ul class="lines roomy">
+    <li><b>🍃 Leaf</b> holds up to <b>k</b> points, and has no children.</li>
+    <li><b>🌿 Inner node</b> holds <b>no points</b>, only 4 pointers: ↖ ↗ ↙ ↘, plus the middle line (x, y) that splits it.</li>
+  </ul>
+  <p><b>➕ Insert a point</b>, 5 steps:</p>
+  <ol class="steps-c">
+    <li>Start at the root (the whole map).</li>
+    <li>Ask: is the point left or right of the middle, above or below it? That picks one of the 4 children.</li>
+    <li>Go into that child and repeat, until you reach a leaf.</li>
+    <li>Put the point in the leaf. If it now holds more than <b>k</b>, go to step 5. Otherwise done.</li>
+    <li><b>Split:</b> turn the leaf into an inner node, make 4 empty leaves, and push each of the k+1 points into the quarter it falls in. If one quarter still has more than k (all points close together), split that one again.</li>
+  </ol>
+  <p><b>🔎 Find everything inside a search circle</b>, 4 steps:</p>
+  <ol class="steps-c">
+    <li>Start at the root.</li>
+    <li>At an inner node, look at its 4 quarters. <b>Skip every quarter the circle does not touch</b>. Enter the ones it does touch, which is often 1 and sometimes 2 to 4 when the circle sits near a middle line.</li>
+    <li>At a leaf, check each point's real distance to the pin and keep those inside the circle.</li>
+    <li>Return the kept points.</li>
+  </ol>
+  <p class="ana">📖 A dictionary with thumb tabs: you do not read every page. The tab ("which quarter?") sends you to the right section, and only the last few pages are scanned word by word. Here the tab is left/right and above/below, and the last pages are one leaf's ≤ k points.</p>
+  <p>🧮 Cost: depth is about log<sub>4</sub>(n / k), so finding the right leaf takes few steps even for millions of points. If the points bunch up in one tiny spot, the tree grows deep there, which is the weak spot of a quadtree.</p>
   <ul class="lines roomy heads">
     <li><b class="hd">🔎 Search = walk down, like a B-tree</b>At each square ask one question: "which quarter is my point in?" (left or right of the middle, above or below it). 📍 → top-right → its bottom-left. Now check only the few points there, plus the neighbour squares if the search circle spills over. </li>
     <li><b class="hd">⭐ Strength: adaptive resolution</b>A busy downtown gets tiny squares, an empty desert keeps one big one. Geohash cuts everywhere equally, so busy cells overflow and empty cells waste space.</li>
