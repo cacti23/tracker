@@ -11,7 +11,8 @@ const path = require('path')
 const ROOT = path.join(__dirname, '..')
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8')
 
-for (const f of ['index.html', 'apps/habits.html', 'apps/gym-5day.html']) {
+// The Life pages (Habits, gym) moved to cacti23/life, which runs this check for them.
+for (const f of ['index.html']) {
   test(`${f}: only the account button is left, and the cloud is checked on open and on return`, () => {
     // The notebook's code lives in js/notebook/*.js, loaded by index.html.
     const html = read(f) + (f === 'index.html' ? require('./load-app').notebookSource() : '')

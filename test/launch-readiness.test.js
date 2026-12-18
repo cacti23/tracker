@@ -74,7 +74,8 @@ test('the Interviews log speaks to visitors, not to its author', () => {
 })
 
 test('personal pages are kept out of search engines', () => {
-  for (const p of ['apps/gym-5day.html', 'apps/habits.html', 'sysdesign/my-questions.html']) {
+  // The Life pages (Habits, gym) are checked in cacti23/life.
+  for (const p of ['sysdesign/my-questions.html']) {
     assert.match(read(p), /<meta name="robots" content="noindex">/, p)
     assert.ok(!read('sitemap.xml').includes(p), p)
   }

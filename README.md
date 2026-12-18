@@ -64,7 +64,7 @@ Most tests load `js/data.js` and the notebook scripts (`js/notebook/*.js`) into 
 | `google/` | Google interview experience log. |
 | `papers/` | Paper Club and Postmortems. |
 | `visuals/visuals.html` | DSA visuals, one picture per idea. |
-| `apps/` | Personal side apps (habits, gym), shown only to the owner. |
+| `apps/` | Side apps. The owner's personal Habits and gym pages live in a private repo (cacti23/life) and open here at `apps/habits.html` and `apps/gym-5day.html` through rewrites in `vercel.json`. |
 | `api/github-oauth.js` | Vercel function for Sign in with GitHub. Stores nothing. |
 | `sw.js`, `manifest.json` | Service worker and manifest (offline support). |
 | `test/` | Node tests. |

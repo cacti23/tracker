@@ -487,24 +487,7 @@ test('deepKeys: the same date on both sides keeps one entry (the preferred side\
   assert.ok(get(B, K).Bench, 'and A\'s other exercise is still merged in')
 })
 
-// ── app wiring (static checks of the DataSync.init calls) ──────────────────
-function initCall(file) {
-  const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
-  const i = html.indexOf('DataSync.init(')
-  return html.slice(i, html.indexOf('})', i))
-}
-test('habits: view and theme are noise keys, habits_data_v1 merges deeply, and edits push quietly', () => {
-  const call = initCall('apps/habits.html')
-  assert.match(call, /noiseKeys:\s*\[[^\]]*'habits_view'/)
-  assert.match(call, /noiseKeys:\s*\[[^\]]*themeKey/)
-  assert.match(call, /deepKeys:\s*\{[^}]*STORAGE_KEY/)
-  const html = fs.readFileSync(path.join(__dirname, '..', 'apps/habits.html'), 'utf8')
-  const fn = html.slice(html.indexOf('function scheduleAutoPush'), html.indexOf('function uid'))
-  assert.doesNotMatch(fn, /syncNow/, 'a per-edit syncNow() alerts on every offline tap')
-})
-test('gym: history merges by date', () => {
-  assert.match(initCall('apps/gym-5day.html'), /deepKeys:\s*\{[^}]*gym5day_history_v1[^}]*'date'/)
-})
+// The Habits and gym pages' DataSync.init wiring is checked in cacti23/life (test/life-pages.test.js).
 
 // ── Sync hardening (2026-11-26 review): deletes, health, rate limits, offline, tabs ──
 

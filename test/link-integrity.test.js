@@ -7,8 +7,7 @@
 // link/script/icon reference on disk and fail loudly, listing every broken
 // one at once, if a target doesn't exist relative to the file that
 // references it. They also pin down the specific cross-folder links the
-// reorg depends on (index.html -> dsa/apps/google, the shared js/ and icons/ paths, the habits PWA's
-// manifest/service-worker asset list) so a future file move trips a test
+// reorg depends on (index.html -> dsa/apps/google, the shared js/ and icons/ paths) so a future file move trips a test
 // instead of a silent 404 in the browser.
 //
 // Run with: node --test test/link-integrity.test.js
@@ -19,6 +18,12 @@ const fs = require('fs')
 const path = require('path')
 
 const ROOT = path.join(__dirname, '..')
+
+// The 🌱 Life pages (Habits, the 5-day split) live in the private repo cacti23/life. vercel.json
+// rewrites their /apps/ addresses to that project, so they open at the same URLs on this site.
+// A link to one of those addresses counts as resolving; cacti23/life checks the pages themselves.
+const REWRITTEN = new Set((JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8')).rewrites || []).map((r) => r.source))
+const resolves = (absTarget) => fs.existsSync(absTarget) || REWRITTEN.has('/' + path.relative(ROOT, absTarget).split(path.sep).join('/'))
 
 function listFiles(dir, extFilter) {
   let out = []
@@ -56,7 +61,7 @@ test('every local href/src/manifest/icon reference in every .html file resolves 
       const clean = ref.split('#')[0] // strip in-page anchors like two-pointers.html#p-fast
       if (!clean) continue
       const target = path.join(dir, clean)
-      if (!fs.existsSync(target)) {
+      if (!resolves(target)) {
         broken.push(`${path.relative(ROOT, file)} -> "${ref}" (resolved to ${path.relative(ROOT, target)}, which does not exist)`)
       }
     }
@@ -64,33 +69,7 @@ test('every local href/src/manifest/icon reference in every .html file resolves 
   assert.deepEqual(broken, [], `broken local references found:\n  ${broken.join('\n  ')}`)
 })
 
-test('habits PWA manifest icon paths resolve relative to the manifest file', () => {
-  const manifestPath = path.join(ROOT, 'apps', 'habits-manifest.json')
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
-  const dir = path.dirname(manifestPath)
-  assert.ok(manifest.icons.length > 0, 'manifest should declare at least one icon')
-  for (const icon of manifest.icons) {
-    const target = path.join(dir, icon.src)
-    assert.ok(fs.existsSync(target), `manifest icon "${icon.src}" does not resolve to a real file (${target})`)
-  }
-  // start_url/scope are resolved by the browser relative to the manifest's own
-  // location, so habits.html must live in the same folder as the manifest.
-  assert.ok(fs.existsSync(path.join(dir, manifest.start_url)), `manifest start_url "${manifest.start_url}" does not resolve`)
-})
 
-test('habits service worker caches only assets that actually exist', () => {
-  const swPath = path.join(ROOT, 'apps', 'habits-sw.js')
-  const src = fs.readFileSync(swPath, 'utf8')
-  const match = src.match(/const ASSETS\s*=\s*\[([^\]]*)\]/)
-  assert.ok(match, 'habits-sw.js should define a top-level const ASSETS = [...] array')
-  const assets = [...match[1].matchAll(/'([^']+)'|"([^"]+)"/g)].map((m) => m[1] || m[2])
-  assert.ok(assets.length > 0, 'ASSETS array should not be empty')
-  const dir = path.dirname(swPath)
-  for (const asset of assets) {
-    const target = path.join(dir, asset)
-    assert.ok(fs.existsSync(target), `service worker asset "${asset}" does not resolve to a real file (${target})`)
-  }
-})
 
 test('index.html stays at the repo root and loads js/data.js + js/sync.js from there', () => {
   assert.ok(fs.existsSync(path.join(ROOT, 'index.html')), 'index.html must exist directly at the repo root')
@@ -114,6 +93,7 @@ test('index.html links out to every moved sub-app with the correct folder prefix
   ]
   for (const link of expectedLinks) {
     assert.match(html, new RegExp(`href="${link.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`), `index.html should link to ${link}`)
+    assert.ok(REWRITTEN.has('/' + link), `${link} is served from cacti23/life through a vercel.json rewrite`)
   }
 })
 
@@ -166,25 +146,6 @@ test('google-hub.html links to the onsite log, which exists alongside it', () =>
   }
 })
 
-test('habits-sw.js is registered with a path that scopes it to apps/, never the site root', () => {
-  // A Service Worker's scope defaults to the DIRECTORY of the script URL it
-  // was registered with. Before the reorg, habits.html + habits-sw.js lived
-  // at the repo root, so register('habits-sw.js') silently scoped the worker
-  // to the ENTIRE site -- it could intercept and serve stale cached HTML/JS
-  // for index.html and every other page, not just the habits app. That's a
-  // real, already-shipped landmine for anyone who'd opened the habits page
-  // before this reorg: their browser may still be running that old,
-  // root-scoped worker. This test guards against ever reintroducing an
-  // absolute or parent-escaping registration path, which is the only thing
-  // that can trigger that failure mode in newly-registered workers.
-  const html = fs.readFileSync(path.join(ROOT, 'apps', 'habits.html'), 'utf8')
-  const match = html.match(/navigator\.serviceWorker\.register\(\s*(['"])(.*?)\1/)
-  assert.ok(match, 'habits.html should register a service worker')
-  const registeredPath = match[2]
-  assert.ok(!registeredPath.startsWith('/'), `service worker must be registered with a relative path, not an absolute one ("${registeredPath}") -- an absolute path scopes it to the whole site`)
-  assert.ok(!registeredPath.includes('..'), `service worker registration path ("${registeredPath}") must not escape its own folder`)
-  assert.ok(fs.existsSync(path.join(ROOT, 'apps', registeredPath)), `registered service worker "${registeredPath}" must live in apps/, alongside habits.html`)
-})
 
 test('every inline <script> block in every .html file is syntactically valid JavaScript', () => {
   // A reorg (or any bulk edit) can corrupt an inline script without touching
@@ -253,7 +214,7 @@ test('every .html path written as a string literal in index.html or js/data.js r
   for (const rel of ['index.html', path.join('js', 'data.js')]) {
     const text = fs.readFileSync(path.join(ROOT, rel), 'utf8')
     for (const m of text.matchAll(/['"`]((?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.html)(?:#[^'"`]*)?['"`]/g)) {
-      if (!fs.existsSync(path.join(ROOT, m[1]))) broken.push(rel + ': ' + m[1])
+      if (!resolves(path.join(ROOT, m[1]))) broken.push(rel + ': ' + m[1])
     }
   }
   assert.deepEqual(broken, [], 'broken page links:\n' + broken.join('\n'))
