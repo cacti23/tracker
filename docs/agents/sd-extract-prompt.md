@@ -1,11 +1,12 @@
-# 🧲 HelloInterview Lesson Extractor (v9, Claude in Chrome, Focus mode, full detail)
+# 🧲 HelloInterview Lesson Extractor (v9, Claude in Chrome, full detail, token-light)
 
 _v9 (2026-12-19, Adi): the notes are the only thing Adi reads, never the lesson again, so the extraction keeps **everything**. Changes from v8, each found by checking the PostgreSQL lesson in Focus mode:_
 - _v8 asked for "condensed" notes, "one or two lines per idea". That shrinks a ~7,600-word lesson to a fraction of it. v9 rewrites every sentence instead, so the output is about as long as the lesson._
 - _v8 found callouts by looking at screenshots, and an earlier run reported "no callouts" on a lesson that has 32. v9 finds them in the DOM by their left-border colour._
 - _v8 mapped only H1–H4. Lessons also use H5 (Covering Indexes, Partial Indexes, Practical Performance Limits). v9 keeps H5 and H6._
 - _v8 skipped the dotted-underline words. Hovering them shows a definition from the site itself. v9 captures them._
-- _v8 had no way to check coverage. v9 reads the lesson in Focus mode (article only) as the baseline and checks every paragraph against it._
+- _v8 had no way to check coverage. v9 takes one page-text read as the baseline and checks every paragraph against it._
+- _Token-light (Adi, after the Kafka test run): no Focus mode, because the comments are needed too. Collapse the side nav instead, read the diagrams' labels from their SVG files instead of screenshotting each one, and keep DOM reads small._
 - _New ➕ Extra section: short explanations for the gaps, marked as not from the lesson, so the notes can explain a bit more than the lesson without mixing the two._
 
 **How to use:** open the lesson in Chrome, start Claude in Chrome (Opus, or Sonnet on medium or high effort; low effort skims and drops content), paste everything below the line. When it stops after a part, type `continue`. Copy all parts into a FRESH Claude thread to build the notes. Never include private repo or personal data.
@@ -19,12 +20,14 @@ Write it in your own words, **sentence by sentence**: every sentence of the less
 Priorities, in order: 1) completeness, 2) faithfulness, 3) accuracy (never invent, assume or silently correct), 4) traceability (page order and headings), 5) learning value (gaps report and ➕ Extra).
 
 ## Step 0. Prepare the page
-1. **Open Focus mode:** click **Focus** in the bar at the bottom of the lesson. It shows the whole article only: no sidebar, no comments, no video. Scroll it top to bottom once, slowly, so every image loads.
-2. **Baseline:** in Focus mode, run page-text extraction once (`get_page_text`). This is your checklist of what the lesson says: every paragraph in it must end up in your output. It flattens tables and drops link URLs and callout types, so take those from the DOM / accessibility tree (`read_page`, `find`) and from screenshots.
-3. **Count before you write** (in Focus mode, from the DOM): headings by level (H2–H6), code blocks (`pre`), tables, list items, callouts (see Callouts), dotted-underline terms (see Hover definitions), and figures (`img`/`svg` wider than about 250px; diagrams are usually `<img>` with empty alt text). Write the counts down; the final checklist must match them.
-4. **Comments:** when the body is done, close Focus mode with the **✕** at the top right, scroll to the comments, click "Show All Comments" once and set the sort to **Popular** (see section 3).
-5. Skip: left course sidebar and progress UI, "Get the app" banner, Listen / Focus / Flashcards / Quick ref buttons, "On This Page" list (use it only for the checklist), rating stars, "Complete & next", comment input box, footer, and the top **video (ignore it completely, don't mention it)**.
+1. **Collapse the left course sidebar** (the **‹** at its bottom left) so the article has room. Don't use Focus mode: it hides the comments, and you need both.
+2. **Baseline, one read:** run page-text extraction once (`get_page_text`). It returns the whole article plus the first comments (already sorted Popular). This is your checklist of what the lesson says: every paragraph in it must end up in your output. It flattens tables and drops link URLs and callout types, so take those from small DOM reads.
+3. **Count before you write** (DOM, article only, i.e. everything above the "Comments" heading): headings by level (H2–H6), code blocks (`pre`), tables, list items, callouts (see Callouts), dotted-underline terms (see Hover definitions), links (text + href), and every `<img>`/`<svg>` in the body. Don't filter figures by size: a real diagram can be under 100px wide. Skip only the video thumbnail, avatars and icons. Write the counts down; the final checklist must match them.
+4. **Comments:** scroll to the comments and click "Show All Comments" once. The sort is **Popular** by default (check it). Each comment is an element with an id starting `comment-`; in Popular order the DOM order is the vote order. See section 3.
+5. Skip: left course sidebar and progress UI, "Get the app" banner, Listen / Focus / Flashcards / Quiz buttons, "Test Your Knowledge" quiz and Flashcards box, "On This Page" list (use it only for the checklist), rating stars, "Complete & next", comment input box, footer, and the top **video (ignore it completely, don't mention it)**.
 6. Don't assume this lesson has any specific heading, callout, table, code or image. Extract what is there and never invent a feature.
+
+**Token tips:** take the wording from the one page-text read; use DOM reads only for counts, structure, links, callout types and comment details; take a screenshot only when a diagram's structure isn't clear from its labels. Never re-read the whole page.
 
 **Browser tool note:** if a DOM read comes back as `[BLOCKED: Cookie/query string data]`, the extension is hiding text that contains `?`, `&` or `=`. Don't try to get around it. Read that part with `get_page_text` or a zoomed screenshot instead; if it is still not readable, write `[UNREADABLE: blocked by the browser tool]`. Keep DOM reads small (one section or one element at a time) so less gets blocked.
 
@@ -48,7 +51,7 @@ Priorities, in order: 1) completeness, 2) faithfulness, 3) accuracy (never inven
 - Do's/Don'ts, Good/Bad, Pros/Cons (only if present): keep their original labels, e.g. `[DO ✅]` / `[DON'T ❌]`.
 
 ### Callouts
-A callout is a short box with an icon at the top left and a coloured left border, usually with no "Tip"/"Warning" label. Find them in the DOM, not by eye: in Focus mode, they are the elements with a left border at least 2px wide that contain no code block or table. The type comes from the border colour, confirmed by the icon (checked on 2026-12-19; if the colours don't match, go by the icon):
+A callout is a short box with an icon at the top left and a coloured left border, usually with no "Tip"/"Warning" label. Find them in the DOM, not by eye: in the article, they are the elements with a left border at least 2px wide that contain no code block or table. The type comes from the border colour, confirmed by the icon (checked on 2026-12-19; if the colours don't match, go by the icon):
 - teal/green `rgb(138, 204, 196)`, 💡 bulb → `[CALLOUT: TIP 💡]`
 - salmon/red `rgb(241, 183, 168)`, ⚠️ triangle → `[CALLOUT: WARNING ⚠️]`
 - blue `rgb(148, 186, 255)`, ℹ️ "i" or "!" in a circle → `[CALLOUT: INFO ℹ️]`
@@ -57,10 +60,10 @@ A callout is a short box with an icon at the top left and a coloured left border
 Write each one where it sits, with its full message (and any list inside it), as `> [CALLOUT: TIP 💡] <message>`. Never fold it into the paragraph before or after it and never move it. A long lesson usually has many (the PostgreSQL lesson has 32: 12 warning, 12 tip, 8 info). Zero on a long lesson means you missed them: check again.
 
 ### Hover definitions
-Some words in the text have a dotted underline. Hovering one with the mouse shows a small popup with a title and a definition. Hover each one (a real mouse hover, then screenshot or read the popup) and write the definition right after the sentence it appears in: `[TERM: <word> — <definition>]`. Also list them all in section 4a. If a popup won't open, write `[TERM: <word> — definition not readable]`.
+Some words in the text have a dotted underline. Hovering one with the mouse shows a small popup with a title and a definition. Hover each one with a real mouse hover, wait a second, then read the popup (it is a `[data-radix-popper-content-wrapper]` element) and write the definition right after the sentence it appears in: `[TERM: <word> — <definition>]`. Also list them all in section 4a. If a popup won't open, write `[TERM: <word> — definition not readable]`.
 
 ### Images and diagrams
-Capture every meaningful figure in the article body, whatever its size (ignore logos, avatars, tick icons, small arrows, the video thumbnail). Most diagrams are `<img>` with empty alt text, so you must look at them: screenshot each one and zoom until every label is readable. For inline `<svg>`, also read its `<text>` labels from the DOM for exact wording. The caption is usually a short text line near the figure. Put the block where the figure sits; diagram text goes ONLY inside the block, never as body paragraphs.
+Capture every meaningful figure in the article body, whatever its size (ignore logos, avatars, tick icons, small arrows, the video thumbnail). Most diagrams are `<img>` tags pointing at `.svg` files, with empty alt text. Get the exact labels cheaply: `fetch()` each image's `src` in the page, parse it as SVG and list its `<text>` elements. For inline `<svg>`, read its `<text>` labels from the DOM. Screenshot (and zoom) only when arrows, grouping or order aren't clear from the labels, or when the image is a PNG/JPG with no text to read. The caption is usually a short text line near the figure. Put the block where the figure sits; diagram text goes ONLY inside the block, never as body paragraphs.
 ```
 [IMAGE <n>: <caption, if any>]
 - Type: <diagram / flowchart / architecture / sequence / chart / table image / screenshot / photo>
@@ -74,7 +77,7 @@ Steps: list every step in order. Decision flowchart: indented question → answe
 Before moving to the next H2, take the baseline text of the section you just wrote and go through it paragraph by paragraph and bullet by bullet. For each one, find the line in your output that carries it. If anything is missing, add it now, in place. Then write one line: `✔ Coverage: <section> — <N> paragraphs/bullets, <N> covered · code <n>/<n> · tables <n>/<n> · callouts <n>/<n> · images <n>/<n> · terms <n>/<n>`.
 
 ## 3. Comments
-Put them under `## Comments`, in Popular order (close Focus mode first). To save tokens, capture only the important ones:
+Put them under `## Comments`, in Popular order. To save tokens, capture only the important ones:
 - the **top 20 comments by votes**, plus any `[ADMIN]` comment regardless of votes;
 - skip comments with 0 votes;
 - skip a short comment (under about 15 words) unless it has many votes or is by an `[ADMIN]`;
@@ -113,7 +116,7 @@ For each High or Medium gap in section 4, a short answer (one to three lines) so
 Only possible typos, internal inconsistencies (e.g. a list whose order doesn't match the numbered sections after it), unclear statements, or claims worth independent fact-checking (lesson or comments). Each: Location · Original wording · Observation · Recommended action (verify / clarify / check typo). Never silently fix; never declare something wrong without evidence from the page.
 
 ## 6. Verification pass (before the checklist)
-Open Focus mode again and compare it with your output, section by section: headings and levels, every paragraph and bullet, code and output, table rows and columns, callouts and their types, hover terms, diagrams, qualifiers and numbers, links, every captured comment and reply, and nothing of yours added outside ➕ Extra. Don't just reread your own output. Fix every gap first, then report `Verification: passed` / `fixed N gaps (list)` / `partially verified (why)`.
+Compare the baseline page text and the DOM counts with your output, section by section: headings and levels, every paragraph and bullet, code and output, table rows and columns, callouts and their types, hover terms, diagrams, qualifiers and numbers, links, every captured comment and reply, and nothing of yours added outside ➕ Extra. Don't just reread your own output. Fix every gap first, then report `Verification: passed` / `fixed N gaps (list)` / `partially verified (why)`.
 
 ## Long output
 Your output will be long; that is expected. Split it at H2 boundaries into parts of about 2,000–3,000 words: `PART 1/N`, `PART 2/N`, … (comments at comment boundaries). At the end of each part write `⏸ Type "continue" for PART <n+1>: <next heading>`. Don't skip or repeat content, and never shorten a later part to make it fit. No checklist until everything is done. If you are cut off, say the last finished heading and the next one, and resume there on "continue".

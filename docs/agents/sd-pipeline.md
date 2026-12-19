@@ -19,7 +19,7 @@ Extract → Build notes → Verify (optional) → Validate → Drill (⚡) → S
 
 | # | Stage | What happens | Input → output | Where it lives |
 |---|---|---|---|---|
-| 1 | **Extract** | Claude in Chrome reads the lesson in Focus mode and rewrites it sentence by sentence in its own words, nothing dropped (every paragraph, number, table, code block, callout, hover definition, diagram; top 20 comments), plus a marked ➕ Extra section for gaps. | Lesson page → extraction markdown | `extractions/<lesson>.md` (private) |
+| 1 | **Extract** | Claude in Chrome reads the lesson (side nav collapsed) and rewrites it sentence by sentence in its own words, nothing dropped (every paragraph, number, table, code block, callout, hover definition, diagram; top 20 comments), plus a marked ➕ Extra section for gaps. | Lesson page → extraction markdown | `extractions/<lesson>.md` (private) |
 | 2 | **Build notes** | The "Build system design notes" thread turns the extraction into a card on the explanation page, in one PR per reading session. | Extraction → `system-design.html` card | `sysdesign/system-design.html` (public repo) |
 | 2b | **Verify** | Any AI (Claude Code, ChatGPT, Gemini) compares the notes' plain text with the extraction and lists what is missing, wrong or weak, each with ready-to-paste wording. | Notes text + extraction → short gap list | `docs/agents/sd-verify-prompt.md` |
 | 3 | **Validate** | Check the built card against the extraction and the live lesson; fix unambiguous issues and ask about the rest. | Card + extraction → verdict report | `cacti23/sd-quiz-private/notecheck/` |
@@ -30,7 +30,7 @@ Extract → Build notes → Verify (optional) → Validate → Drill (⚡) → S
 ### Extract
 
 - Prompt: [`sd-extract-prompt.md`](sd-extract-prompt.md) in this folder (v9, the one source; ask Claude to "give me the extract prompt" and it pastes from there). There is no 🔒 My prompts box any more.
-- Single route: one Claude in Chrome pass on the live lesson page with that prompt (Opus, or Sonnet on medium or high effort; low effort skims). It reads the body in Focus mode (article only) as a coverage baseline, then the comments, marks anything unreadable or locked honestly, and ends with a gaps report, a source-issues report and a COMPLETE/PARTIAL checklist. The PDF route and the separate comments prompt were retired on 2026-12-07.
+- Single route: one Claude in Chrome pass on the live lesson page with that prompt (Opus, or Sonnet on medium or high effort; low effort skims). It collapses the side nav, takes one page-text read as a coverage baseline, then reads the comments, marks anything unreadable or locked honestly, and ends with a gaps report, a source-issues report and a COMPLETE/PARTIAL checklist. The PDF route and the separate comments prompt were retired on 2026-12-07.
 - The output is pasted into the Build notes thread and stored in `cacti23/sd-quiz-private/extractions/<lesson>.md` for the note check.
 
 ### Build notes
