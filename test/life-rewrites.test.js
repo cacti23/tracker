@@ -13,10 +13,12 @@ const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'
 const LIFE = [
   'apps/habits.html', 'apps/habits-app.js', 'apps/habits-sw.js', 'apps/habits-manifest.json',
   'apps/gym-5day.html', 'apps/gym-5day-app.js',
+  'apps/study-plan.html', 'apps/study-plan-app.js',
 ]
 // The gym plan is Adi's own, so the Life project serves it from a function that answers only his
 // GitHub token (cacti23/life api/gym-plan.js); the gym page fetches it here on the same origin.
-const LIFE_API = ['api/gym-plan']
+// The 30-day study plan works the same way (cacti23/life api/study-plan.js, Adi 2026-12-19).
+const LIFE_API = ['api/gym-plan', 'api/study-plan']
 
 test('every Life file is rewritten, path for path, to one Life host', () => {
   const rewrites = vercel.rewrites || []
