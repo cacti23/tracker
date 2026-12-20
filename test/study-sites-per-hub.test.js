@@ -36,16 +36,16 @@ function page(hash) {
   return { names, cats, go, tiles: () => lists.list.children.length }
 }
 
-test('DSA shows the DSA sites (and Behavioral), not the system design ones', () => {
+test('DSA shows only the DSA sites, not the system design ones', () => {
   const p = page('#dsa')
   assert.ok(p.names().includes('VisuAlgo'))
-  assert.ok(!p.names().includes('BreakStack'))
-  assert.deepStrictEqual(p.cats(), ['Behavioral', 'DSA'])
+  assert.ok(!p.names().includes('Designed to Scale'))
+  assert.deepStrictEqual(p.cats(), ['DSA'])
 })
 
 test('System Design shows its sites, not the DSA ones', () => {
   const p = page('#sd')
-  assert.ok(p.names().includes('BreakStack'))
+  assert.ok(p.names().includes('Designed to Scale'))
   assert.ok(!p.names().includes('VisuAlgo'))
   assert.ok(!p.cats().includes('DSA'))
 })
