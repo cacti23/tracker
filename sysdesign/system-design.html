@@ -9556,7 +9556,11 @@ TABLE post_analytics (
 
   <h5>📤 Sending a message</h5>
   <p class="bridge"><b>💻 Example.</b> With the CLI tool <code>kafka-console-producer</code>:</p>
-<pre>kafka-console-producer --bootstrap-server localhost:9092 --topic my_topic --property "parse.key=true" --property "key.separator=:"
+<pre>kafka-console-producer \
+  --bootstrap-server localhost:9092 \
+  --topic my_topic \
+  --property "parse.key=true" \
+  --property "key.separator=:"
 &gt; key1: Hello, Kafka with key!
 &gt; key2: Another message with a different key</pre>
   <div class="info"><b>ℹ️ Note</b> <code>parse.key=true</code> and <code>key.separator=:</code> tell the tool that each line is <code>key:value</code>, split at the colon. The topic is <code>my_topic</code> here and in all the code; the lesson's text once calls it <code>my-topic</code>, which Kafka would treat as a different topic.</div>
@@ -9579,7 +9583,8 @@ const run = async () =&gt; {
     topic: 'my_topic',
     messages: [
       { key: 'key1', value: 'Hello, Kafka with key!' },
-      { key: 'key2', value: 'Another message with a different key' }
+      { key: 'key2',
+        value: 'Another message with a different key' }
     ],
   })
 }</pre>
@@ -9649,7 +9654,11 @@ const run = async () =&gt; {
   </div>
   <p class="figcap">🖼️ Producers push to the broker; consumers pull from it.</p>
   <p class="bridge"><b>💻 Example.</b> Reading with <code>kafka-console-consumer</code>:</p>
-<pre>kafka-console-consumer --bootstrap-server localhost:9092 --topic my_topic --from-beginning --property print.key=true --property key.separator=": "
+<pre>kafka-console-consumer \
+  --bootstrap-server localhost:9092 \
+  --topic my_topic --from-beginning \
+  --property print.key=true \
+  --property key.separator=": "
 
 # Output
 key1: Hello, Kafka with key!
@@ -9765,7 +9774,7 @@ const run = async () =&gt; {
     <span>✅ user_id · P1</span><span class="t w"><i style="width:24%"></i></span><b>24%</b>
     <span>✅ user_id · P2</span><span class="t w"><i style="width:26%"></i></span><b>26%</b>
     <span>✅ user_id · P3</span><span class="t w"><i style="width:25%"></i></span><b>25%</b>
-    <span>❌ shared value · P0</span><span class="t r"><i style="width:85%"></i></span><b>🔥 85%</b>
+    <span>❌ shared value · P0</span><span class="t w"><i style="width:85%;background:var(--red-fg)"></i></span><b>🔥 85%</b>
     <span>❌ shared value · P1</span><span class="t w"><i style="width:5%"></i></span><b>5%</b>
     <span>❌ shared value · P2</span><span class="t w"><i style="width:5%"></i></span><b>5%</b>
     <span>❌ shared value · P3</span><span class="t w"><i style="width:5%"></i></span><b>5%</b>
@@ -10061,17 +10070,22 @@ await producer.send({
   </div>
   <p class="figcap">🖼️ Primary key = partition key (where) + clustering key (in what order).</p>
   <p class="bridge">You define it in the table schema with <b>CQL</b> (Cassandra Query Language), which looks like SQL:</p>
-<pre>-- Primary key with partition key a, no clustering keys
-CREATE TABLE t (a text, b text, c text, PRIMARY KEY (a));
--- Primary key with partition key a, clustering key b ascending
-CREATE TABLE t (a text, b text, c text, PRIMARY KEY ((a), b))
+<pre>-- Partition key a, no clustering keys
+CREATE TABLE t (a text, b text, c text,
+  PRIMARY KEY (a));
+-- Partition key a, clustering key b ascending
+CREATE TABLE t (a text, b text, c text,
+  PRIMARY KEY ((a), b))
 WITH CLUSTERING ORDER BY (b ASC);
--- Primary key with composite partition key a + b, clustering key c
-CREATE TABLE t (a text, b text, c text, d text, PRIMARY KEY ((a, b), c));
--- Primary key with partition key a, clustering keys b + c
-CREATE TABLE t (a text, b text, c text, d text, PRIMARY KEY ((a), b, c));
--- Primary key with partition key a, clustering keys b + c (alternative syntax)
-CREATE TABLE t (a text, b text, c text, d text, PRIMARY KEY (a, b, c));</pre>
+-- Composite partition key a + b, clustering key c
+CREATE TABLE t (a text, b text, c text, d text,
+  PRIMARY KEY ((a, b), c));
+-- Partition key a, clustering keys b + c
+CREATE TABLE t (a text, b text, c text, d text,
+  PRIMARY KEY ((a), b, c));
+-- Same keys, alternative syntax
+CREATE TABLE t (a text, b text, c text, d text,
+  PRIMARY KEY (a, b, c));</pre>
   <div class="info"><b>🧠 Live Insight: a missing comma</b> The lesson's second example reads <code>c text PRIMARY KEY ((a), b))</code>. That doesn't parse: a comma is needed after <code>c text</code>. It's fixed above.</div>
   <p class="bridge">🔍 How to read the brackets: the <b>first item</b> is the partition key; inner brackets make it <b>composite</b> (several columns); <b>everything after</b> it is a clustering key.</p>
   <table class="cidr-t ver-t wrap" role="img" aria-label="How to read each primary key: (a) means partition a, no clustering. ((a), b) means partition a, clustering b. ((a, b), c) means composite partition a plus b, clustering c. ((a), b, c) and (a, b, c) both mean partition a, clustering b then c.">
@@ -10135,9 +10149,15 @@ CREATE TABLE t (a text, b text, c text, d text, PRIMARY KEY (a, b, c));</pre>
   </div>
   <p class="figcap">🖼️ Production = topology-aware; testing = simple.</p>
 <pre>-- 3 replicas
-ALTER KEYSPACE hello_interview WITH REPLICATION = { 'class' : 'SimpleStrategy', 'replication_factor' : 3 };
--- 3 replicas in data center 1, 2 replicas in data center 2
-ALTER KEYSPACE hello_interview WITH REPLICATION = {'class' : 'NetworkTopologyStrategy', 'dc1' : 3, 'dc2' : 2};</pre>
+ALTER KEYSPACE hello_interview
+WITH REPLICATION = {
+  'class' : 'SimpleStrategy',
+  'replication_factor' : 3 };
+-- 3 replicas in data center 1, 2 in data center 2
+ALTER KEYSPACE hello_interview
+WITH REPLICATION = {
+  'class' : 'NetworkTopologyStrategy',
+  'dc1' : 3, 'dc2' : 2 };</pre>
   <p class="ana">🏦 A bank keeps copies of its ledgers in branches in different cities, never two copies in the same building. A fire in one building can't destroy two copies.</p>
 
   <h4>🎚️ Consistency</h4>
@@ -10374,8 +10394,9 @@ ALTER KEYSPACE hello_interview WITH REPLICATION = {'class' : 'NetworkTopologyStr
   event_id bigint,
   seat_id bigint,
   price bigint,
-  -- seat_id is added as a clustering key to ensure primary key uniqueness; order
-  -- doesn't matter for the app access patterns
+  -- seat_id is added as a clustering key to
+  -- ensure primary key uniqueness; order doesn't
+  -- matter for the app access patterns
   PRIMARY KEY (event_id, seat_id)
 );</pre>
   <p class="bridge">✅ Partition key <code>event_id</code>: one partition answers everything about the event (prices, availability totals…).<br>⚠️ Issue 1: an event with <b>10,000+ tickets</b> makes the database summarize (total tickets, prices) on every query.<br>⚠️ Issue 2: for a very popular event with many users browsing, that summarizing runs <b>a lot</b>.</p>
@@ -10404,8 +10425,9 @@ ALTER KEYSPACE hello_interview WITH REPLICATION = {'class' : 'NetworkTopologyStr
   section_id bigint,
   num_tickets bigint,
   price_floor bigint,
-  -- section_id is added as a clustering key to ensure primary key uniqueness; order
-  -- doesn't matter for the app access patterns
+  -- section_id is added as a clustering key to
+  -- ensure primary key uniqueness; order doesn't
+  -- matter for the app access patterns
   PRIMARY KEY (event_id, section_id)
 );</pre>
   <table class="cidr-t ver-t wrap" role="img" aria-label="Screen to table mapping. Venue map screen reads event_sections, partition key event_id, one partition with under 100 sections. Section seat screen reads tickets, partition key event_id plus section_id, one partition per section.">
@@ -10725,7 +10747,7 @@ WHERE AdId = 123
   <div class="grid3" role="img" aria-label="Three setups: Spark every minute, data up to a minute plus job time old; Flink one-minute windows, about a minute old; Flink minute windows flushed every few seconds, seconds old with a partial current minute.">
     <div class="k-amber"><b>⚙️ Spark every minute</b><div class="star">~1 min + job time</div><div class="chk">Running Spark every few seconds is impractical (job overhead)</div></div>
     <div class="k-blue"><b>⚡ Flink, 1-min window</b><div class="star">~1 min</div><div class="chk">Shrinking the window is realistic: aggregate every couple of seconds</div></div>
-    <div class="k-green"><b>🚀 Flink, minute window + flush every few s</b><div class="star">seconds</div><div class="chk">Configurable <b>flush interval</b>: minute buckets, results pushed every few seconds</div></div>
+    <div class="k-green"><b>🚀 Flink, minute window + frequent flush</b><div class="star">a few seconds</div><div class="chk">Configurable <b>flush interval</b>: minute buckets, results pushed every few seconds</div></div>
   </div>
   <p class="figcap">🖼️ Best of both: aggregate on minute boundaries, flush often. The current minute shows partial data until it ends, which is expected.</p>
   <div class="info"><b>📖 Pattern: Scaling Writes</b> Ad click aggregation is a textbook scaling-writes problem: a 10k clicks/s ingest peak dwarfs advertiser reads. The whole architecture (stream buffering with Kafka/Kinesis, pre-aggregation in Flink, partitioning by AdId) exists to absorb high write throughput without losing data. See <a href="#sd-writes-core">Scaling Writes ①</a> and <a href="#sd-writes-bursts">② (bursts and hierarchical aggregation)</a>.</div>
