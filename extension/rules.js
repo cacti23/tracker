@@ -22,5 +22,18 @@ var BlockerRules = (function () {
     return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d) ? d : ''
   }
 
-  return { STATE_KEY: STATE_KEY, blockUntil: blockUntil, cleanDomain: cleanDomain }
+  // True when the host is a listed site or a subdomain of one, the same match Chrome's block rule makes.
+  function isListed(host, sites) {
+    host = String(host || '').toLowerCase().replace(/^www\./, '')
+    return (sites || []).some(function (d) { return host === d || host.slice(-(d.length + 1)) === '.' + d })
+  }
+
+  // The address the blocked page keeps after its "#": only a plain web address, never a script or extension URL.
+  function originalUrl(hash) {
+    var u = String(hash || '').replace(/^#/, '')
+    try { u = new URL(u) } catch (e) { return null }
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u : null
+  }
+
+  return { STATE_KEY: STATE_KEY, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl }
 })()
