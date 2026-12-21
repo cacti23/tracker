@@ -85,3 +85,18 @@ test('every NACL ends with the catch-all deny, and Security Groups only allow', 
   }
   for (const [id, g] of Object.entries(M.SG)) for (const r of g.in) assert.equal(r.length, 3, `${id}: rows are [port, from, why]`)
 })
+
+test('dead zones and the concept index point at real zones and real steps', () => {
+  const zones = new Set(M.ZONES.map(z => z.id))
+  for (const t of M.TRACES) for (const s of t.steps) for (const z of s.dz || []) assert.ok(zones.has(z), `${t.id}: unknown dead zone ${z}`)
+  const seen = new Set()
+  for (const [group, cs] of M.CONCEPTS) {
+    assert.ok(cs.length, `${group} is empty`)
+    for (const [label, at] of cs) {
+      assert.ok(!seen.has(label), `concept ${label} is listed twice`); seen.add(label)
+      const [id, k] = at.split(':'), t = M.TRACES.find(x => x.id === id)
+      assert.ok(t, `${label}: unknown trip ${id}`)
+      assert.ok(+k >= 1 && +k <= t.steps.length, `${label}: ${id} has no step ${k}`)
+    }
+  }
+})
