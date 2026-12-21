@@ -29,6 +29,7 @@ const fs = require('fs')
 const path = require('path')
 const vm = require('vm')
 
+const { performance } = require('perf_hooks'); let T0 = 0
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'sync.js'), 'utf8')
 const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0))
 const clone = (o) => JSON.parse(JSON.stringify(o))
@@ -64,9 +65,11 @@ function makeCloud() {
     }
     return json({ message: 'not found' }, false)
   }
+  cloud.trace = []
   cloud.fetch = (dev, url, o) => {
     o = o || {}
     const method = o.method || 'GET'
+    cloud.trace.push([Math.round(performance.now() - T0), dev, method, url.replace(/^.*api\.github\.com/, '')])
     if (/\/gists/.test(url)) cloud.requests++   // gist calls only; the /user lookup is not modelled
     const f = /\/gists\//.test(url) ? fails.findIndex((x) => x.dev === dev && x.method === method) : -1
     if (f >= 0) {
@@ -519,11 +522,13 @@ test('H2: deleted on one device but edited on the other keeps the edit; both-edi
 test('H3: a 401 marks sync as signed out (no blind retry), and the next good sync clears it', async () => {
   const cloud = makeCloud()
   const A = makeDevice(cloud, { name: 'A' })
-  set(A, 'a', { x: 1 }); await sync(A)                  // signed in and synced once
-  set(A, 'a', { x: 2 })
+  T0 = performance.now(); const mark = (m) => cloud.trace.push([Math.round(performance.now() - T0), 'TEST', m, A.DS.health().state])
+  mark('sync1'); set(A, 'a', { x: 1 }); await sync(A)                  // signed in and synced once
+  mark('after sync1'); set(A, 'a', { x: 2 })
   cloud.failNext('A', 'GET', 401, {}, '{"message":"Bad credentials"}')   // then the token is revoked
   const before = cloud.requests
-  await sync(A)
+  mark('sync2'); await sync(A); mark('after sync2')
+  if (A.DS.health().state !== 'auth') { await tick(300); console.log('H3TRACE ' + JSON.stringify(cloud.trace)) }
   assert.equal(A.DS.health().state, 'auth')
   assert.match(A.DS.health().text, /sign in again/i)
   assert.equal(cloud.requests - before, 1, 'a lost sign-in is not retried with a re-resolved gist')
