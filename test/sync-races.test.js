@@ -29,7 +29,6 @@ const fs = require('fs')
 const path = require('path')
 const vm = require('vm')
 
-const { performance } = require('perf_hooks'); let T0 = 0
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'sync.js'), 'utf8')
 const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0))
 const clone = (o) => JSON.parse(JSON.stringify(o))
@@ -65,11 +64,9 @@ function makeCloud() {
     }
     return json({ message: 'not found' }, false)
   }
-  cloud.trace = []
   cloud.fetch = (dev, url, o) => {
     o = o || {}
     const method = o.method || 'GET'
-    cloud.trace.push([Math.round(performance.now() - T0), dev, method, url.replace(/^.*api\.github\.com/, '')])
     if (/\/gists/.test(url)) cloud.requests++   // gist calls only; the /user lookup is not modelled
     const f = /\/gists\//.test(url) ? fails.findIndex((x) => x.dev === dev && x.method === method) : -1
     if (f >= 0) {
@@ -519,21 +516,32 @@ test('H2: deleted on one device but edited on the other keeps the edit; both-edi
   assert.equal(get(B, 'a').q1, 'new note', 'an edit is work; a delete of it must not win')
 })
 
+// Wait until a device's sync health reaches `state`, instead of guessing how long a sync takes.
+// A fixed sleep reads the state too early whenever the machine is busy (CI runs many test files
+// at once), and then a sync that is still running looks like a sync that went wrong.
+async function untilHealth(dev, state, ms) {
+  const end = Date.now() + (ms || 3000)
+  while (dev.DS.health().state !== state && Date.now() < end) await tick(5)
+  assert.equal(dev.DS.health().state, state, 'sync health after ' + (ms || 3000) + ' ms (gist requests so far: ' + dev.cloud.requests + ')')
+}
+
 test('H3: a 401 marks sync as signed out (no blind retry), and the next good sync clears it', async () => {
   const cloud = makeCloud()
   const A = makeDevice(cloud, { name: 'A' })
-  T0 = performance.now(); const mark = (m) => cloud.trace.push([Math.round(performance.now() - T0), 'TEST', m, A.DS.health().state])
-  mark('sync1'); set(A, 'a', { x: 1 }); await sync(A)                  // signed in and synced once
-  mark('after sync1'); set(A, 'a', { x: 2 })
+  A.cloud = cloud
+  set(A, 'a', { x: 1 }); await sync(A)                  // signed in and synced once
+  await untilHealth(A, 'ok')                            // ...and that first sync has really finished
+  set(A, 'a', { x: 2 })
   cloud.failNext('A', 'GET', 401, {}, '{"message":"Bad credentials"}')   // then the token is revoked
   const before = cloud.requests
-  mark('sync2'); await sync(A); mark('after sync2')
-  if (A.DS.health().state !== 'auth') { await tick(300); console.log('H3TRACE ' + JSON.stringify(cloud.trace)) }
-  assert.equal(A.DS.health().state, 'auth')
+  await sync(A)
+  await untilHealth(A, 'auth')
+  await tick(40)                                        // room for a blind retry, if there were one
+  assert.equal(A.DS.health().state, 'auth', 'a lost sign-in stays signed out until a sync works')
   assert.match(A.DS.health().text, /sign in again/i)
   assert.equal(cloud.requests - before, 1, 'a lost sign-in is not retried with a re-resolved gist')
   await sync(A)
-  assert.equal(A.DS.health().state, 'ok')
+  await untilHealth(A, 'ok')
 })
 
 test('H4: a rate limit pauses every request until GitHub\'s reset time', async () => {
