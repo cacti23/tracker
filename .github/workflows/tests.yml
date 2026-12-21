@@ -15,11 +15,13 @@ concurrency:
 
 jobs:
   test:
-    name: test (${{ matrix.shard }}/4)
+    # The suite is split into 4 shards that run side by side on their own runners. Node gives each
+    # shard every 4th test file, so together they run every test exactly once, as one job did before.
+    name: test (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
-      # Every shard runs to the end, so one failure never hides another (as the single job did).
+      # Every shard runs to the end, so one failure never hides another.
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
@@ -30,10 +32,11 @@ jobs:
           node-version: 22
       - name: Runner image id
         id: image
-        run: |
-          echo "id=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-          ls /var/cache/apt/archives/
-      - name: Restore browser system packages
+        run: echo "id=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      # Chromium's system packages (fonts, pango) are the same on every run of one runner image, but
+      # apt-get sometimes spent 4 minutes fetching them from a slow mirror. Keep the .deb files in the
+      # Actions cache, keyed by image, and install them straight from there.
+      - name: Restore Chromium's system packages
         id: debs
         uses: actions/cache/restore@v4
         with:
@@ -43,21 +46,22 @@ jobs:
         env:
           DEBS_HIT: ${{ steps.debs.outputs.cache-hit }}
         run: |
-          time npm install --no-save --no-package-lock playwright@1.63.0
-          if [ "$DEBS_HIT" = true ] && time sudo dpkg -i ~/pw-debs/*.deb > /tmp/dpkg.log; then
+          npm install --no-save --no-package-lock playwright@1.63.0
+          if [ "$DEBS_HIT" = true ] && sudo dpkg -i ~/pw-debs/*.deb > /tmp/dpkg.log; then
             echo "Chromium's system packages came from the cache"
-            time npx playwright install chromium
+            npx playwright install chromium
           else
-            time npx playwright install --with-deps chromium
+            # No cache, or it didn't install cleanly: the original apt-get path, then keep its .debs.
+            npx playwright install --with-deps chromium
             mkdir -p ~/pw-debs && cp /var/cache/apt/archives/*.deb ~/pw-debs/
           fi
-          ls ~/pw-debs; du -sh ~/pw-debs
-      - name: Save browser system packages
+      - name: Save Chromium's system packages
         if: steps.debs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
+        # Shards race to save the same key; the losers' "already exists" isn't a test failure.
         continue-on-error: true
         with:
           path: ~/pw-debs
           key: pw-debs-1.63.0-${{ steps.image.outputs.id }}
-      - name: Run test shard ${{ matrix.shard }} of 4
-        run: node --test --test-concurrency=6 --test-shard=${{ matrix.shard }}/4 test/*.test.js
+      - name: Run test shard ${{ matrix.shard }} of ${{ strategy.job-total }}
+        run: node --test --test-concurrency=6 --test-shard=${{ matrix.shard }}/${{ strategy.job-total }} test/*.test.js
