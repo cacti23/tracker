@@ -171,7 +171,10 @@ test('a sequence player shows the whole story faded at step 0, then steps as bef
     const at0 = await op()
     assert.ok(at0.length > 2 && at0.every(o => +o > 0.2 && +o < 0.5), `step 0 rows faded, got ${at0}`)
     await page.click('#sd-bitly-fast .seq .seq-ctl button[aria-label="Next step"]')
-    await page.waitForTimeout(400)
+    // Wait for the .25s opacity transition to finish instead of a fixed 400ms: on a busy CI runner
+    // the bigger notes page made the fixed wait end mid-transition (row at 0.88).
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#sd-bitly-fast .seq .seq-row')).opacity === '1', null, { timeout: 5000 })
+    await page.waitForTimeout(300) // let the later rows finish fading out too
     const at1 = await op()
     assert.equal(+at1[0], 1, 'step 1 row lit')
     assert.ok(at1.slice(1).every(o => +o === 0), 'later rows hidden again once you start')
