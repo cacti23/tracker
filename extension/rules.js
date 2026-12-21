@@ -1,4 +1,4 @@
-// 🍅 The site blocker's two rules, with no Chrome code, so the tracker's tests can run them as they are.
+// 🍅 The site blocker's rules, with no Chrome code, so the tracker's tests can run them as they are.
 // `var` so it is a plain global in the content script, the service worker, the popup and the tests.
 var BlockerRules = (function () {
   // The tracker keeps its timer in this localStorage key (FocusCore.KEYS.state in apps/focus-core.js).
@@ -35,12 +35,34 @@ var BlockerRules = (function () {
     return u.protocol === 'http:' || u.protocol === 'https:' ? u : null
   }
 
-  // YouTube focus mode is on while a focus block runs, unless it was switched off in the popup or
-  // youtube.com is on the blocked list (then the whole site is blocked instead).
-  function youtubeFocus(saved, now) {
+  // Each listed site has a tier (Adi, 2026-12-21):
+  //   'full'  : the site doesn't open during a focus block (it shows the 🍅 page);
+  //   'focus' : the site opens with its distractions hidden. Only YouTube has a focus mode so far.
+  // Listing youtube.com used to shut YouTube completely, even a channel opened from a Google search.
+  function isYoutube(d) { return d === 'youtube.com' || d.slice(-12) === '.youtube.com' }
+  function hasFocusMode(d) { return isYoutube(d) }
+
+  // The saved list as [{ d, tier }]. Older versions saved bare domains (and a ytFocus switch): a bare
+  // youtube.com reads as focus mode unless that switch was off, any other bare domain as a full block.
+  function entries(saved) {
     saved = saved || {}
-    return saved.ytFocus !== false && Number(saved.until) > now && !isListed('youtube.com', saved.sites)
+    return (Array.isArray(saved.sites) ? saved.sites : []).map(function (e) {
+      if (typeof e === 'string') return { d: e, tier: hasFocusMode(e) && saved.ytFocus !== false ? 'focus' : 'full' }
+      if (!e || typeof e !== 'object' || typeof e.d !== 'string') return { d: '' }
+      return { d: e.d, tier: e.tier === 'focus' && hasFocusMode(e.d) ? 'focus' : 'full' }
+    }).filter(function (e) { return e.d })
   }
 
-  return { STATE_KEY: STATE_KEY, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl, youtubeFocus: youtubeFocus }
+  // The domains Chrome's rule sends to the 🍅 page: the full-block tier only.
+  function blockedSites(saved) {
+    return entries(saved).filter(function (e) { return e.tier === 'full' }).map(function (e) { return e.d })
+  }
+
+  // YouTube focus mode is on while a focus block runs and YouTube is listed in the focus tier.
+  function youtubeFocus(saved, now) {
+    return Number(saved && saved.until) > now && entries(saved).some(function (e) { return e.tier === 'focus' && isYoutube(e.d) })
+  }
+
+  return { STATE_KEY: STATE_KEY, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl,
+    isYoutube: isYoutube, hasFocusMode: hasFocusMode, entries: entries, blockedSites: blockedSites, youtubeFocus: youtubeFocus }
 })()

@@ -95,10 +95,14 @@ test('YouTube focus mode keeps search, results, the video and playlists, hides t
   })
   try {
     const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
+    const blockedPage = 'chrome-extension://' + new URL(sw.url()).host + '/blocked.html#'
+    // Adi (2026-12-21) put youtube.com on his list and YouTube would not open at all. In the 🎯 tier it opens trimmed.
+    await sw.evaluate(() => chrome.storage.local.set({ sites: [{ d: 'youtube.com', tier: 'focus' }] }))
+    const ytUrl = 'http://www.youtube.com:' + port + '/test/fixtures/youtube.html'
     const yt = await context.newPage()
     const errors = []
     yt.on('pageerror', e => errors.push(e.message))
-    await yt.goto('http://www.youtube.com:' + port + '/test/fixtures/youtube.html')
+    await yt.goto(ytUrl)
     const KEPT = ['#search', '.search-result', '.channel-page', 'ytd-playlist-panel-renderer']
     const HIDDEN = ['.home-feed', 'ytd-guide-renderer', '#guide-button', '#related', '#comments', 'ytd-search ytd-shelf-renderer', 'ytd-reel-shelf-renderer', '.ytp-endscreen-content']
     const shown = sel => yt.locator(sel).first().isVisible()
@@ -108,18 +112,27 @@ test('YouTube focus mode keeps search, results, the video and playlists, hides t
     await timer.goto(base + '/apps/focus.html')
     await timer.click('#btn-start')
     await until(() => yt.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus')), 'focus mode to turn on')
+    assert.equal(yt.url(), ytUrl, 'the listed YouTube tab stays on YouTube')
+    assert.match(await yt.evaluate(() => getComputedStyle(document.querySelector('ytd-browse[page-subtype="home"]'), '::before').content), /Search for the lesson you need/, 'the home page says what to do')
+    const fresh = await context.newPage()
+    await fresh.goto(ytUrl)
+    assert.equal(fresh.url(), ytUrl, 'a fresh visit to a listed YouTube opens, in focus mode')
+    await until(() => fresh.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus')), 'focus mode on the fresh visit')
+    await fresh.close()
     for (const sel of HIDDEN) assert.ok(!(await shown(sel)), sel + ' is hidden in focus mode')
     for (const sel of KEPT) assert.ok(await shown(sel), sel + ' stays in focus mode')
     await until(async () => /^🍅 Focus mode is on · \d+:\d\d left$/.test(await yt.textContent('#pomodoro-focus-label')), 'the label')
     assert.ok(await shown('#pomodoro-focus-label'))
 
-    // The popup switch turns it off mid-block, and back on.
-    await sw.evaluate(() => chrome.storage.local.set({ ytFocus: false }))
-    await until(async () => !(await yt.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus'))), 'the switch to turn it off')
-    assert.ok(await shown('#related'))
-    assert.ok(!(await shown('#pomodoro-focus-label')))
-    await sw.evaluate(() => chrome.storage.local.set({ ytFocus: true }))
-    await until(() => yt.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus')), 'the switch to turn it on again')
+    // Moved to the 🚫 tier mid-block, YouTube is blocked like any other site...
+    await sw.evaluate(() => chrome.storage.local.set({ sites: [{ d: 'youtube.com', tier: 'full' }] }))
+    await until(() => yt.url().startsWith(blockedPage), 'the YouTube tab to move to the 🍅 page')
+    // ...and back in the 🎯 tier, it opens again in focus mode.
+    await sw.evaluate(() => chrome.storage.local.set({ sites: [{ d: 'youtube.com', tier: 'focus' }] }))
+    await until(async () => (await sw.evaluate(() => chrome.declarativeNetRequest.getDynamicRules())).length === 0, 'the block rule to lift')
+    await yt.goto(ytUrl)
+    assert.equal(yt.url(), ytUrl)
+    await until(() => yt.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus')), 'focus mode to come back')
 
     // Pausing the timer ends it.
     await timer.click('#btn-start')
@@ -128,6 +141,48 @@ test('YouTube focus mode keeps search, results, the video and playlists, hides t
     assert.deepEqual(errors, [])
   } finally {
     await context.close(); server.close()
+    fs.rmSync(ext, { recursive: true, force: true }); fs.rmSync(profile, { recursive: true, force: true })
+  }
+})
+
+test('the popup adds sites with a tier, offers focus mode only where a site has one, and changes a tier in place', { skip: SKIP, timeout: 90000 }, async () => {
+  const { chromium } = require('playwright')
+  const ext = extensionCopy(), profile = fs.mkdtempSync(path.join(os.tmpdir(), 'site-blocker-profile-'))
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: 'chromium', headless: true, args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext],
+  })
+  try {
+    const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
+    const popup = await context.newPage()
+    const errors = []
+    popup.on('pageerror', e => errors.push(e.message))
+    await popup.goto('chrome-extension://' + new URL(sw.url()).host + '/popup.html')
+    const sites = () => sw.evaluate(() => chrome.storage.local.get({ sites: [] }).then(s => s.sites))
+
+    await popup.fill('#site', 'https://www.YouTube.com/watch?v=1')
+    assert.equal(await popup.inputValue('#tier'), 'focus', 'typing YouTube picks focus mode')
+    await popup.click('#add button[type=submit]')
+    await popup.fill('#site', 'reddit.com')
+    assert.equal(await popup.inputValue('#tier'), 'full')
+    await popup.click('#add button[type=submit]')
+    await until(async () => (await sites()).length === 2, 'both sites to save')
+    assert.deepEqual(await sites(), [{ d: 'reddit.com', tier: 'full' }, { d: 'youtube.com', tier: 'focus' }])
+
+    // Focus mode for a site that has none is refused with a reason.
+    await popup.fill('#site', 'x.com')
+    await popup.selectOption('#tier', 'focus')
+    await popup.click('#add button[type=submit]')
+    assert.match(await popup.textContent('#error'), /YouTube only/)
+    assert.equal((await sites()).length, 2)
+
+    // Each row has its tier; reddit can't pick focus mode; YouTube can switch to a full block.
+    await until(async () => (await popup.locator('#list li').count()) === 2, 'the list to draw')
+    assert.ok(await popup.locator('#list li', { hasText: 'reddit.com' }).locator('option[value=focus]').isDisabled())
+    await popup.locator('#list li', { hasText: 'youtube.com' }).locator('select').selectOption('full')
+    await until(async () => (await sites()).find(e => e.d === 'youtube.com').tier === 'full', 'the tier change to save')
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
     fs.rmSync(ext, { recursive: true, force: true }); fs.rmSync(profile, { recursive: true, force: true })
   }
 })

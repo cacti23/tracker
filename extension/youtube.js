@@ -1,9 +1,9 @@
-// 🎯 YouTube focus mode. While a focus block runs, YouTube keeps only the search bar, search results and
+// 🎯 YouTube focus mode, for youtube.com listed in the 🎯 focus tier. While a focus block runs, YouTube keeps only the search bar, search results and
 // the video you open. Everything else is hidden by youtube.css, whose rules only apply while this script
 // puts data-pomodoro-focus on the page, and a "🍅 Focus mode is on" label shows the time left.
 // rules.js is loaded before this file (see manifest.json).
 (function () {
-  var saved = { sites: [], until: 0, ytFocus: true }
+  var saved = { sites: [], until: 0 }
   var label = null
 
   function clock(ms) {
