@@ -72,7 +72,14 @@ function _titleLink(q) { return '<a href="' + escHtml(q.link) + '" target="_blan
 function _diffBadge(q) { return '<span class="badge bg-' + DIFFICULTY_BADGE[q.difficulty] + ' q-badge flex-shrink-0">' + q.difficulty + '</span>' }
 function _jumpBtn(lcKey) { return '<button type="button" class="ps-q-link ps-jump-btn" title="Jump to the full question below" aria-label="Jump to question" data-click="_jumpToQuestion" data-args="' + Actions.attrArgs(['$event', lcKey]) + '">⤵</button>' }
 // A forced-to-code question reads as forgot; otherwise the tint is this session's grade.
-function _rowTint(forced, rv) { return forced ? ' ps-q-forgot' : rv && rv.grade === 'solid' ? ' ps-q-solid' : rv && rv.grade === 'shaky' ? ' ps-q-shaky' : '' }
+// A grade thrown this session wins, so ✗ then ~ turns the row amber. Only ✓ (a clean solve) clears
+// the must-code flag that ✗ sets, so checking that flag first kept a ~ row red.
+function _rowTint(forced, rv) {
+  if (rv && rv.grade === 'solid') return ' ps-q-solid'
+  if (rv && rv.grade === 'shaky') return ' ps-q-shaky'
+  if (rv && rv.grade === 'forgot') return ' ps-q-forgot'
+  return forced ? ' ps-q-forgot' : ''
+}
 function _subLink(lcKey) {
   const subs = getSubmissions(lcKey)
   return subs.length ?
@@ -87,6 +94,13 @@ function _vidLink(q, lcKey) {
   if (!v) return ''
   const label = 'Watch the solution: ' + _videoChannelName(v)
   return '<a href="' + escHtml(_videoUrl(v)) + '" target="_blank" rel="noopener noreferrer" class="ps-q-link ps-yt-link" title="' + escHtml(label) + '" aria-label="' + escHtml(label) + '" data-click="stop" data-stop>' + VIDEO_PLAY_SVG + '</a>'
+}
+// 🎬 The question's saved animation (visualizer), beside ▶ on practice rows. Shown only when there
+// is one; adding a link stays on the question card. Same claude.ai-only check as the card's button.
+function _animLink(lcKey) {
+  const a = getAnimation(lcKey)
+  if (!a || !_isSafeAnimationUrl(a.url)) return ''
+  return '<a href="' + escHtml(a.url) + '" target="_blank" rel="noopener noreferrer" class="ps-q-link ps-anim-link" title="Open the animation" aria-label="Open the animation" data-click="stop" data-stop>🎬</a>'
 }
 function _topicIcon(lcKey) {
   const tKey = Object.keys(TOPIC_MODULES).find(k => TOPIC_MODULES[k].questions?.[lcKey])
@@ -135,6 +149,7 @@ function _buildReviseItem([lcKey, q], i, ctx) {
     jumpBtn +
     subLink +
     _vidLink(q, lcKey) +
+    _animLink(lcKey) +
     _lcLink(q) +
     '</div>'
   )
@@ -269,6 +284,7 @@ function _buildPracticeItem([lcKey, q], i, showTopic) {
     jumpBtn +
     subLink +
     _vidLink(q, lcKey) +
+    _animLink(lcKey) +
     _lcLink(q) +
     '</div>'
   )
