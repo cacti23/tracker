@@ -348,6 +348,7 @@ function notifyNote() {
 }
 form.addEventListener('change', e => {
   const el = e.target, s = load(K.settings, {})
+  if (!el.name) return // controls with no name (the site blocker row) save themselves
   if (el.type === 'checkbox') s[el.name] = el.checked
   else if (el.type === 'number' || el.type === 'range' || el.name === 'walkEvery') s[el.name] = Math.max(Number(el.min) || 0, Number(el.value) || 0)
   else if (el.name === 'h24') s.h24 = el.value === 'true'
@@ -357,6 +358,22 @@ form.addEventListener('change', e => {
   draw()
 })
 $('btn-settings').addEventListener('click', () => { fillSettings(); $('settings').showModal() })
+
+// ─── Site blocker banner ────────────────────────────────────────────────────
+// Its own key, not a setting: the extension is installed per browser, so hiding the banner is per device
+// too (focus-settings-v1 syncs to every device, this key doesn't).
+const BLOCKER_HIDDEN = 'focus-blocker-hidden-v1'
+function drawBlocker() {
+  const hidden = load(BLOCKER_HIDDEN, false) === true
+  $('blocker-banner').hidden = hidden
+  $('blocker-show').checked = !hidden
+}
+function showBlocker(show) { save(BLOCKER_HIDDEN, !show); drawBlocker() }
+$('btn-blocker-hide').addEventListener('click', () => showBlocker(false))
+$('blocker-show').addEventListener('change', e => showBlocker(e.target.checked))
+$('btn-blocker-setup').addEventListener('click', () => $('blocker-dialog').showModal())
+$('btn-blocker-steps').addEventListener('click', () => { $('settings').close(); $('blocker-dialog').showModal() })
+drawBlocker()
 $('btn-test-sound').addEventListener('click', () => { alarm(1); askNotify(); notify('🔔 Test', 'Pop-ups work.') })
 // The hub's corner panel opens settings through the URL hash.
 if (location.hash === '#settings') { fillSettings(); $('settings').showModal() }
@@ -382,7 +399,7 @@ function onTick() {
   draw()
 }
 try { beats = new Worker('focus-tick.js'); beats.onmessage = onTick } catch (e) { setInterval(onTick, 1000) }
-window.addEventListener('storage', e => { if (e.key && e.key.startsWith('focus-')) { draw(); if (e.key !== K.state) drawTasks() } })
+window.addEventListener('storage', e => { if (e.key && e.key.startsWith('focus-')) { draw(); if (e.key !== K.state) drawTasks(); if (e.key === BLOCKER_HIDDEN) drawBlocker() } })
 document.addEventListener('pointerdown', () => audio())
 document.addEventListener('keydown', () => audio())
 draw()
