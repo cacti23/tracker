@@ -15,6 +15,7 @@ function extensionCopy() {
   for (const f of fs.readdirSync(path.join(ROOT, 'extension'))) fs.copyFileSync(path.join(ROOT, 'extension', f), path.join(dir, f))
   const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'))
   m.content_scripts[0].matches = ['http://127.0.0.1/*']
+  m.content_scripts[1].matches.push('http://www.youtube.com/*') // the look-alike page is served over http
   fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(m))
   return dir
 }
@@ -74,6 +75,56 @@ test('a listed site opens the 🍅 page during a focus block, open tabs move too
     const after = await context.newPage()
     await after.goto(site)
     assert.equal(after.url(), site)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close(); server.close()
+    fs.rmSync(ext, { recursive: true, force: true }); fs.rmSync(profile, { recursive: true, force: true })
+  }
+})
+
+// Adi (2026-12-21): during a focus block YouTube should keep only search, search results and the video,
+// and say that focus mode is on. Checked on a page built from YouTube's own element names.
+test('YouTube focus mode keeps search, results, the video and playlists, hides the rest, and shows the label', { skip: SKIP, timeout: 90000 }, async () => {
+  const { chromium } = require('playwright')
+  const { server, base } = await startServer()
+  const port = new URL(base).port
+  const ext = extensionCopy(), profile = fs.mkdtempSync(path.join(os.tmpdir(), 'site-blocker-profile-'))
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: 'chromium', headless: true,
+    args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext, '--host-resolver-rules=MAP www.youtube.com 127.0.0.1'],
+  })
+  try {
+    const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
+    const yt = await context.newPage()
+    const errors = []
+    yt.on('pageerror', e => errors.push(e.message))
+    await yt.goto('http://www.youtube.com:' + port + '/test/fixtures/youtube.html')
+    const KEPT = ['#search', '.search-result', '.channel-page', 'ytd-playlist-panel-renderer']
+    const HIDDEN = ['.home-feed', 'ytd-guide-renderer', '#guide-button', '#related', '#comments', 'ytd-search ytd-shelf-renderer', 'ytd-reel-shelf-renderer', '.ytp-endscreen-content']
+    const shown = sel => yt.locator(sel).first().isVisible()
+    for (const sel of HIDDEN) assert.ok(await shown(sel), sel + ' shows outside a focus block')
+
+    const timer = await context.newPage()
+    await timer.goto(base + '/apps/focus.html')
+    await timer.click('#btn-start')
+    await until(() => yt.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus')), 'focus mode to turn on')
+    for (const sel of HIDDEN) assert.ok(!(await shown(sel)), sel + ' is hidden in focus mode')
+    for (const sel of KEPT) assert.ok(await shown(sel), sel + ' stays in focus mode')
+    await until(async () => /^🍅 Focus mode is on · \d+:\d\d left$/.test(await yt.textContent('#pomodoro-focus-label')), 'the label')
+    assert.ok(await shown('#pomodoro-focus-label'))
+
+    // The popup switch turns it off mid-block, and back on.
+    await sw.evaluate(() => chrome.storage.local.set({ ytFocus: false }))
+    await until(async () => !(await yt.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus'))), 'the switch to turn it off')
+    assert.ok(await shown('#related'))
+    assert.ok(!(await shown('#pomodoro-focus-label')))
+    await sw.evaluate(() => chrome.storage.local.set({ ytFocus: true }))
+    await until(() => yt.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus')), 'the switch to turn it on again')
+
+    // Pausing the timer ends it.
+    await timer.click('#btn-start')
+    await until(async () => !(await yt.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus'))), 'the pause to end focus mode')
+    for (const sel of HIDDEN) assert.ok(await shown(sel), sel + ' shows again after the pause')
     assert.deepEqual(errors, [])
   } finally {
     await context.close(); server.close()

@@ -54,6 +54,17 @@ test('a host is listed when it is a listed site or one of its subdomains, never 
   for (const h of ['notyoutube.com', 'youtube.co', 'max.com', '']) assert.ok(!R.isListed(h, sites), h)
 })
 
+test('YouTube focus mode runs during a focus block, unless switched off or youtube.com is blocked outright', () => {
+  const now = 1000, run = { until: now + MIN, sites: [] }
+  assert.ok(R.youtubeFocus(run, now), 'on by default during a block')
+  assert.ok(R.youtubeFocus(Object.assign({}, run, { ytFocus: true }), now))
+  assert.ok(!R.youtubeFocus(Object.assign({}, run, { ytFocus: false }), now), 'switched off in the popup')
+  assert.ok(!R.youtubeFocus({ until: 0, sites: [] }, now), 'no block running')
+  assert.ok(!R.youtubeFocus({ until: now - 1, sites: [] }, now), 'block ended')
+  assert.ok(!R.youtubeFocus(Object.assign({}, run, { sites: ['youtube.com'] }), now), 'youtube.com is on the list, so the 🍅 page wins')
+  assert.ok(!R.youtubeFocus(null, now))
+})
+
 test('the blocked page only offers a plain web address back', () => {
   assert.equal(R.originalUrl('#https://www.youtube.com/watch?v=1#t=5').href, 'https://www.youtube.com/watch?v=1#t=5')
   for (const bad of ['', '#', '#javascript:alert(1)', '#chrome://settings', '#not a url']) assert.equal(R.originalUrl(bad), null, bad)
@@ -182,7 +193,11 @@ test('the manifest is MV3, its content script runs on the live tracker only, and
   // Sending a listed site to the 🍅 page (a redirect) and moving already open tabs both need site access.
   assert.deepEqual(m.host_permissions, ['<all_urls>'])
   assert.deepEqual(m.web_accessible_resources[0].resources, ['blocked.html'])
-  for (const f of [m.background.service_worker, m.action.default_popup, ...m.content_scripts[0].js, ...Object.values(m.icons), 'blocked.html', 'blocked.js', 'blocked.css']) {
+  // YouTube focus mode runs on YouTube only, from the page's first moment so nothing flashes.
+  assert.deepEqual(m.content_scripts[1], { matches: ['https://www.youtube.com/*', 'https://youtube.com/*'], js: ['rules.js', 'youtube.js'], css: ['youtube.css'], run_at: 'document_start' })
+  // Its hiding rules only bite while focus mode marks the page.
+  for (const rule of read('extension/youtube.css').replace(/\/\*[^]*?\*\//g, '').split('{')[0].split(',')) assert.match(rule.trim(), /^html\[data-pomodoro-focus\] /, rule.trim())
+  for (const f of [m.background.service_worker, m.action.default_popup, ...m.content_scripts.flatMap(c => [...c.js, ...(c.css || [])]), ...Object.values(m.icons), 'blocked.html', 'blocked.js', 'blocked.css']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'extension', f)), f + ' is missing')
   }
   // MV3 extension pages refuse inline scripts, so the popup must load its code from files.
