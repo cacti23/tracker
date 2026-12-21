@@ -47,14 +47,19 @@ jobs:
           DEBS_HIT: ${{ steps.debs.outputs.cache-hit }}
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
+          # The browser download and the system packages don't depend on each other: fetch both at once.
+          npx playwright install chromium &
+          download=$!
+          # man-db re-indexes manual pages after every package install; nothing here reads them.
+          sudo rm -f /var/lib/man-db/auto-update
           if [ "$DEBS_HIT" = true ] && sudo dpkg -i ~/pw-debs/*.deb > /tmp/dpkg.log; then
             echo "Chromium's system packages came from the cache"
-            npx playwright install chromium
           else
-            # No cache, or it didn't install cleanly: the original apt-get path, then keep its .debs.
-            npx playwright install --with-deps chromium
+            # No cache, or it didn't install cleanly: apt-get as before, then keep its .debs.
+            npx playwright install-deps chromium
             mkdir -p ~/pw-debs && cp /var/cache/apt/archives/*.deb ~/pw-debs/
           fi
+          wait $download
       - name: Save Chromium's system packages
         if: steps.debs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
