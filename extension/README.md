@@ -4,9 +4,9 @@ A small Chrome extension. While a **focus block** runs on the Interview Prep Hub
 
 ## Install (unpacked)
 
-1. Download this `extension` folder (clone the repo, or download it as a zip and unzip it).
+1. On the tracker's 🍅 Focus timer page, open **🔒 Block distracting sites** and click **⬇ Download extension**, then unzip it. (Or use this `extension` folder from the repo.)
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
-3. Click **Load unpacked** and pick the `extension` folder.
+3. Click **Load unpacked** and pick the unzipped `pomodoro-site-blocker` folder.
 4. Pin it from the 🧩 menu, click it and add sites (`youtube.com`, `x.com`, …). Reload any open tracker tab once.
 
 ## How it works
@@ -18,4 +18,4 @@ A small Chrome extension. While a **focus block** runs on the Interview Prep Hub
 
 Permissions: block rules, storage and alarms. It can't read any other site.
 
-After you change a file here, click ↻ on the extension in `chrome://extensions` and reload the tracker tab.
+After you change a file here, run `node scripts/build-extension-zip.js` so the download matches, click ↻ on the extension in `chrome://extensions` and reload the tracker tab.

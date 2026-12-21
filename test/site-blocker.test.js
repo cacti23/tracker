@@ -147,3 +147,16 @@ test('the manifest is MV3, runs on the live tracker only, and asks for no access
   // MV3 extension pages refuse inline scripts, so the popup must load its code from files.
   assert.doesNotMatch(read('extension/popup.html'), /<script>(?!<)/)
 })
+
+test('the download on the focus page is the current extension folder', () => {
+  const { build, OUT } = require('../scripts/build-extension-zip.js')
+  assert.ok(build().equals(fs.readFileSync(OUT)), 'apps/pomodoro-site-blocker.zip is out of date: run node scripts/build-extension-zip.js')
+})
+
+test('the focus page offers the download and the install steps, folded away under the history', () => {
+  const html = read('apps/focus.html')
+  assert.match(html, /<details class="blocker"[^>]*>(?![^]*<details class="blocker"[^>]*\bopen)/, 'one blocker card, shut by default')
+  assert.match(html, /href="pomodoro-site-blocker\.zip" download/)
+  assert.match(html, /Load unpacked/)
+  assert.ok(html.indexOf('id="history"') < html.indexOf('class="blocker"'), 'below the history, so the timer stays first')
+})
