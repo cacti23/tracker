@@ -301,7 +301,7 @@ function openSite(site) {
   clearActiveNav()
   const nav = document.getElementById('nav-sites')
   if (nav) nav.classList.add('active')
-  if (!_isPhoneLayout()) document.getElementById('sidebar').classList.add('collapsed')
+  if (!_isDrawerLayout()) document.getElementById('sidebar').classList.add('collapsed')
   const frame = document.getElementById('site-frame')
   if (frame.getAttribute('src') !== url) frame.setAttribute('src', url)
 }

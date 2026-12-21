@@ -218,18 +218,18 @@ function loadPotd() {
 // ─── SIDEBAR ─────────────────────────────────────────────────────────────────
 function toggleSidebar() {
   const collapsed = document.getElementById('sidebar').classList.toggle('collapsed')
-  if (_isPhoneLayout()) return  // the phone drawer always starts closed; nothing to remember
+  if (_isDrawerLayout()) return  // the phone/tablet drawer always starts closed; nothing to remember
   // Per-device UI preference on purpose: not in BACKUP_KEYS, so a phone and a laptop keep their own.
   try { localStorage.setItem('dsa-sidebar-collapsed', collapsed ? '1' : '0') } catch (e) {}
 }
-// Same breakpoint as the drawer CSS (max-width: 768px).
-function _isPhoneLayout() {
-  return !!(window.matchMedia && window.matchMedia('(max-width: 768px)').matches)
+// Phones and tablets: same breakpoint as the drawer CSS in css/notebook.css (max-width: 1023.98px).
+function _isDrawerLayout() {
+  return !!(window.matchMedia && window.matchMedia('(max-width: 1023.98px)').matches)
 }
-// On a phone, picking a destination closes the drawer so the page underneath is visible.
+// On a phone or tablet, picking a destination closes the drawer so the page underneath is visible.
 function _closeDrawerOnPick(e) {
   // Opening a lesson group is not a destination: keep the drawer open for the pick inside it.
-  if (_isPhoneLayout() && e.target.closest && e.target.closest('.nav-link') && !e.target.closest('.sd-group')) {
+  if (_isDrawerLayout() && e.target.closest && e.target.closest('.nav-link') && !e.target.closest('.sd-group')) {
     document.getElementById('sidebar').classList.add('collapsed')
   }
 }
