@@ -1,0 +1,54 @@
+// 🍅 The extension's service worker. It turns Chrome's redirect rule on when the tracker says a focus block
+// started, and off when the block stops or its time runs out, even if the tracker tab was closed.
+importScripts('rules.js')
+
+var RULE_ID = 1
+var BLOCKED_PAGE = chrome.runtime.getURL('blocked.html')
+
+// Saved in chrome.storage.local:
+//   sites: ['youtube.com', ...]  the blocked list, edited in the popup
+//   until: end of the running focus block in ms, or 0 when blocking is off
+function apply() {
+  chrome.storage.local.get({ sites: [], until: 0 }, function (saved) {
+    var running = saved.until > Date.now()
+    var on = running && saved.sites.length > 0
+    // A listed site opens the extension's 🍅 page instead, with the address it asked for after the "#",
+    // so that page can offer it again once the block ends. requestDomains also covers subdomains, so
+    // "youtube.com" catches m.youtube.com. Only whole pages: a video embedded in a study page still plays.
+    var rules = on ? [{
+      id: RULE_ID,
+      priority: 1,
+      action: { type: 'redirect', redirect: { regexSubstitution: BLOCKED_PAGE + '#\\1' } },
+      condition: { regexFilter: '^(https?://.*)$', requestDomains: saved.sites, resourceTypes: ['main_frame'] },
+    }] : []
+    chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [RULE_ID], addRules: rules })
+    chrome.action.setBadgeText({ text: running ? 'ON' : '' })
+    chrome.action.setBadgeBackgroundColor({ color: '#e5484d' })
+    chrome.alarms.clear('focus-end')
+    if (running) chrome.alarms.create('focus-end', { when: saved.until })
+    if (on) closeOpenTabs(saved.sites)
+  })
+}
+
+// The rule only stops new page loads. A listed site that was already open when the block started
+// (a YouTube tab left playing) is sent to the 🍅 page too.
+function closeOpenTabs(sites) {
+  var patterns = []
+  sites.forEach(function (d) { patterns.push('*://' + d + '/*', '*://*.' + d + '/*') })
+  chrome.tabs.query({ url: patterns }, function (tabs) {
+    ;(tabs || []).forEach(function (tab) {
+      if (tab.url && BlockerRules.isListed(new URL(tab.url).hostname, sites)) chrome.tabs.update(tab.id, { url: BLOCKED_PAGE + '#' + tab.url })
+    })
+  })
+}
+
+chrome.runtime.onMessage.addListener(function (msg) {
+  if (msg && msg.type === 'focus') chrome.storage.local.set({ until: Number(msg.until) || 0 })
+})
+chrome.alarms.onAlarm.addListener(function (alarm) {
+  if (alarm.name === 'focus-end') chrome.storage.local.set({ until: 0 })
+})
+// Every change, from the tracker or the popup, goes through storage, so this is the one place that acts.
+chrome.storage.onChanged.addListener(apply)
+chrome.runtime.onStartup.addListener(apply)
+chrome.runtime.onInstalled.addListener(apply)
