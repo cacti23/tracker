@@ -1,8 +1,10 @@
-// 🍅 The popup: the blocked list (add and remove) and whether blocking is on right now.
+// 🍅 The popup: the blocked list (add and remove), the YouTube focus mode switch, and whether blocking is on.
 var $ = function (id) { return document.getElementById(id) }
 
 function draw() {
-  chrome.storage.local.get({ sites: [], until: 0 }, function (saved) {
+  chrome.storage.local.get({ sites: [], until: 0, ytFocus: true }, function (saved) {
+    $('yt').checked = saved.ytFocus !== false
+    $('yt-note').hidden = !BlockerRules.isListed('youtube.com', saved.sites)
     var on = saved.until > Date.now()
     $('status').className = on ? 'status on' : 'status'
     $('status').textContent = on
@@ -34,6 +36,8 @@ $('add').addEventListener('submit', function (e) {
     $('site').value = ''
   })
 })
+
+$('yt').addEventListener('change', function (e) { chrome.storage.local.set({ ytFocus: e.target.checked }) })
 
 chrome.storage.onChanged.addListener(draw)
 draw()

@@ -35,5 +35,12 @@ var BlockerRules = (function () {
     return u.protocol === 'http:' || u.protocol === 'https:' ? u : null
   }
 
-  return { STATE_KEY: STATE_KEY, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl }
+  // YouTube focus mode is on while a focus block runs, unless it was switched off in the popup or
+  // youtube.com is on the blocked list (then the whole site is blocked instead).
+  function youtubeFocus(saved, now) {
+    saved = saved || {}
+    return saved.ytFocus !== false && Number(saved.until) > now && !isListed('youtube.com', saved.sites)
+  }
+
+  return { STATE_KEY: STATE_KEY, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl, youtubeFocus: youtubeFocus }
 })()

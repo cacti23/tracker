@@ -14,6 +14,7 @@ A small Chrome extension. While a **focus block** runs on the Interview Prep Hub
 - `content.js` runs only on https://tracker-roan-nine.vercel.app. Once a second it reads the timer from the tracker's localStorage (`focus-state-v1`) and tells the extension when a focus block starts or stops.
 - `background.js` turns on one Chrome rule that sends the listed sites to the extension's 🍅 page, moves any listed site that was already open to that page, and sets an alarm for the block's end, so blocking stops on time even if the tracker tab is closed.
 - `blocked.html` is the 🍅 page: the site's name, when the block ends and a countdown. When the block ends or you pause, it shows **Open the site** with the address you asked for.
+- `youtube.js` and `youtube.css` are YouTube focus mode: during a focus block YouTube keeps only search, search results, the video you open and its playlist, and shows a "🍅 Focus mode is on" label with the time left. Autoplay to the next video is stopped by pausing just before the end. Switch it off in the popup; if `youtube.com` is on your list, YouTube is blocked outright instead.
 - `popup.html` holds the list, saved in `chrome.storage.local` on this computer. A site also blocks its subdomains (`youtube.com` covers `m.youtube.com`).
 - `rules.js` has the small rules (is a block running, what counts as a site, which hosts are listed) with no Chrome code, so `test/site-blocker.test.js` runs them. `test/site-blocker-extension.test.js` loads the real extension in Chromium.
 
