@@ -69,7 +69,10 @@ test('funding refresh is daily and commits straight to main; the full test workf
  const tests=fs.readFileSync(path.join(workflowDir,'tests.yml'),'utf8')
  assert.ok(workflow.includes("cron: '23 5 * * *'"))
  assert.ok(tests.includes('pull_request:'))
- assert.ok(tests.includes('node --test --test-concurrency=6 test/*.test.js'))
+ // The suite is split into shards that run side by side; together they must still cover every test file.
+ assert.ok(tests.includes('node --test --test-concurrency=6 --test-shard=${{ matrix.shard }}/${{ strategy.job-total }} test/*.test.js'))
+ const shards=tests.match(/shard: \[([\d, ]+)\]/)[1].split(',').map(Number)
+ assert.deepStrictEqual(shards,shards.map((_,i)=>i+1),'shards are numbered 1..N, so --test-shard=k/N covers every file')
  assert.ok(workflow.includes('git push origin HEAD:main'))
  assert.ok(!workflow.includes('gh pr create'), 'no daily review PR: it was never merged and left the page stale')
  assert.ok(!workflow.includes('--force'))
