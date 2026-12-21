@@ -4,7 +4,6 @@ var $ = function (id) { return document.getElementById(id) }
 function draw() {
   chrome.storage.local.get({ sites: [], until: 0, ytFocus: true }, function (saved) {
     $('yt').checked = saved.ytFocus !== false
-    $('yt-note').hidden = !BlockerRules.isListed('youtube.com', saved.sites)
     var on = saved.until > Date.now()
     $('status').className = on ? 'status on' : 'status'
     $('status').textContent = on
@@ -13,7 +12,8 @@ function draw() {
     $('list').textContent = ''
     saved.sites.forEach(function (site) {
       var li = document.createElement('li'), name = document.createElement('span'), del = document.createElement('button')
-      name.textContent = site
+      // With focus mode on, a listed YouTube is trimmed, not blocked, so the list says so.
+      name.textContent = site + (BlockerRules.isYoutube(site) && saved.ytFocus !== false ? ' · 🎯 focus mode' : '')
       del.textContent = '✕'
       del.title = 'Remove ' + site
       del.addEventListener('click', function () { save(saved.sites.filter(function (s) { return s !== site })) })

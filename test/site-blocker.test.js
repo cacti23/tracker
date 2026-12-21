@@ -54,15 +54,21 @@ test('a host is listed when it is a listed site or one of its subdomains, never 
   for (const h of ['notyoutube.com', 'youtube.co', 'max.com', '']) assert.ok(!R.isListed(h, sites), h)
 })
 
-test('YouTube focus mode runs during a focus block, unless switched off or youtube.com is blocked outright', () => {
+test('YouTube focus mode runs during a focus block unless switched off, and a listed youtube.com means focus mode', () => {
   const now = 1000, run = { until: now + MIN, sites: [] }
   assert.ok(R.youtubeFocus(run, now), 'on by default during a block')
   assert.ok(R.youtubeFocus(Object.assign({}, run, { ytFocus: true }), now))
   assert.ok(!R.youtubeFocus(Object.assign({}, run, { ytFocus: false }), now), 'switched off in the popup')
   assert.ok(!R.youtubeFocus({ until: 0, sites: [] }, now), 'no block running')
   assert.ok(!R.youtubeFocus({ until: now - 1, sites: [] }, now), 'block ended')
-  assert.ok(!R.youtubeFocus(Object.assign({}, run, { sites: ['youtube.com'] }), now), 'youtube.com is on the list, so the 🍅 page wins')
+  assert.ok(R.youtubeFocus(Object.assign({}, run, { sites: ['youtube.com'] }), now), 'youtube.com on the list still gets focus mode')
   assert.ok(!R.youtubeFocus(null, now))
+  // Adi (2026-12-21): with youtube.com on the list, YouTube did not open at all. Listing it now means focus mode.
+  const sites = ['youtube.com', 'm.youtube.com', 'reddit.com', 'notyoutube.com']
+  assert.deepEqual([...R.blockedSites({ sites })], ['reddit.com', 'notyoutube.com'], 'focus mode on by default: YouTube is trimmed, not blocked')
+  assert.deepEqual([...R.blockedSites({ sites, ytFocus: true })], ['reddit.com', 'notyoutube.com'])
+  assert.deepEqual([...R.blockedSites({ sites, ytFocus: false })], sites, 'focus mode off: YouTube is blocked like any other site')
+  assert.deepEqual([...R.blockedSites(null)], [])
 })
 
 test('the blocked page only offers a plain web address back', () => {
@@ -73,7 +79,7 @@ test('the blocked page only offers a plain web address back', () => {
 // A fake of the few chrome.* calls the service worker makes, with storage that fires onChanged like Chrome's.
 function fakeChrome(now) {
   const store = {}, listeners = {}, log = { rules: [], badge: '', alarms: {}, moved: [] }
-  const tabs = [{ id: 7, url: 'https://www.youtube.com/watch?v=1' }, { id: 8, url: 'https://notyoutube.com/' }, { id: 9, url: 'https://github.com/' }]
+  const tabs = [{ id: 7, url: 'https://www.reddit.com/r/all' }, { id: 8, url: 'https://notreddit.com/' }, { id: 9, url: 'https://github.com/' }, { id: 10, url: 'https://www.youtube.com/watch?v=1' }]
   const on = name => ({ addListener: fn => { listeners[name] = fn } })
   const chrome = {
     storage: { local: {
@@ -106,14 +112,14 @@ test('the service worker blocks the listed sites while a block runs, and unblock
   listeners.installed()
   assert.deepEqual(log.rules, [], 'nothing blocked at install')
 
-  store.sites = ['youtube.com', 'x.com']
+  store.sites = ['reddit.com', 'x.com']
   listeners.message({ type: 'focus', until: 1000 + 25 * MIN })
   assert.equal(log.rules.length, 1)
   assert.deepEqual(JSON.parse(JSON.stringify(log.rules[0].action)),
     { type: 'redirect', redirect: { regexSubstitution: 'chrome-extension://abc/blocked.html#\\1' } }, 'the 🍅 page, with the asked-for address after #')
   assert.equal(log.rules[0].condition.regexFilter, '^(https?://.*)$')
-  assert.deepEqual(log.moved, [[7, 'chrome-extension://abc/blocked.html#https://www.youtube.com/watch?v=1']], 'an already open listed tab moves to the 🍅 page; a look-alike host does not')
-  assert.deepEqual([...log.rules[0].condition.requestDomains], ['youtube.com', 'x.com'])
+  assert.deepEqual(log.moved, [[7, 'chrome-extension://abc/blocked.html#https://www.reddit.com/r/all']], 'an already open listed tab moves to the 🍅 page; a look-alike host does not')
+  assert.deepEqual([...log.rules[0].condition.requestDomains], ['reddit.com', 'x.com'])
   assert.equal(log.badge, 'ON')
   assert.equal(log.alarms['focus-end'], 1000 + 25 * MIN, 'an alarm ends it even if the tracker tab is closed')
 
@@ -124,16 +130,34 @@ test('the service worker blocks the listed sites while a block runs, and unblock
   assert.equal(store.until, 0)
 })
 
+test('a listed youtube.com is left out of the block rule while focus mode is on, and blocked when it is off', () => {
+  const now = { t: 1000 }
+  const { store, listeners, log } = fakeChrome(now)
+  store.sites = ['youtube.com', 'reddit.com']
+  listeners.message({ type: 'focus', until: 1000 + 25 * MIN })
+  assert.deepEqual([...log.rules[0].condition.requestDomains], ['reddit.com'])
+  assert.deepEqual(log.moved.map(m => m[0]), [7], 'the open reddit tab moves; the YouTube tab stays where it is')
+  store.ytFocus = false
+  listeners.changed()
+  assert.deepEqual([...log.rules[0].condition.requestDomains], ['youtube.com', 'reddit.com'])
+  assert.ok(log.moved.some(m => m[0] === 10), 'now the YouTube tab moves to the 🍅 page')
+  // Only YouTube listed, with focus mode on: no rule at all, though the block runs.
+  store.sites = ['youtube.com']; store.ytFocus = true
+  listeners.changed()
+  assert.deepEqual(log.rules, [])
+  assert.equal(log.badge, 'ON')
+})
+
 test('pausing or skipping on the tracker unblocks at once, and popup edits apply mid-block', () => {
   const now = { t: 1000 }
   const { store, listeners, log } = fakeChrome(now)
-  store.sites = ['youtube.com']
+  store.sites = ['x.com']
   listeners.message({ type: 'focus', until: 1000 + 25 * MIN })
   assert.equal(log.rules.length, 1)
 
-  store.sites = ['youtube.com', 'reddit.com']
+  store.sites = ['x.com', 'reddit.com']
   listeners.changed()
-  assert.deepEqual([...log.rules[0].condition.requestDomains], ['youtube.com', 'reddit.com'])
+  assert.deepEqual([...log.rules[0].condition.requestDomains], ['x.com', 'reddit.com'])
 
   listeners.message({ type: 'focus', until: 0 })
   assert.deepEqual(log.rules, [])
@@ -143,7 +167,7 @@ test('pausing or skipping on the tracker unblocks at once, and popup edits apply
 test('a block that ended while Chrome was closed is not blocking when Chrome starts again', () => {
   const now = { t: 1000 }
   const { store, listeners, log } = fakeChrome(now)
-  Object.assign(store, { sites: ['youtube.com'], until: 2000 })
+  Object.assign(store, { sites: ['reddit.com'], until: 2000 })
   now.t = 5000
   listeners.startup()
   assert.deepEqual(log.rules, [])

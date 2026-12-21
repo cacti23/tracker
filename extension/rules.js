@@ -35,12 +35,21 @@ var BlockerRules = (function () {
     return u.protocol === 'http:' || u.protocol === 'https:' ? u : null
   }
 
-  // YouTube focus mode is on while a focus block runs, unless it was switched off in the popup or
-  // youtube.com is on the blocked list (then the whole site is blocked instead).
+  // YouTube focus mode is on while a focus block runs, unless it was switched off in the popup.
   function youtubeFocus(saved, now) {
     saved = saved || {}
-    return saved.ytFocus !== false && Number(saved.until) > now && !isListed('youtube.com', saved.sites)
+    return saved.ytFocus !== false && Number(saved.until) > now
   }
 
-  return { STATE_KEY: STATE_KEY, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl, youtubeFocus: youtubeFocus }
+  // The sites to send to the 🍅 page. With YouTube focus mode on, youtube.com on the list means
+  // "focus mode", not a full block (Adi, 2026-12-21: listing it shut YouTube completely, even a
+  // channel opened from a Google search). With focus mode off, YouTube is blocked like any other site.
+  function isYoutube(d) { return d === 'youtube.com' || d.slice(-12) === '.youtube.com' }
+  function blockedSites(saved) {
+    var sites = (saved && saved.sites) || []
+    return saved && saved.ytFocus === false ? sites : sites.filter(function (d) { return !isYoutube(d) })
+  }
+
+  return { STATE_KEY: STATE_KEY, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl,
+    youtubeFocus: youtubeFocus, isYoutube: isYoutube, blockedSites: blockedSites }
 })()

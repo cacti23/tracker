@@ -9,10 +9,10 @@ function clock(ms) {
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 }
 
-var saved = { sites: [], until: 0 }
+var saved = { sites: [], until: 0, ytFocus: true }
 function draw() {
   var left = saved.until - Date.now()
-  var blocked = left > 0 && (!url || BlockerRules.isListed(url.hostname, saved.sites))
+  var blocked = left > 0 && (!url || BlockerRules.isListed(url.hostname, BlockerRules.blockedSites(saved)))
   $('title').textContent = blocked ? 'Focus time' : 'You can open it now'
   $('text').textContent = ''
   var b = document.createElement('b')
@@ -30,7 +30,7 @@ function draw() {
   if (url) { $('open').href = url.href; $('open').textContent = 'Open ' + site }
 }
 
-function load() { chrome.storage.local.get({ sites: [], until: 0 }, function (s) { saved = s; draw() }) }
+function load() { chrome.storage.local.get({ sites: [], until: 0, ytFocus: true }, function (s) { saved = s; draw() }) }
 chrome.storage.onChanged.addListener(load)
 setInterval(draw, 1000)
 load()

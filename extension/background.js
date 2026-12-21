@@ -6,12 +6,14 @@ var RULE_ID = 1
 var BLOCKED_PAGE = chrome.runtime.getURL('blocked.html')
 
 // Saved in chrome.storage.local:
-//   sites: ['youtube.com', ...]  the blocked list, edited in the popup
+//   sites: ['reddit.com', ...]  the blocked list, edited in the popup
+//   ytFocus: false only when YouTube focus mode is switched off in the popup
 //   until: end of the running focus block in ms, or 0 when blocking is off
 function apply() {
-  chrome.storage.local.get({ sites: [], until: 0 }, function (saved) {
+  chrome.storage.local.get({ sites: [], until: 0, ytFocus: true }, function (saved) {
     var running = saved.until > Date.now()
-    var on = running && saved.sites.length > 0
+    var sites = BlockerRules.blockedSites(saved)
+    var on = running && sites.length > 0
     // A listed site opens the extension's 🍅 page instead, with the address it asked for after the "#",
     // so that page can offer it again once the block ends. requestDomains also covers subdomains, so
     // "youtube.com" catches m.youtube.com. Only whole pages: a video embedded in a study page still plays.
@@ -19,14 +21,14 @@ function apply() {
       id: RULE_ID,
       priority: 1,
       action: { type: 'redirect', redirect: { regexSubstitution: BLOCKED_PAGE + '#\\1' } },
-      condition: { regexFilter: '^(https?://.*)$', requestDomains: saved.sites, resourceTypes: ['main_frame'] },
+      condition: { regexFilter: '^(https?://.*)$', requestDomains: sites, resourceTypes: ['main_frame'] },
     }] : []
     chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [RULE_ID], addRules: rules })
     chrome.action.setBadgeText({ text: running ? 'ON' : '' })
     chrome.action.setBadgeBackgroundColor({ color: '#e5484d' })
     chrome.alarms.clear('focus-end')
     if (running) chrome.alarms.create('focus-end', { when: saved.until })
-    if (on) closeOpenTabs(saved.sites)
+    if (on) closeOpenTabs(sites)
   })
 }
 

@@ -95,10 +95,14 @@ test('YouTube focus mode keeps search, results, the video and playlists, hides t
   })
   try {
     const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
+    const blockedPage = 'chrome-extension://' + new URL(sw.url()).host + '/blocked.html#'
+    // Adi (2026-12-21) put youtube.com on his list and YouTube would not open at all. Listed, it gets focus mode.
+    await sw.evaluate(() => chrome.storage.local.set({ sites: ['youtube.com'] }))
+    const ytUrl = 'http://www.youtube.com:' + port + '/test/fixtures/youtube.html'
     const yt = await context.newPage()
     const errors = []
     yt.on('pageerror', e => errors.push(e.message))
-    await yt.goto('http://www.youtube.com:' + port + '/test/fixtures/youtube.html')
+    await yt.goto(ytUrl)
     const KEPT = ['#search', '.search-result', '.channel-page', 'ytd-playlist-panel-renderer']
     const HIDDEN = ['.home-feed', 'ytd-guide-renderer', '#guide-button', '#related', '#comments', 'ytd-search ytd-shelf-renderer', 'ytd-reel-shelf-renderer', '.ytp-endscreen-content']
     const shown = sel => yt.locator(sel).first().isVisible()
@@ -108,17 +112,25 @@ test('YouTube focus mode keeps search, results, the video and playlists, hides t
     await timer.goto(base + '/apps/focus.html')
     await timer.click('#btn-start')
     await until(() => yt.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus')), 'focus mode to turn on')
+    assert.equal(yt.url(), ytUrl, 'the listed YouTube tab stays on YouTube')
+    const fresh = await context.newPage()
+    await fresh.goto(ytUrl)
+    assert.equal(fresh.url(), ytUrl, 'a fresh visit to a listed YouTube opens, in focus mode')
+    await until(() => fresh.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus')), 'focus mode on the fresh visit')
+    await fresh.close()
     for (const sel of HIDDEN) assert.ok(!(await shown(sel)), sel + ' is hidden in focus mode')
     for (const sel of KEPT) assert.ok(await shown(sel), sel + ' stays in focus mode')
     await until(async () => /^🍅 Focus mode is on · \d+:\d\d left$/.test(await yt.textContent('#pomodoro-focus-label')), 'the label')
     assert.ok(await shown('#pomodoro-focus-label'))
 
-    // The popup switch turns it off mid-block, and back on.
+    // Switched off mid-block with youtube.com listed, YouTube is blocked like any other site...
     await sw.evaluate(() => chrome.storage.local.set({ ytFocus: false }))
-    await until(async () => !(await yt.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus'))), 'the switch to turn it off')
-    assert.ok(await shown('#related'))
-    assert.ok(!(await shown('#pomodoro-focus-label')))
+    await until(() => yt.url().startsWith(blockedPage), 'the YouTube tab to move to the 🍅 page')
+    // ...and switched back on, it opens again in focus mode.
     await sw.evaluate(() => chrome.storage.local.set({ ytFocus: true }))
+    await until(async () => (await sw.evaluate(() => chrome.declarativeNetRequest.getDynamicRules())).length === 0, 'the block rule to lift')
+    await yt.goto(ytUrl)
+    assert.equal(yt.url(), ytUrl)
     await until(() => yt.evaluate(() => document.documentElement.hasAttribute('data-pomodoro-focus')), 'the switch to turn it on again')
 
     // Pausing the timer ends it.
