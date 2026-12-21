@@ -18,7 +18,7 @@ const ZONES = [
   { id: 'az-b', x: 504, y: 436, w: 750, h: 310, t: 'AZ b · ap-south-1b', k: 'az' },
   { id: 'svc', x: 1272, y: 40, w: 280, h: 712, t: '🧰 AWS services · outside the VPC', k: 'svc' },
   { id: 'obs', x: 420, y: 768, w: 1132, h: 140, t: '🔭 Observability · CloudWatch + X-Ray', k: 'obs' },
-  { id: 'region2', x: 1572, y: 10, w: 316, h: 900, t: '🏙️ Region ap-southeast-1 · Singapore · warm standby', k: 'region2' },
+  { id: 'region2', x: 1572, y: 10, w: 316, h: 900, t: '🏙️ Singapore · ap-southeast-1 · standby', k: 'region2' },
 ]
 
 // Subnets: each has one NACL (its border guard) and one route table (its signpost).
@@ -193,13 +193,13 @@ const WAF = {
 // pk = the packet's addresses on this hop, x = blocked at the last box, c = checks [kind, id, dir/row, row, 'x'], dead = boxes that are down from now on,
 // ren = new title + sub line for a box from now on, cap = the caption (headline first).
 const V = { // waypoints: the lanes between boxes. x 864 = between the app columns, 1035 = app | data, 1266 = VPC | services, y 403 = between the AZs
-  uDown: [205, 90], uIn: [205, 403], over1: [205, 502], over2: [420, 502], top1: [105, 28], top2: [1480, 28],
+  uDown: [205, 90], uIn: [205, 403], over1: [205, 502], over2: [420, 502], top1: [105, 36], top2: [1556, 36], top2b: [1556, 104],
   albUp: [864, 403], aUp: [864, 161], bUp: [864, 531], cUp: [864, 297], cUpB: [864, 667], wGap: [864, 229], wbGap: [864, 599], gapLow: [864, 760],
   aGap: [783, 195], aGapR: [1035, 195], aRow2: [783, 263], aRow2R: [1035, 263], bTop: [783, 403], bRow: [783, 633], bRowR: [1035, 633],
   dA: [1035, 161], wrA: [1035, 161], dGap: [1035, 195], vR: [1035, 229], cR: [1035, 297], vLow: [1035, 340], bTopR: [1035, 403], rdB: [1035, 531], vRb: [1035, 599], vLowB: [1035, 710], dLow: [1035, 760],
   svc: [1266, 195], toSecrets: [1266, 104], toSqs: [1266, 176], toSns: [1266, 248], svcLow: [1266, 340], toKin: [1266, 618], svcLowB: [1266, 710],
   awR: [1240, 161], awRd: [1240, 320], osA: [1240, 297], osB: [1240, 667], ddbLow: [1344, 546],
-  cfR: [405, 403], cfTop: [405, 28], r2Top: [1731, 28], r2R: [1868, 180], r2Rd: [1868, 546],
+  cfR: [405, 403], cfTop: [405, 36], r2Top: [1731, 36], r2R: [1868, 180], r2Rd: [1868, 546],
   lane1: [205, 120], lane2: [205, 920], lane3: [1556, 920], lane4: [1556, 474], cfDown: [305, 920],
   mTop: [560, 760], lTop: [810, 760], xTop: [1060, 760], asgUp: [1310, 760], obsLow: [560, 884], obsLowR: [1310, 884],
 }
@@ -234,8 +234,8 @@ const TRACES = [
     ] },
   { id: 'browse', t: '📖 Browse a product', intro: '📖 <b>Riya opens the app and looks at a pair of shoes.</b> A shop serves far more reads than writes, so this trip is about making reads cheap: the CDN, the cache, read replicas.',
     steps: [
-      { p: ['user', V.top1, V.top2, 'cognito'], m: 'sign in', k: 'in', cap: '👤 <b>Sign in once.</b> The app signs Riya in with Amazon Cognito (a user pool). Cognito checks her password and returns signed tokens: a short-lived <b>JWT</b> access token (1 hour by default) and a long-lived refresh token.' },
-      { p: ['cognito', V.top2, V.top1, 'user'], back: 1, m: 'JWT ✍️', k: 'rep', cap: '🎫 <b>A JWT is a signed note:</b> "user 81, expires 10:42", signed with Cognito\'s private key. Any service can check it with Cognito\'s public keys (JWKS) without calling anyone. So services stay <b>stateless</b>: no session table, and any server can take any request.' },
+      { p: ['user', V.top1, V.top2, V.top2b, 'cognito'], m: 'sign in', k: 'in', cap: '👤 <b>Sign in once.</b> The app signs Riya in with Amazon Cognito (a user pool). Cognito checks her password and returns signed tokens: a short-lived <b>JWT</b> access token (1 hour by default) and a long-lived refresh token.' },
+      { p: ['cognito', V.top2b, V.top2, V.top1, 'user'], back: 1, m: 'JWT ✍️', k: 'rep', cap: '🎫 <b>A JWT is a signed note:</b> "user 81, expires 10:42", signed with Cognito\'s private key. Any service can check it with Cognito\'s public keys (JWKS) without calling anyone. So services stay <b>stateless</b>: no session table, and any server can take any request.' },
       { p: ['user', V.uDown, V.uIn, 'cf'], m: 'GET shoe.jpg', k: 'in', cap: '🌐 <b>Images come from the edge.</b> Product photos and app files are static, so CloudFront caches them at the Mumbai edge. This one is a <b>cache hit</b>: answered in a few milliseconds, and your servers never see it.' },
       { p: ['cf', V.cfDown, V.lane3, V.lane4, 's3'], m: 'MISS → S3', k: 'in', cap: '🪣 <b>A miss goes to the origin.</b> A new photo isn\'t cached yet, so CloudFront fetches it from the private S3 bucket (Origin Access Control: only CloudFront may read it) and keeps it for its TTL (<code>Cache-Control: max-age</code>). To change a cached file, give it a new name (<code>shoe.v2.jpg</code>) rather than waiting for the TTL.' },
       { p: ['cf', 'igw', 'alb'], m: 'GET /products/42', k: 'in', c: [['nacl', 'nacl-pub', 'in', 0], ['sg', 'sg-alb', 'in', 0]], cap: '⚖️ <b>The API call goes on to the ALB.</b> Prices and stock change often, so this answer isn\'t cached at the edge. The ALB works at <b>Layer 7</b>: it reads the path and sends <code>/products/*</code> to the Catalog service.' },
