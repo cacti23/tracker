@@ -372,6 +372,29 @@
     }).join('') + '</div>'
   }
 
+  // Sources, fact-checks and SDE3 extras are true but slow to read, so they fold into "📘 More":
+  // the open answer stays the few lines Adi says out loud. Nothing is dropped.
+  var EXTRA = /^\s*(\*\*)?\s*(📘|🔎|Sources?:|SDE3 add-on|➕ Go deeper|Fact-check)/
+  var REST = /^\s*(\*\*)?\s*(🔎|➕ Go deeper|Fact-check)/
+  function splitAnswer(answer) {
+    var text = String(answer || '').replace(/\r/g, '')
+    if (text.indexOf('\n') < 0) {
+      var at = text.indexOf(' 📘 ')
+      return at < 0 ? { main: text, more: '' } : { main: text.slice(0, at), more: text.slice(at + 1) }
+    }
+    var main = [], more = [], rest = false
+    text.split('\n').forEach(function (l) {
+      // A fact-check or "Go deeper" block runs to the end: its bullets belong with it.
+      if (REST.test(l)) rest = true
+      if (rest || EXTRA.test(l)) more.push(l); else main.push(l)
+    })
+    return { main: main.join('\n').trim(), more: more.join('\n').trim() }
+  }
+  function answerHtml(answer) {
+    var p = splitAnswer(answer)
+    return md(p.main) + (p.more ? '<details class="more"><summary>📘 More: sources and deeper notes</summary>' + md(p.more) + '</details>' : '')
+  }
+
   function cardHtml(it) {
     var marks = (it.redo ? '<span class="pill redo">🔁 redo</span>' : '') + (it.core ? '<span class="pill core">⭐ core</span>' : '') +
       (it.practised ? '<span class="pill mine">🎯 practised here</span>' : '')
@@ -380,12 +403,12 @@
       '<div class="q-head"><span class="q-id">' + esc(it.id) + '</span>' + (it.grade ? '<span class="grade">' + esc(it.grade) + '</span>' : '') + marks +
       '<span class="q-meta">' + meta + '</span></div>' +
       '<div class="q-body">' + md(it.question) + '</div>' +
-      (it.answer ? '<details class="ans"><summary>✅ Answer</summary><div class="a-body">' + md(it.answer) + '</div>' + gradeRow(it.id, it.practised && it.practised.last === today() ? it.practised.g : '') + '</details>'
+      (it.answer ? '<details class="ans"><summary>✅ Answer</summary><div class="a-body">' + answerHtml(it.answer) + '</div>' + gradeRow(it.id, it.practised && it.practised.last === today() ? it.practised.g : '') + '</details>'
         : '<p class="none">No saved answer yet.</p>') +
       '</article>'
   }
 
-  root.MyQuestions = { OWNER: OWNER, REPO: REPO, PKEY: PKEY, md: md, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc,
+  root.MyQuestions = { OWNER: OWNER, REPO: REPO, PKEY: PKEY, md: md, splitAnswer: splitAnswer, answerHtml: answerHtml, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc,
     readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, smartPick: smartPick, applyGrades: applyGrades, saveGrades: saveGrades }
   if (typeof module !== 'undefined' && module.exports) module.exports = root.MyQuestions
 
@@ -468,7 +491,7 @@
       '<span class="q-meta">' + esc([it.round, it.last].filter(Boolean).join(' · ')) + '</span></div>' +
       '<div class="q-body">' + md(po.stem) + '</div>' + (opts ? '<div class="opts">' + opts + '</div>' : '') +
       (sess.revealed
-        ? verdict + '<div class="a-body s-ans">' + (it.answer ? md(it.answer) : '<p class="none">No saved answer yet.</p>') + '</div>' + gradeRow(it.id, '')
+        ? verdict + '<div class="a-body s-ans">' + (it.answer ? answerHtml(it.answer) : '<p class="none">No saved answer yet.</p>') + '</div>' + gradeRow(it.id, '')
         : '<div class="s-act"><button type="button" class="primary" data-s="reveal">👁 Reveal answer</button>' +
           '<span class="hint">' + (opts ? 'Pick A–' + po.options[po.options.length - 1].k + ', then ' : 'Say your answer out loud, then ') + 'press Space</span></div>') +
       '</article>'

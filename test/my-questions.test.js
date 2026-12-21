@@ -289,3 +289,22 @@ test('write-back: one commit per file, only unsaved grades, and a saved grade is
   assert.equal((await MQ.saveGrades({ localStorage: ls, fetch: denied }, items)).state, 'noperm')
   assert.equal(JSON.parse(mem[MQ.PKEY])['XX-Q002'].u, 1, 'kept for a later try')
 })
+
+// Adi, 2026-12-21: answers must read in seconds, so sources, fact-checks and SDE3 extras fold
+// into "📘 More" instead of sitting between the lines he revises. Nothing is dropped.
+test('answers fold sources, fact-checks and deeper notes into 📘 More', () => {
+  const card = ['**B. Use a cache.**', '', '1. Reads repeat.', '', 'SDE3 add-on: warm it.', 'Sources: [x](https://example.com)', '',
+    '🔎 **Fact-check (2026-12-05):**', '- still true', '📘 Source: https://example.com'].join('\n')
+  const p = MQ.splitAnswer(card)
+  assert.equal(p.main, '**B. Use a cache.**\n\n1. Reads repeat.')
+  assert.match(p.more, /SDE3 add-on/); assert.match(p.more, /still true/); assert.match(p.more, /Sources:/)
+  const rapid = MQ.splitAnswer('The WAL record. 📘 https://example.com/wal')
+  assert.equal(rapid.main, 'The WAL record.'); assert.equal(rapid.more, '📘 https://example.com/wal')
+  assert.deepEqual(MQ.splitAnswer('Plain answer.'), { main: 'Plain answer.', more: '' })
+  const html = MQ.answerHtml(card)
+  assert.match(html, /<details class="more">/)
+  assert.ok(html.indexOf('Reads repeat') < html.indexOf('details class="more"'))
+  assert.doesNotMatch(MQ.answerHtml('Plain answer.'), /details/)
+  const deep = MQ.splitAnswer('**A. Yes.**\n\n1. Short.\n\n➕ Go deeper:\n1. Long old line.\n\n**Fact-check note:** fine')
+  assert.equal(deep.main, '**A. Yes.**\n\n1. Short.'); assert.match(deep.more, /Long old line/)
+})
