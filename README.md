@@ -67,6 +67,7 @@ Most tests load `js/data.js` and the notebook scripts (`js/notebook/*.js`) into 
 | `apps/` | Side apps. The owner's personal Habits and gym pages live in a private repo (cacti23/life) and open here at `apps/habits.html` and `apps/gym-5day.html` through rewrites in `vercel.json`. |
 | `api/github-oauth.js` | Vercel function for Sign in with GitHub. Stores nothing. |
 | `sw.js`, `manifest.json` | Service worker and manifest (offline support). |
+| `extension/` | 🍅 Pomodoro Site Blocker, a Chrome extension that blocks your listed sites while a focus block runs. Not deployed; see its README to load it. |
 | `test/` | Node tests. |
 | `vercel.json` | Security headers, including the Content-Security-Policy. |
 
