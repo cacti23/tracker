@@ -145,6 +145,7 @@ const BACKUP_KEYS = [
   'google-log-reviewed-at-v1',  // ...and the date of the last review
   'jobs-applications-v1',       // written by jobs/applications.html: one entry per job, merged job by job
   'sd-quiz-practice-v1',        // written by sysdesign/my-questions.html: question ID → last self-grade, count, date (no question text)
+  'sd-drill100-v1',             // written by sysdesign/drill100.html: same shape, for the 💯 100 Drill questions
   // 🍅 written by apps/focus.html (the corner panel's iframe): the day log, tasks and settings follow Adi
   // to every device. The running timer itself (focus-state-v1) stays per device: a block runs on one screen.
   'focus-log-v1', 'focus-tasks-v1', 'focus-active-task-v1', 'focus-settings-v1'
