@@ -516,19 +516,32 @@ test('H2: deleted on one device but edited on the other keeps the edit; both-edi
   assert.equal(get(B, 'a').q1, 'new note', 'an edit is work; a delete of it must not win')
 })
 
+// Wait until a device's sync health reaches `state`, instead of guessing how long a sync takes.
+// A fixed sleep reads the state too early whenever the machine is busy (CI runs many test files
+// at once), and then a sync that is still running looks like a sync that went wrong.
+async function untilHealth(dev, state, ms) {
+  const end = Date.now() + (ms || 3000)
+  while (dev.DS.health().state !== state && Date.now() < end) await tick(5)
+  assert.equal(dev.DS.health().state, state, 'sync health after ' + (ms || 3000) + ' ms (gist requests so far: ' + dev.cloud.requests + ')')
+}
+
 test('H3: a 401 marks sync as signed out (no blind retry), and the next good sync clears it', async () => {
   const cloud = makeCloud()
   const A = makeDevice(cloud, { name: 'A' })
+  A.cloud = cloud
   set(A, 'a', { x: 1 }); await sync(A)                  // signed in and synced once
+  await untilHealth(A, 'ok')                            // ...and that first sync has really finished
   set(A, 'a', { x: 2 })
   cloud.failNext('A', 'GET', 401, {}, '{"message":"Bad credentials"}')   // then the token is revoked
   const before = cloud.requests
   await sync(A)
-  assert.equal(A.DS.health().state, 'auth')
+  await untilHealth(A, 'auth')
+  await tick(40)                                        // room for a blind retry, if there were one
+  assert.equal(A.DS.health().state, 'auth', 'a lost sign-in stays signed out until a sync works')
   assert.match(A.DS.health().text, /sign in again/i)
   assert.equal(cloud.requests - before, 1, 'a lost sign-in is not retried with a re-resolved gist')
   await sync(A)
-  assert.equal(A.DS.health().state, 'ok')
+  await untilHealth(A, 'ok')
 })
 
 test('H4: a rate limit pauses every request until GitHub\'s reset time', async () => {
