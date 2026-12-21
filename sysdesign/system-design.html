@@ -17523,6 +17523,902 @@ COMMIT;</pre>
   </div>
 </section>
 
+<section class="card" id="sd-dbx-setup" data-topic="Designs" data-course="hi-sd" data-lesson="review-dropbox">
+  <h2 class="cap"><b>📦 Review: Dropbox ①: Understanding the Problem · The Set Up</b></h2>
+  <p class="hook">Dropbox is a cloud file storage service: store and share files, with secure, reliable access from anywhere, on any device. Rated <b>easy</b>; asked at Meta, Clio, Coinbase, Autodesk and 14+ more. <br>It is the textbook <b>large blobs</b> problem: everything from <a href="#sd-blob-problem">Handling Large Blobs</a> shows up here, plus sharing and sync.</p>
+  <p class="tldr">💡 Four things in scope: <b>upload</b>, <b>download</b>, <b>share</b>, <b>auto-sync</b>. Non-functional: <b>availability over consistency</b>, files up to <b>50 GB</b>, <b>secure + recoverable</b>, <b>low latency</b>.<br>🏠 Think of a bank locker that follows you: put things in from any branch, take them out at any branch, give a friend a key, and every branch's copy stays the same.<br>Step by step:<br>1️⃣ Requirements, entities, API (this card)<br>2️⃣ Upload and download: bad → good → great (card ②)<br>3️⃣ Sharing, sync, the high-level design (card ③)<br>4️⃣ Deep dive: 50 GB files with chunks (card ④)<br>5️⃣ Speed, security, final design, levels (card ⑤) 👇</p>
+
+  <h4>📋 Functional Requirements</h4>
+  <div class="grid2" role="img" aria-label="Functional requirements. Core: upload a file from any device, download a file from any device, share a file and view files shared with you, automatically sync files across devices. Below the line: editing files, viewing files without downloading.">
+    <div class="k-green"><b>✅ Core requirements</b><div class="chk">1️⃣ ⬆️ <b>Upload</b> a file from any device</div><div class="chk">2️⃣ ⬇️ <b>Download</b> a file from any device</div><div class="chk">3️⃣ 🤝 <b>Share</b> a file with others + view files shared with you</div><div class="chk">4️⃣ 🔄 Automatically <b>sync</b> files across devices</div></div>
+    <div class="k-amber"><b>⬇️ Below the line (out of scope)</b><div class="chk">✏️ Editing files</div><div class="chk">👀 Viewing files without downloading them</div></div>
+  </div>
+  <p class="figcap">🖼️ Four in scope, two parked below the line.</p>
+  <div class="info"><b>ℹ️ Note: Blob Storage is its own question</b> Designing blob storage itself (S3 internals) is a related but separate system design problem. Out of scope here; worth researching on your own.</div>
+
+  <h4>⚙️ Non-Functional Requirements</h4>
+  <ul class="lines roomy heads">
+    <li><b class="hd">1️⃣ Highly available: availability over consistency</b>A short delay before a file shows up elsewhere is fine.</li>
+    <li><b class="hd">2️⃣ Support files as large as 50 GB</b>This one drives the biggest deep dive (card ④).</li>
+    <li><b class="hd">3️⃣ Secure and reliable</b>Able to recover files if lost or corrupted.</li>
+    <li><b class="hd">4️⃣ Upload, download and sync as fast as possible</b>Low latency.</li>
+  </ul>
+  <div class="flow" role="img" aria-label="Non-functional items below the line: storage limit per user, file versioning, virus and malware scanning."><span>⬇️ below the line:</span><span>📏 storage limit per user</span><span>🗂️ file versioning</span><span>🦠 virus / malware scanning</span></div>
+  <p class="figcap">🖼️ Real concerns, not this interview.</p>
+  <div class="grid2" role="img" aria-label="Requirements whiteboard. Functional: upload, download, share, sync; below the line editing and viewing without download. Non-functional: availability over consistency, 50 gigabyte files, secure and reliable with recovery, low latency; below the line storage limits, versioning, virus scanning.">
+    <div class="k-blue"><b>📋 Functional</b><div class="chk">1. Upload</div><div class="chk">2. Download</div><div class="chk">3. Share + view shared</div><div class="chk">4. Auto-sync</div><div class="chk">✂️ below: edit · view without download</div></div>
+    <div class="k-purple"><b>⚙️ Non-functional</b><div class="chk">1. Availability ≫ consistency</div><div class="chk">2. Files up to 50 GB</div><div class="chk">3. Secure, reliable, recoverable</div><div class="chk">4. Low latency</div><div class="chk">✂️ below: storage limit · versioning · virus scan</div></div>
+  </div>
+  <p class="figcap">🖼️ The lesson's requirements whiteboard, in one view.</p>
+
+  <h5>⚖️ The CAP choice, explained</h5>
+  <p class="bridge">Many candidates get stuck here. Pick <b>consistency</b> only if every read <b>must</b> see the latest write or the system breaks.</p>
+  <div class="grid2" role="img" aria-label="CAP choice. Stock trading needs consistency: a buy in Germany must reach the US before the next buy goes ahead. Dropbox picks availability: a file uploaded in Germany can appear in the US a few seconds later.">
+    <div class="k-red"><b>📈 Stock trading → consistency</b><div class="star">Every read must see the latest write</div><div class="chk">User in 🇩🇪 Germany buys AAPL</div><div class="chk">Another in 🇺🇸 US buys right after</div><div class="chk">First trade must replicate to the US <b>before</b> the second goes ahead</div></div>
+    <div class="k-green"><b>📦 Dropbox → availability</b><div class="star">A few seconds of delay is fine</div><div class="chk">File uploaded in Germany</div><div class="chk">Not visible in the US for a few seconds</div><div class="chk">Nobody is harmed</div></div>
+  </div>
+  <p class="figcap">🖼️ Ask: "does anything break if this read is a few seconds stale?" (<a href="#sd-cap-what">CAP</a>)</p>
+  <div class="rem"><b>🎤 Say it</b> "I'll favour availability. If a file uploaded in Germany shows up in the US a few seconds late, nothing breaks. That's very different from, say, stock trades."</div>
+
+  <h4>🧭 The Set Up</h4>
+  <h5>🗺️ Planning the Approach</h5>
+  <div class="vflow" role="img" aria-label="Plan: first build the design one functional requirement at a time, upload then download then share then sync; then let the non-functional requirements drive the deep dives.">
+    <div class="bx"><i class="n">1</i>Build <b>one functional requirement at a time</b>: upload → download → share → sync</div><div class="ar"><span>all FRs work</span></div>
+    <div class="bx"><i class="n">2</i>Let the <b>non-functional requirements</b> drive the deep dives: 50 GB, speed, security</div>
+  </div>
+  <p class="figcap">🖼️ Product-design question → go sequentially. Keeps you focused and out of the weeds.</p>
+  <div class="rem"><b>💡 Tip</b> The goal is to meet all functional and non-functional requirements. Satisfy the functional ones first, then layer the non-functional ones on top.</div>
+
+  <h5>🧱 Defining the Core Entities</h5>
+  <p class="bridge">Start broad. No need for every column now; details come in the high-level design. Entities guide your thinking and lay the foundation for the API.</p>
+  <table class="cidr-t ver-t wrap">
+    <thead><tr><th>Entity</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td><b>📄 File</b></td><td>The raw data users upload, download and share.</td></tr>
+      <tr><td><b>🏷️ FileMetadata</b></td><td>Name, size, mime type, uploader.</td></tr>
+      <tr><td><b>👤 User</b></td><td>The user of the system.</td></tr>
+    </tbody>
+  </table>
+  <p class="figcap">🖼️ Three entities. On the whiteboard it's just a list; talk it through so you and the interviewer agree.</p>
+  <p class="ana">📚 File = the book. FileMetadata = the library card (title, size, who brought it in). User = the reader.</p>
+
+  <h5>🔌 API or System Interface</h5>
+  <p class="bridge">Define the API early; it guides the high-level design. <b>One endpoint per functional requirement.</b></p>
+  <p class="bridge">⬆️ <b>Upload</b></p>
+<pre>POST /files
+Request:
+{
+  File,
+  FileMetadata
+}</pre>
+  <p class="bridge">⬇️ <b>Download</b></p>
+<pre>GET /files/{fileId} -&gt; File &amp; FileMetadata</pre>
+  <div class="info"><b>ℹ️ Note: APIs will change</b> Upload and download change a lot once you weigh trade-offs in card ②. Say it out loud early:</div>
+  <div class="rem"><b>🎤 Say it</b> "I'm going to outline some simple APIs, but may come back and improve them as we delve deeper into the design."</div>
+  <p class="bridge">🤝 <b>Share</b></p>
+<pre>POST /files/{fileId}/share
+Request:
+{
+  User[] // The users to share the file with
+}</pre>
+  <p class="bridge">🔄 <b>Sync</b>: the client asks for remote changes so it knows what to sync locally.</p>
+<pre>GET /files/changes?since={timestamp} -&gt; ChangeEvent[]</pre>
+  <div class="vflow" role="img" aria-label="Sync API: the client sends its last sync timestamp; the server returns change events since then; each change event holds a file ID, a change type of created, updated or deleted, and the updated metadata.">
+    <div class="bx c-cli">💻 Client: "changes <b>since</b> my last sync?"</div><div class="ar"><span>GET /files/changes?since=…</span></div>
+    <div class="bx c-svc">🖥️ Server returns <b>ChangeEvent[]</b></div><div class="ar"><span>each event</span></div>
+    <div class="bx c-data">🧾 fileId + type (<b>created / updated / deleted</b>) + updated metadata</div>
+  </div>
+  <p class="figcap">🖼️ The <code>since</code> timestamp means the client fetches only what changed. Efficient.</p>
+  <div class="warn"><b>⚠️ Never trust a userId from the client</b> Not in the body, not in a header: the client can forge either. Validate the <b>session token / JWT</b>, derive the current user from it, then check that user can access the requested file. 📖 <b>JWT</b> = a signed token the server can verify without a lookup.</div>
+  <p class="bridge">🔚 Requirements, entities and API are set. Next: making upload and download actually work.</p>
+</section>
+
+<section class="card" id="sd-dbx-hld" data-topic="Designs" data-course="hi-sd" data-lesson="review-dropbox">
+  <h2 class="cap"><b>📦 Review: Dropbox ②: Upload · Download</b></h2>
+  <p class="hook">Upload and download each go bad → good → great. The "great" answers are the core of <a href="#sd-blob-direct">direct transfers with presigned URLs</a>. Interviewers watch for whether you keep file bytes off your servers.</p>
+  <p class="tldr">💡 Metadata goes in a <b>DB</b> (DynamoDB or Postgres). Bytes go in <b>S3</b>, uploaded <b>directly</b> by the client with a <b>presigned URL</b>, and downloaded through a <b>CDN</b> with a <b>signed URL</b>. The server is the <b>control plane</b>: it hands out permission, it never carries bytes. 🎟️ The server is the ticket counter, not the bus. Explained below 👇</p>
+
+  <h4>⬆️ 1) Upload a file from any device</h4>
+  <p class="bridge">Two questions: where do the <b>file contents</b> (raw bytes) go, and where does the <b>file metadata</b> go?</p>
+  <h5>🗃️ Metadata: a simple NoSQL document</h5>
+  <p class="bridge">Use a NoSQL DB like <b>DynamoDB</b> (fully managed NoSQL on AWS). It fits: metadata is loosely structured, has few relations, and the main query is "fetch files by user".</p>
+<pre>{
+  "id": "123",
+  "name": "file.txt",
+  "size": 1000,
+  "mimeType": "text/plain",
+  "uploadedBy": "user1"
+}</pre>
+  <div class="rem"><b>💡 Tip</b> Don't over-think the DB choice. <b>PostgreSQL would work just as well.</b></div>
+
+  <h5>🪣 The bytes: three options</h5>
+  <div class="vflow" role="img" aria-label="Bad upload: the uploader sends the file to the API gateway and load balancer, which routes to the File Service; the File Service saves the bytes on its own local disk and the metadata in the File Metadata DB.">
+    <div class="bx c-cli">📱 Uploader</div><div class="ar"><span>file + metadata</span></div>
+    <div class="bx c-svc">🚪 API Gateway &amp; Load Balancer<small>routing</small></div><div class="ar"><span>file + metadata</span></div>
+    <div class="bx c-bad">🖥️ File Service<small>bytes on its <b>local disk</b></small></div><div class="ar"><span>metadata</span></div>
+    <div class="bx c-data">🗃️ File Metadata DB<small>fileId, name, size, …</small></div>
+  </div>
+  <p class="figcap">🖼️ 🔴 Bad: one server holds every file.</p>
+  <div class="vflow" role="img" aria-label="Good upload: the uploader sends the file through the API gateway to the File Service, which forwards the bytes to S3 and writes the metadata to the File Metadata DB. The file crosses the network twice.">
+    <div class="bx c-cli">📱 Uploader</div><div class="ar"><span>🔴 upload #1: whole file</span></div>
+    <div class="bx c-svc">🚪 Gateway → 🖥️ File Service</div><div class="ar"><span>🔴 upload #2: whole file</span></div>
+    <div class="bx c-data">🪣 S3 (bytes) &amp; 🗃️ Metadata DB (metadata)</div>
+  </div>
+  <p class="figcap">🖼️ 🟠 Good: durable storage, but the bytes travel twice.</p>
+  <div class="vflow" role="img" aria-label="Great upload in three steps. One: the uploader asks the File Service for a presigned URL; the File Service signs it with the S3 SDK and saves metadata with status uploading. Two: the uploader PUTs the file straight to S3 with that URL. Three: S3 notifies the File Service, which sets status to uploaded.">
+    <div class="bx c-cli"><i class="n">1</i>📱 Uploader: <code>POST /files/presigned-url</code> + FileMetadata</div><div class="ar"><span>File Service signs URL, DB status = "uploading"</span></div>
+    <div class="bx c-svc">🖥️ File Service returns the <b>presigned URL</b></div><div class="ar"><span><i class="n">2</i> client PUTs the file (request body)</span></div>
+    <div class="bx c-data">🪣 S3 stores the bytes directly</div><div class="ar"><span><i class="n">3</i> S3 Notification</span></div>
+    <div class="bx c-ok">✅ File Service sets status = "uploaded"</div>
+  </div>
+  <p class="figcap">🖼️ 🟢 Great: bytes go client → S3 once. Faster and cheaper.</p>
+  <div class="grid3" role="img" aria-label="Upload options compared. Bad, single server: works for a small app, but storage must grow with files and one failure loses access to everything. Good, backend forwards to blob storage: unlimited scale and survives outages, but adds integration complexity, needs metadata and file kept in step, and uploads the file twice. Great, direct upload with presigned URL: faster and cheaper, no challenges listed.">
+    <div class="k-red"><b>🔴 Bad: single server</b><div class="star">Bytes on the File Service's disk</div><div class="chk">✅ Fine for a small app</div><div class="chk">⚠️ Issue 1: storage grows with file count → more disks or servers</div><div class="chk">⚠️ Issue 2: server dies → access to <b>all</b> files lost</div><div class="chk">Fix: blob storage solves both</div></div>
+    <div class="k-amber"><b>🟠 Good: backend → blob storage</b><div class="star">Server forwards to S3 / GCS</div><div class="chk">✅ Practically unlimited files</div><div class="chk">✅ Survives a server outage</div><div class="chk">✅ Lifecycle policies (auto-delete old files), versioning</div><div class="chk">⚠️ Issue 1: more complex (blob integration)</div><div class="chk">⚠️ Issue 2: file without metadata, or metadata without file → save one only after the other succeeds</div><div class="chk">⚠️ Issue 3: uploaded <b>twice</b> (client → backend → blob)</div></div>
+    <div class="k-green"><b>🟢 Great: direct to blob</b><div class="star">Presigned URL, client PUTs to S3</div><div class="chk">✅ Faster and cheaper</div><div class="chk">✅ URL allows one <b>specific location</b> only</div><div class="chk">✅ Status flips "uploading" → "uploaded" via S3 Notifications</div><div class="chk">No challenges listed</div></div>
+  </div>
+  <p class="figcap">🖼️ Upload: each step removes the last option's main issue.</p>
+  <p class="ana">🎫 A presigned URL is a valet parking ticket for one spot: it lets you park in bay B7, nowhere else, and only for a while.</p>
+  <div class="info"><b>ℹ️ Note: this is the Handling Large Blobs pattern</b> Bypass app servers for data transfer, signed URLs for security, chunked uploads for reliability. It appears in many systems that move big files. Full pattern: <a href="#sd-blob-direct">Handling Large Blobs ②</a>.</div>
+
+  <h4>⬇️ 2) Download a file from any device</h4>
+  <div class="vflow" role="img" aria-label="Good download: the downloader asks the File Service for a presigned URL; the File Service reads the metadata DB and returns the URL; the downloader then fetches the file directly from S3.">
+    <div class="bx c-cli"><i class="n">1</i>📱 Downloader: <code>GET /files/{fileId}/presigned-url</code></div><div class="ar"><span>File Service checks metadata DB</span></div>
+    <div class="bx c-svc">🖥️ File Service → <b>PresignedUrl</b></div><div class="ar"><span><i class="n">2</i> download with the URL</span></div>
+    <div class="bx c-data">🪣 S3 sends the bytes directly<small>one region only</small></div>
+  </div>
+  <p class="figcap">🖼️ 🟠 Good: direct from blob storage, with time-limited access to one location.</p>
+  <div class="vflow" role="img" aria-label="Great download: the downloader gets a CDN signed URL from the File Service and fetches from the nearest CDN edge; on a cache miss the CDN pulls the file from S3.">
+    <div class="bx c-cli">📱 Downloader</div><div class="ar"><span>gets <b>CDN signed URL</b> from File Service</span></div>
+    <div class="bx c-ok">🌍 Nearest CDN edge<small>cache hit → serve now</small></div><div class="ar"><span>cache miss only</span></div>
+    <div class="bx c-data">🪣 S3 (origin)</div>
+  </div>
+  <p class="figcap">🖼️ 🟢 Great: files come from a server near the user.</p>
+  <div class="grid3" role="img" aria-label="Download options compared. Bad, through the file server: the file travels twice, slow and expensive. Good, direct from blob storage with a presigned URL: nearly optimal, but slow for users far from the one storage region. Great, from a CDN with a signed URL: lowest latency, but CDNs are expensive, so cache strategically with Cache-Control headers and invalidation.">
+    <div class="k-red"><b>🔴 Bad: through file server</b><div class="star">Blob → backend → client</div><div class="chk">⚠️ File transferred <b>twice</b></div><div class="chk">⚠️ Slow and expensive</div><div class="chk">Fix: download direct, like upload</div></div>
+    <div class="k-amber"><b>🟠 Good: from blob storage</b><div class="star">Presigned URL, specific location, limited time</div><div class="chk">✅ Nearly optimal</div><div class="chk">⚠️ Slow for geographically spread users: blob storage lives in <b>one region</b></div><div class="chk">Fix: CDN</div></div>
+    <div class="k-green"><b>🟢 Great: from CDN</b><div class="star">Global servers cache files near users</div><div class="chk">✅ Lower latency</div><div class="chk">✅ CDN signed URLs work like S3 presigned URLs</div><div class="chk">⚠️ CDNs are <b>expensive</b></div><div class="chk">Mitigate: <code>Cache-Control</code> sets how long files stay cached; <b>invalidation</b> removes updated / deleted files</div></div>
+  </div>
+  <p class="figcap">🖼️ Download: same ladder as upload, plus a CDN on top.</p>
+  <div class="rem"><b>✅ Remember</b> Cache strategically: only <b>frequently accessed</b> files stay cached, so you don't pay to cache rarely used ones. Is a CDN even needed? See the Live Insights on card ⑤.</div>
+  <p class="ana">🍦 A CDN is an ice-cream van parked in every neighbourhood: you don't drive to the factory, but each van costs money, so only stock the popular flavours.</p>
+  <p class="bridge">🔚 Bytes move fast and safely now. Next: sharing, syncing, and the whole high-level design.</p>
+</section>
+
+<section class="card" id="sd-dbx-share" data-topic="Designs" data-course="hi-sd" data-lesson="review-dropbox">
+  <h2 class="cap"><b>📦 Review: Dropbox ③: Sharing · Sync · Tying It Together</b></h2>
+  <p class="hook">Sharing tests your <b>data modelling</b> ("which files are shared with me?" must be fast). Sync tests <b>real-time updates</b>: push vs poll, and what happens when a connection drops (<a href="#sd-rt-problem">Real-time Updates</a>).</p>
+  <p class="tldr">💡 Sharing: a separate <b>SharedFiles</b> table (userId → fileId), so "shared with me" is one query and nothing needs syncing. Sync: a client <b>sync agent</b> watches the local folder and uploads changes (<b>last write wins</b>); for remote changes, a <b>WebSocket/SSE push</b> plus <b>periodic polling</b> as a safety net. 📮 Push is the doorbell; polling is checking the letterbox every few minutes in case the bell didn't ring. Explained below 👇</p>
+
+  <h4>🤝 3) Share a file with other users</h4>
+  <p class="bridge">Like Google Drive: type the email of the person to share with. Assume users are already authenticated. The main interview point: make sharing <b>fast and efficient</b>.</p>
+  <h5>🔴 Bad: a sharelist inside the metadata</h5>
+<pre>{
+  "id": "123",
+  "name": "file.txt",
+  "size": 1000,
+  "mimeType": "text/plain",
+  "uploadedBy": "user1",
+  "sharelist": ["user2", "user3"]
+}</pre>
+  <p class="bridge">Share = add the user to the list. Download = check the requester is in the list.</p>
+  <h5>🟠 Good: also cache the reverse mapping</h5>
+<pre>"user1": ["fileId1", "fileId2"]</pre>
+  <p class="bridge">Key = user, value = list of fileIds. On site open, look up the userId in a <code>sharedFiles</code> cache.</p>
+  <h5>🟢 Great: a separate SharedFiles table</h5>
+  <table class="cidr-t ver-t wrap">
+    <thead><tr><th>userId</th><th>fileId</th></tr></thead>
+    <tbody>
+      <tr><td>user1</td><td>fileId1</td></tr>
+      <tr><td>user1</td><td>fileId2</td></tr>
+      <tr><td>user2</td><td>fileId3</td></tr>
+    </tbody>
+  </table>
+  <p class="figcap">🖼️ Fully normalised. On site open: query all rows for your userId. The sharelist is gone from metadata.</p>
+  <div class="grid3" role="img" aria-label="Sharing options compared. Bad, sharelist in metadata: own files are easy with an index on uploadedBy, but files shared with a user need a scan of every file. Good, sharelist plus a cached user to files mapping: fast lookup, but the two must be kept in step, so keep them in the same database and update both in one transaction. Great, separate SharedFiles table: nothing to sync; DynamoDB partition key userId, sort key fileId, or a SQL composite primary key; slightly slower than a key-value lookup but worth it.">
+    <div class="k-red"><b>🔴 Bad: sharelist in metadata</b><div class="star">List of users on each file</div><div class="chk">✅ "My files" is easy: index on <code>uploadedBy</code></div><div class="chk">⚠️ "Shared <b>with</b> me" is slow: scan <b>every</b> file's sharelist</div></div>
+    <div class="k-amber"><b>🟠 Good: + sharedFiles cache</b><div class="star">Inverse map: user → fileIds</div><div class="chk">✅ One lookup on site open</div><div class="chk">⚠️ Mapping must stay in step with sharelists</div><div class="chk">Fix: same DB, update both in <b>one transaction</b></div></div>
+    <div class="k-green"><b>🟢 Great: SharedFiles table</b><div class="star">Rows of userId → fileId</div><div class="chk">✅ Nothing to sync</div><div class="chk">🔑 DynamoDB: <b>userId</b> = partition key, <b>fileId</b> = sort key</div><div class="chk">🔑 SQL: <b>composite primary key</b> on both</div><div class="chk">⚠️ Index query slightly slower than a plain key-value lookup; worth it</div></div>
+  </div>
+  <p class="figcap">🖼️ Sharing: the fix is a better data model, not a bigger cache.</p>
+  <p class="ana">🏫 Bad = each book lists who borrowed it, so to find your books the librarian checks every book. Great = a borrowing register: look up your name, see your books.</p>
+
+  <h4>🔄 4) Automatically sync files across devices</h4>
+  <p class="bridge">Every file has a copy on each device (<b>local</b>) and one in the cloud (<b>remote</b>). So sync runs in two directions.</p>
+  <div class="grid2" role="img" aria-label="Two sync directions. Local to remote: a sync agent on the device notices local edits and uploads them. Remote to local: each device learns about changes in the cloud and pulls them down.">
+    <div class="k-blue"><b>⬆️ Local → Remote</b><div class="star">My edit goes up to the cloud</div><div class="chk">Remote is the <b>source of truth</b></div><div class="chk">Must become consistent quickly so other devices know to pull</div></div>
+    <div class="k-purple"><b>⬇️ Remote → Local</b><div class="star">Someone else's edit comes down to me</div><div class="chk">Each client must learn when remote changes</div><div class="chk">Then pull the changes</div></div>
+  </div>
+  <p class="figcap">🖼️ Two directions, two different problems.</p>
+
+  <h5>⬆️ Local → Remote: the sync agent</h5>
+  <div class="vflow" role="img" aria-label="Local to remote sync agent in four steps: one, watch the local Dropbox folder with operating system file events; two, queue the changed file for upload; three, send it through the upload API with updated metadata; four, resolve conflicts with last write wins.">
+    <div class="bx c-cli"><i class="n">1</i>👀 Watch the local Dropbox folder<small>OS events: FileSystemWatcher (Windows), FSEvents (macOS)</small></div><div class="ar"><span>a file changed</span></div>
+    <div class="bx"><i class="n">2</i>📥 Queue the modified file for upload</div><div class="ar"><span>next in queue</span></div>
+    <div class="bx c-svc"><i class="n">3</i>⬆️ Send via the upload API + updated metadata</div><div class="ar"><span>two edits clash?</span></div>
+    <div class="bx c-ok"><i class="n">4</i>🏁 <b>Last write wins</b>: the most recent edit is saved</div>
+  </div>
+  <p class="figcap">🖼️ The client-side sync agent.</p>
+  <div class="info"><b>ℹ️ Note: with versioning you wouldn't overwrite</b> Versioning is out of scope. But normally you'd never overwrite the only copy: add a new file (or at least the new chunks) and update a version number and pointer in the metadata.</div>
+
+  <h5>⬇️ Remote → Local: poll, push, or both</h5>
+  <div class="grid2" role="img" aria-label="Remote to local options. Polling: the client asks every so often for changes since its last sync; simple, but slow to notice changes and wastes bandwidth when nothing changed. WebSocket or SSE: the server keeps a connection open and pushes notifications; real time, but more complex.">
+    <div class="k-amber"><b>🔁 Polling</b><div class="star">"Anything changed since my last sync?"</div><div class="chk">Server checks DB for watched files with <code>updatedAt</code> newer than last sync</div><div class="chk">✅ Simple</div><div class="chk">⚠️ Slow to detect changes</div><div class="chk">⚠️ Wastes bandwidth when nothing changed</div></div>
+    <div class="k-blue"><b>📡 WebSocket / SSE</b><div class="star">Server pushes on change</div><div class="chk">Open connection per client</div><div class="chk">✅ Real-time</div><div class="chk">⚠️ More complex</div></div>
+  </div>
+  <p class="figcap">🖼️ 📖 <b>SSE</b> = Server-Sent Events, a one-way server → client stream over HTTP. See <a href="#sd-rt-websockets">WebSockets</a>.</p>
+  <p class="bridge">Dropbox uses a <b>hybrid</b>. Each client keeps <b>one</b> WebSocket/SSE connection per device or session (not one per file). The server pushes changes for <b>all</b> files the user can access.</p>
+  <div class="vflow" role="img" aria-label="Hybrid sync. A device's sync agent uploads changes to the File Service and S3. The File Service pushes change events over one WebSocket per device to other clients. Every few minutes clients also poll GET files changes since timestamp to catch anything missed.">
+    <div class="bx c-cli">💻 Device A: sync agent spots a local edit</div><div class="ar"><span>upload path</span></div>
+    <div class="bx c-svc">🖥️ File Service + 🪣 S3 updated</div><div class="ar"><span>⚡ push over 1 WebSocket per device</span></div>
+    <div class="bx c-ok">📱 Device B gets the change <b>near-instantly</b></div><div class="ar"><span>🛟 every few minutes: <code>GET /files/changes?since=</code></span></div>
+    <div class="bx c-q">🧹 Polling catches anything the push missed</div>
+  </div>
+  <p class="figcap">🖼️ The lesson's "Sync" diagram: push for speed, poll for safety.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚡ Active notification</b>Server pushes change events in real time → near-instant sync.</li>
+    <li><b class="hd">🛟 Periodic polling as a safety net</b>Connections drop and messages get missed. Polling every few minutes catches the misses → <b>eventual consistency</b> even after interruptions. 📖 Eventual consistency = every device ends up the same, just maybe not instantly.</li>
+  </ul>
+  <div class="rem"><b>🎤 Say it</b> "I'd push changes over one WebSocket per device for real-time sync, and also poll the changes endpoint every few minutes, so a dropped connection never loses a change."</div>
+
+  <h4>🧩 Tying it all together</h4>
+  <p class="bridge">This simple design now meets every functional requirement.</p>
+  <svg role="img" aria-label="High-level design. Uploader and downloader clients call the load balancer and API gateway, which routes to the File Service, which reads and writes the File Metadata DB. Clients upload straight to S3 with presigned URLs. Clients download from the CDN with signed URLs, and the CDN pulls from S3 on a cache miss. S3 notifies the File Service when an upload finishes." viewBox="0 0 340 320" width="100%" style="max-width:380px;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg"><defs><marker id="sd-dbx-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <rect x="90" y="8" width="160" height="38" rx="8" fill="var(--gray-bg)" stroke="var(--gray-fg)" stroke-width="1.5"/><text x="170" y="31" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">📱 Uploader / Downloader</text>
+    <rect x="8" y="100" width="150" height="38" rx="8" fill="var(--blue-bg)" stroke="var(--blue-fg)" stroke-width="1.5"/><text x="83" y="123" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🚪 LB &amp; API Gateway</text>
+    <rect x="8" y="180" width="150" height="38" rx="8" fill="var(--blue-bg)" stroke="var(--blue-fg)" stroke-width="1.5"/><text x="83" y="203" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🖥️ File Service</text>
+    <rect x="8" y="264" width="150" height="38" rx="8" fill="var(--green-bg)" stroke="var(--green-fg)" stroke-width="1.5"/><text x="83" y="287" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🗃️ File Metadata DB</text>
+    <rect x="182" y="130" width="104" height="38" rx="8" fill="var(--green-bg)" stroke="var(--green-fg)" stroke-width="1.5"/><text x="234" y="153" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🌍 CDN</text>
+    <rect x="182" y="264" width="150" height="38" rx="8" fill="var(--green-bg)" stroke="var(--green-fg)" stroke-width="1.5"/><text x="257" y="287" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🪣 S3</text>
+    <line x1="120" y1="46" x2="90" y2="100" stroke="currentColor" stroke-width="1.2" marker-end="url(#sd-dbx-ah)"/><text x="96" y="76" text-anchor="end" font-size="12" fill="currentColor" opacity="0.85">API calls</text>
+    <line x1="83" y1="138" x2="83" y2="180" stroke="currentColor" stroke-width="1.2" marker-end="url(#sd-dbx-ah)"/>
+    <line x1="83" y1="218" x2="83" y2="264" stroke="currentColor" stroke-width="1.2" marker-end="url(#sd-dbx-ah)"/><text x="90" y="246" font-size="12" fill="currentColor" opacity="0.85">metadata</text>
+    <line x1="200" y1="46" x2="225" y2="130" stroke="currentColor" stroke-width="1.2" marker-end="url(#sd-dbx-ah)"/><text x="218" y="84" font-size="12" fill="currentColor" opacity="0.85">⬇️ get</text>
+    <line x1="234" y1="168" x2="234" y2="264" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#sd-dbx-ah)"/><text x="240" y="224" font-size="12" fill="currentColor" opacity="0.85">miss</text>
+    <path d="M250,30 C338,45 338,220 312,264" fill="none" stroke="var(--red-fg)" stroke-width="2.2" marker-end="url(#sd-dbx-ah)"/><text x="336" y="112" text-anchor="end" font-size="12" fill="currentColor" font-weight="700">⬆️ PUT</text>
+    <line x1="182" y1="276" x2="158" y2="214" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#sd-dbx-ah)"/><text x="166" y="246" font-size="12" fill="currentColor" opacity="0.85">notify</text>
+  </svg>
+  <p class="figcap">🖼️ The high-level design. Red = bytes going up with a presigned URL. Dashed = CDN pulls from S3 on a miss, and S3 notifies the File Service.</p>
+  <table class="cidr-t ver-t wrap">
+    <thead><tr><th>Component</th><th>Job</th></tr></thead>
+    <tbody>
+      <tr><td><b>📱 Uploader</b></td><td>Web, mobile or desktop client that uploads. Also spots local changes and pushes them to remote.</td></tr>
+      <tr><td><b>📱 Downloader</b></td><td>Client that downloads; can be the same client, split out for clarity. Also spots remote changes and pulls them.</td></tr>
+      <tr><td><b>🚪 LB &amp; API Gateway</b></td><td>Routing, SSL termination, rate limiting, request validation.</td></tr>
+      <tr><td><b>🖥️ File Service</b></td><td>Reads/writes metadata; makes presigned URLs with the S3 SDK. <b>Never handles bytes</b>: it's the <b>control plane</b>.</td></tr>
+      <tr><td><b>🗃️ File Metadata DB</b></td><td>Name, size, MIME type, uploader. Also the shared-files table, used to enforce permissions on download.</td></tr>
+      <tr><td><b>🪣 S3</b></td><td>Where files actually live. Uploaded to directly via presigned URLs.</td></tr>
+      <tr><td><b>🌍 CDN</b> <span class="aws">☁️ CloudFront</span></td><td>Caches files near users. Downloads use a <b>CDN signed URL</b> (not an S3 presigned URL). First request = miss → fetch from S3; then hits are served from the edge.</td></tr>
+    </tbody>
+  </table>
+  <div class="rem"><b>✅ Remember</b> Making a presigned URL is <b>purely local</b>: the File Service signs a URL with its AWS credentials. <b>No call to S3.</b></div>
+  <p class="bridge">🔚 Every functional requirement works. Next: the biggest deep dive, 50 GB files.</p>
+</section>
+
+<section class="card" id="sd-dbx-deep1" data-topic="Designs" data-course="hi-sd" data-lesson="review-dropbox">
+  <h2 class="cap"><b>📦 Review: Dropbox ④: Deep Dive · Supporting Large Files</b></h2>
+  <p class="hook">This is "the meat of the problem": where the most interview time goes. A senior candidate should move fast through card ② and spend time here. Background: <a href="#sd-blob-chunked">Handling Large Blobs ③</a>.</p>
+  <p class="tldr">💡 One 50 GB POST fails: <b>timeouts</b>, <b>payload limits</b> (API Gateway: <b>10 MB</b>), <b>network drops</b>, no <b>progress</b>. So the <b>client</b> splits the file into <b>5-10 MB chunks</b>, <b>fingerprints</b> each, and uploads them with <b>S3 multipart upload</b>. Chunk status lives in the metadata; the server checks it with <b>ListParts</b> ("trust but verify"). 🧩 Like moving house in many small boxes: if one box falls, you carry only that box again. Explained below 👇</p>
+
+  <h4>🧑‍💻 Start from the user's experience</h4>
+  <div class="grid2" role="img" aria-label="Two user needs for large files: a progress indicator so users know it is working and how long it will take; resumable uploads so after a lost connection or closed browser they continue instead of re-uploading, say, 49 gigabytes.">
+    <div class="k-blue"><b>📊 Progress indicator</b><div class="star">"Is it working? How long left?"</div></div>
+    <div class="k-green"><b>⏯️ Resumable uploads</b><div class="star">Pause / resume</div><div class="chk">Lost connection or closed the browser?</div><div class="chk">Pick up where you left off, not re-send 49 GB</div></div>
+  </div>
+  <p class="figcap">🖼️ Two insights that shape the whole deep dive.</p>
+
+  <h4>🚫 Why one big POST fails</h4>
+  <div class="flow" role="img" aria-label="Upload time math: 50 gigabytes times 8 bits per byte divided by 100 megabits per second equals 4000 seconds, which is 1.11 hours with no server response."><span>50 GB × 8 bits/byte</span><i>÷</i><span>100 Mbps</span><i>=</i><span>4000 s</span><i>=</i><span>⏰ 1.11 hours</span></div>
+  <p class="figcap">🖼️ 4000 / 60 / 60 = 1.11 hours of waiting with no response.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: timeouts</b>Servers and clients time out. A single 50 GB POST easily blows past them.</li>
+    <li><b class="hd">⚠️ Issue 2: browser and server limits</b>Usually impossible anyway: payload size is capped. Apache/NGINX can be configured higher, but managed services have hard limits that can't be raised: <b>10 MB</b> for Amazon API Gateway (used in this design).</li>
+    <li><b class="hd">⚠️ Issue 3: network interruptions</b>Big files are more exposed. A drop means restarting from scratch.</li>
+    <li><b class="hd">⚠️ Issue 4: user experience</b>The user is blind to progress.</li>
+  </ul>
+
+  <h4>🧩 The fix: chunking</h4>
+  <p class="bridge">Split the file into smaller pieces. Upload them one at a time, or in parallel, depending on bandwidth. Typical chunk size <b>5-10 MB</b>, adjusted to network conditions and file size.</p>
+  <div class="flow" role="img" aria-label="Chunking on the client: a 50 gigabyte file is split into 5 to 10 megabyte chunks, which are uploaded one by one or in parallel, and a progress bar updates as each chunk succeeds."><span class="c-cli">📄 50 GB file</span><i>→</i><span>✂️ chunk 1</span><span>✂️ chunk 2</span><span>…</span><span>✂️ chunk N</span><i>→</i><span>⬆️ upload each</span><i>→</i><span>📊 bar +1 per success</span></div>
+  <p class="figcap">🖼️ Progress is now easy: track each chunk, instead of staring at a spinner for an hour.</p>
+  <div class="warn"><b>⚠️ Chunk on the CLIENT</b> A common mistake is chunking on the server. That defeats the purpose: the whole file has already been uploaded by then.</div>
+
+  <h5>⏯️ Resumable: save chunk state in FileMetadata</h5>
+<pre>{
+  "id": "123",
+  "name": "file.txt",
+  "size": 1000,
+  "mimeType": "text/plain",
+  "uploadedBy": "user1",
+  "status": "uploading",
+  "chunks": [
+    { "id": "chunk1", "status": "uploaded" },
+    { "id": "chunk2", "status": "uploading" },
+    { "id": "chunk3", "status": "not-uploaded" }
+  ]
+}</pre>
+  <p class="bridge">On resume, read <code>chunks</code> and upload only the missing ones. No restart from scratch.</p>
+  <h5>🔍 How do we keep <code>chunks</code> honest?</h5>
+<pre>PATCH /files/{fileId}/chunks
+Request:
+{
+  chunks: [
+    { id: "chunk1", status: "uploaded" }
+  ]
+}</pre>
+  <div class="grid2" role="img" aria-label="Keeping chunk status in sync. Good: the client uploads chunks to S3 and then PATCHes the backend with chunk statuses; simple, but it trusts the client, which could mark chunks uploaded without uploading them. Great: each chunk gets an ETag; the client sends it in the PATCH and the backend verifies with S3 ListParts before marking the chunk uploaded.">
+    <div class="k-amber"><b>🟠 Good: client PATCH</b><div class="star">Client uploads to S3, then reports</div><div class="chk">✅ Immediate progress updates</div><div class="chk">⚠️ <b>Trusts the client</b>: a malicious user could mark chunks uploaded without uploading</div><div class="chk">Impact limited to their own file, but leaves an inconsistent, hard-to-debug state</div><div class="chk">Fix: verify on the server</div></div>
+    <div class="k-green"><b>🟢 Great: server-side verification</b><div class="star">"Trust but verify"</div><div class="chk">Each chunk gets an <b>ETag</b> on upload</div><div class="chk">Client puts the ETag in the PATCH</div><div class="chk">Backend checks with S3 <code>ListParts</code> (many chunks in one call)</div><div class="chk">Only verified chunks become "uploaded"</div></div>
+  </div>
+  <p class="figcap">🖼️ Accept client updates for quick feedback; verify server-side before marking the file uploaded. 📖 <b>ETag</b> = an ID S3 returns for each stored part.</p>
+
+  <h4>🫆 Identifying files and chunks: fingerprints</h4>
+  <p class="bridge">On resume, the client asks: 1️⃣ have I uploaded this file before? 2️⃣ which chunks are done? The <b>file name</b> can't answer that: different users (or the same one) can upload files with the same name. Use an ID made from the <b>content</b>: a <b>fingerprint</b>.</p>
+  <div class="grid2" role="img" aria-label="fileId versus fingerprint. fileId is a unique ID such as a UUID for each file record. The fingerprint is a hash such as SHA-256 of the content; two users uploading the same file get the same fingerprint; it is used for deduplication and resuming.">
+    <div class="k-blue"><b>🆔 fileId</b><div class="star">Identifies the file <b>record</b></div><div class="chk">Unique ID, e.g. a UUID</div><div class="chk">Two uploads = two records</div></div>
+    <div class="k-purple"><b>🫆 Fingerprint</b><div class="star">Identifies the <b>content</b></div><div class="chk">Hash of the bytes, often <b>SHA-256</b></div><div class="chk">Same file from two users = same fingerprint</div><div class="chk">Used for <b>dedup</b> ("seen before?") and <b>resume</b></div></div>
+  </div>
+  <p class="figcap">🖼️ Keep both: fingerprint is a separate field. Fingerprint the <b>whole file</b> and <b>each chunk</b>; chunk fingerprints pinpoint which parts were already sent.</p>
+  <p class="ana">🧬 Fingerprint = a person's DNA (same content, same DNA). fileId = their Aadhaar number (unique per record, even for twins).</p>
+
+  <h4>🛤️ The end-to-end large upload flow</h4>
+  <div class="vflow" role="img" aria-label="Large upload in five steps. One: the client chunks the file into 5 to 10 megabyte pieces and fingerprints each chunk and the whole file. Two: it asks whether that fingerprint already exists for this user; if uploading, it resumes using chunk statuses. Three: otherwise it starts a multipart upload; the backend calls CreateMultipartUpload, gets an uploadId, makes one presigned URL per part, saves metadata as uploading. Four: the client uploads each chunk with its own URL and PATCHes status plus ETag; the backend verifies with ListParts. Five: when all chunks are uploaded the backend calls CompleteMultipartUpload; after S3 confirms assembly the file is marked uploaded.">
+    <div class="bx c-cli"><i class="n">1</i>✂️ Client chunks into 5-10 MB, fingerprints <b>each chunk</b> + the <b>whole file</b></div><div class="ar"><span>"seen this fingerprint?"</span></div>
+    <div class="bx c-q"><i class="n">2</i>🔎 Exists for this user with status "uploading"? → fetch chunk statuses, <b>resume</b></div><div class="ar"><span>if not: start new</span></div>
+    <div class="bx c-svc"><i class="n">3</i>🖥️ Backend: S3 <code>CreateMultipartUpload</code> → <b>uploadId</b>; one presigned URL <b>per part</b>; metadata = "uploading"</div><div class="ar"><span>returns uploadId + URLs</span></div>
+    <div class="bx c-data"><i class="n">4</i>⬆️ Client PUTs each chunk (URL carries uploadId + partNumber), then PATCHes status + <b>ETag</b>; backend checks <code>ListParts</code></div><div class="ar"><span>all chunks "uploaded"</span></div>
+    <div class="bx c-ok"><i class="n">5</i>🧷 Backend: <code>CompleteMultipartUpload</code> (part numbers + ETags) → S3 assembles one object → file = "uploaded"</div>
+  </div>
+  <p class="figcap">🖼️ The whole time, the client tracks progress and updates the UI (how far, how long left). The file is "uploaded" only after S3 confirms assembly.</p>
+  <div class="vflow" role="img" aria-label="Who talks to whom for large files. The client with its chunker and fingerprinting talks to the File Service to start the multipart upload, get presigned URLs per part and PATCH chunk status and ETags. The File Service stores status and chunks in the File Metadata DB and calls S3 for CreateMultipartUpload, ListParts and CompleteMultipartUpload. The client PUTs each part straight to S3.">
+    <div class="bx c-cli">📱 Client<small>chunker + fingerprinting</small></div><div class="ar"><span>initiate · get URLs per part · PATCH status + ETag</span></div>
+    <div class="bx c-svc">🖥️ File Service<small>writes status + chunks to 🗃️ Metadata DB</small></div><div class="ar"><span>CreateMultipartUpload · ListParts · CompleteMultipartUpload</span></div>
+    <div class="bx c-data">🪣 S3<small>also receives each part's PUT <b>straight from the client</b></small></div>
+  </div>
+  <p class="figcap">🖼️ The lesson's "How can you support large files?" diagram. Control calls go through the File Service; bytes never do.</p>
+
+  <div class="info"><b>ℹ️ Note: this is S3 Multipart Upload</b> Nothing novel: S3 multipart does exactly this, and AWS even has a JavaScript SDK that chunks and uploads for you. Event notifications fire only when the <b>whole</b> upload completes (parts assembled), <b>not per part</b>. For per-part progress, use <code>ListParts</code> (returns the uploaded parts + ETags of an in-progress upload).</div>
+  <div class="rem"><b>🎤 Say it</b> "In practice I'd use S3 Multipart Upload, but let me walk through how it works: client-side chunks, a presigned URL per part, ETags verified with ListParts, then CompleteMultipartUpload." You can't get away with just naming it; still, mentioning it shows hands-on experience.</div>
+  <div class="info"><b>🧠 Live Insight: no per-chunk S3 notifications</b> An older course-team answer described "S3 notifications tell the backend when each chunk is done", with each chunk at "its own S3 key". The updated lesson (Feb 2026) is right: for multipart uploads, S3 fires an event only when the whole object is assembled. All parts share <b>one object key + uploadId</b> and differ by <b>partNumber</b>. Track per-part progress with <code>ListParts</code>.</div>
+  <div class="info"><b>➕ SDE2/SDE3 extra: S3 multipart limits</b> Parts are 5 MB to 5 GB (the last part may be smaller), at most <b>10,000 parts</b> per upload, objects up to 5 TB. Quick check: 50 GB ÷ 5 MB ≈ 10,000 parts, right at the cap. So for 50 GB files lean to the bigger end, e.g. 10 MB → about 5,000 parts.</div>
+  <div class="info"><b>ℹ️ Note: chunked upload ≠ chunked download</b> After <code>CompleteMultipartUpload</code> it's one normal object. Download it with one presigned URL (or CDN signed URL). For very large files, S3 and HTTP support <b>Range requests</b>: fetch byte ranges in parallel, or resume a broken download. No need to know the original chunk boundaries.</div>
+  <p class="bridge">🔚 50 GB files now upload reliably with progress and resume. Next: making it fast, keeping it secure, and the final design.</p>
+</section>
+
+<section class="card" id="sd-dbx-deep2" data-topic="Designs" data-course="hi-sd" data-lesson="review-dropbox">
+  <h2 class="cap"><b>📦 Review: Dropbox ⑤: Speed · Security · Final Design · Levels</b></h2>
+  <p class="hook">The last two non-functional requirements: <b>fast</b> and <b>secure</b>. Two classic traps live here: fixed-size chunks that ruin delta sync, and download links that leak.</p>
+  <p class="tldr">💡 Fast: <b>CDN</b> for downloads, <b>parallel + adaptive chunks</b> for uploads, <b>delta sync</b> (only changed chunks) with <b>content-defined chunking</b>, and client-side <b>compression</b> when it pays off. Secure: <b>HTTPS</b> in transit, <b>S3 encryption</b> at rest, <b>share table</b> as access control, and <b>short-lived signed URLs</b>. 🚚 Send only the boxes you repacked, squeeze the soft stuff, and lock the van. Explained below 👇</p>
+
+  <h4>⚡ Deep Dive 2: as fast as possible</h4>
+  <div class="grid3" role="img" aria-label="Speed by path. Downloads: a CDN caches files near users. Uploads: bandwidth is fixed, but parallel chunks and adaptive chunk sizes use it fully. Sync: send only the changed chunks, called delta sync.">
+    <div class="k-blue"><b>⬇️ Downloads</b><div class="star">CDN near the user</div><div class="chk">Shorter distance, lower latency</div></div>
+    <div class="k-green"><b>⬆️ Uploads</b><div class="star">Chunking again</div><div class="chk">"The pipe is only so big"</div><div class="chk"><b>Parallel</b> chunks + <b>adaptive</b> sizes use all of it</div></div>
+    <div class="k-purple"><b>🔄 Sync</b><div class="star">Delta sync</div><div class="chk">On change, sync only the <b>changed chunks</b>, not the whole file</div></div>
+  </div>
+  <p class="figcap">🖼️ Chunking helps upload <b>and</b> sync.</p>
+
+  <h5>✂️ The fixed-size chunk trap</h5>
+  <div class="grid2" role="img" aria-label="Fixed size chunks versus content-defined chunking. Fixed: insert one byte near the start and every later boundary shifts, so every later chunk gets a new fingerprint and delta sync is almost useless. Content-defined: boundaries come from a rolling hash of the content, so a small edit changes only the chunks around it.">
+    <div class="k-red"><b>🔴 Fixed size (every 5 MB)</b><div class="star">Insert 1 byte near the start…</div><div class="chk">Every later boundary <b>shifts</b></div><div class="chk">Every chunk after the edit gets a <b>new fingerprint</b></div><div class="chk">Delta sync becomes nearly useless</div></div>
+    <div class="k-green"><b>🟢 Content-Defined Chunking (CDC)</b><div class="star">Boundaries chosen by the content</div><div class="chk">A <b>rolling hash</b> (e.g. Rabin fingerprinting) picks cut points</div><div class="chk">A small edit changes only nearby chunks</div><div class="chk">How Dropbox-like systems really get efficient delta sync</div></div>
+  </div>
+  <div class="flow" role="img" aria-label="Insert one byte in chunk A. Fixed chunks: A, B, C and D all change. Content-defined chunks: only A changes; B, C, D stay the same."><span>✏️ +1 byte in A</span><i>→</i><span class="c-bad">fixed: A B C D all new 🔴</span><span class="c-ok">CDC: only A new 🟢</span></div>
+  <p class="figcap">🖼️ Same edit, very different upload size.</p>
+  <div class="info"><b>🧠 Live Insight: two kinds of "fingerprint"</b> Rabin fingerprinting here is a <b>rolling hash</b> used to find chunk <b>boundaries</b>. That's a different job from the SHA-256 fingerprint in card ④, which <b>identifies</b> a file or chunk. Don't mix them up.</div>
+  <p class="ana">📖 Fixed chunks = cutting a book every 100 letters: add one word on page 1 and every page break moves. CDC = cutting at chapter ends: add a word, only that chapter changes.</p>
+
+  <h5>🗜️ Compression</h5>
+  <p class="bridge">Fewer bytes = faster upload <b>and</b> download. We upload straight to S3, so compression is fully <b>client-side</b>: compress before upload, store compressed as-is in S3, the client decompresses after download. The backend stays out of the data path.</p>
+  <div class="grid2" role="img" aria-label="When compression is worth it. Media like images and video compress very little, a PNG may shrink only a few percent, so it is not worth it. Text compresses a lot, a 5 gigabyte text file could become 1 gigabyte or less, so it is often worth it depending on the network.">
+    <div class="k-red"><b>🖼️ Media (images, video)</b><div class="star">Not worth it</div><div class="chk">Ratio is very low</div><div class="chk">A .png may shrink only a few percent</div></div>
+    <div class="k-green"><b>📝 Text</b><div class="star">Often worth it</div><div class="chk">Much higher ratio</div><div class="chk">5 GB text file → 1 GB or less</div></div>
+  </div>
+  <p class="figcap">🖼️ Compress only when the bytes saved beat the compress + decompress time. Client logic decides by <b>file type</b>, <b>size</b> and <b>network conditions</b>.</p>
+  <table class="cidr-t ver-t wrap">
+    <thead><tr><th>Algorithm</th><th>Why pick it</th></tr></thead>
+    <tbody>
+      <tr><td><b>Gzip</b></td><td>Most widely used, supported everywhere.</td></tr>
+      <tr><td><b>Brotli</b></td><td>Generally better ratios than Gzip, especially for text. Supported by all modern browsers (Chrome, Firefox, Edge, Safari).</td></tr>
+      <tr><td><b>Zstandard (zstd)</b></td><td>Great speed/ratio balance. Much faster than Gzip at similar ratios; tunable. A strong pick for Dropbox's client-side compression, but it depends on use case and client support.</td></tr>
+    </tbody>
+  </table>
+  <div class="flow" role="img" aria-label="Order of operations: compress first, then encrypt, then upload. Encrypted data looks random and barely compresses."><span>📄 file</span><i>→</i><span class="c-ok">🗜️ compress</span><i>→</i><span>🔐 encrypt</span><i>→</i><span>⬆️ upload</span></div>
+  <p class="figcap">🖼️ Always <b>compress before encrypting</b>. Encryption adds randomness, which makes data hard to compress.</p>
+  <p class="ana">🧳 Vacuum-pack the clothes first, then lock the suitcase. Locked first, you can't squeeze anything.</p>
+
+  <h4>🔐 Deep Dive 3: file security</h4>
+  <div class="grid3" role="img" aria-label="Three layers of file security. In transit: HTTPS between client and server. At rest: S3 encryption with a unique key stored separately from the file, so a stolen file is useless. Access control: the share list or share table decides who gets download links.">
+    <div class="k-blue"><b>🚚 In transit</b><div class="star">HTTPS</div><div class="chk">Client ↔ server</div><div class="chk">Standard, every modern browser: a no-brainer</div></div>
+    <div class="k-green"><b>🗄️ At rest</b><div class="star">S3 encryption on upload</div><div class="chk">Unique key, stored <b>separately</b> from the file</div><div class="chk">Stolen file is useless without the key</div></div>
+    <div class="k-purple"><b>🚪 Access control</b><div class="star">Share list / share table = basic ACL</div><div class="chk">Download links go only to authorised users</div></div>
+  </div>
+  <p class="figcap">🖼️ 📖 <b>ACL</b> = access control list: who may touch what.</p>
+  <div class="warn"><b>⚠️ The leaked link problem</b> An authorised user shares a download link (on purpose or not), e.g. on a public forum or social media. Unauthorised people must not be able to download.</div>
+  <p class="bridge"><b>Fix:</b> send signed URLs with a <b>short expiry</b> (e.g. <b>5 minutes</b>). Works with modern CDNs (CloudFront) and S3.</p>
+  <div class="vflow" role="img" aria-label="Signed URL lifecycle in three steps. Generation: the server signs the URL path, expiry time and maybe an IP restriction; for CloudFront with the provider's private key. Distribution: the authorised user gets the URL and fetches directly from the CDN. Validation: the CDN checks the signature with the matching registered public key and checks expiry and restrictions; valid serves the file, otherwise denies.">
+    <div class="bx c-svc"><i class="n">1</i>✍️ <b>Generation</b>: server signs URL path + expiry (+ maybe IP)<small>CloudFront: signed with the provider's <b>private key</b></small></div><div class="ar"><span>give URL to the authorised user</span></div>
+    <div class="bx c-cli"><i class="n">2</i>📤 <b>Distribution</b>: user fetches directly from the CDN</div><div class="ar"><span>CDN checks the request</span></div>
+    <div class="bx c-data"><i class="n">3</i>🔍 <b>Validation</b>: signature checked with the matching <b>public key</b> (registered with CloudFront) + expiry + restrictions</div><div class="ar"><span>valid and unexpired?</span></div>
+    <div class="bx c-ok">✅ serve · ❌ else deny</div>
+  </div>
+  <p class="figcap">🖼️ Private key signs, public key verifies.</p>
+  <div class="warn"><b>⚠️ Signed URLs are bearer tokens</b> Anyone holding a valid, unexpired URL can download. Short expiry limits exposure but doesn't fully stop sharing. For higher security: <b>IP binding</b>, or require the signed URL <b>plus authentication cookies</b>.</div>
+  <p class="ana">🎬 A signed URL is a movie ticket: whoever holds it gets in, but it's only good for this show.</p>
+
+  <h4>🏁 Final Design</h4>
+  <div class="vflow" role="img" aria-label="Final design. Clients with a sync agent, chunking, fingerprinting and compression talk to the load balancer and API gateway, then the File Service, which stores files, chunks and shares in the File Metadata DB. Clients upload parts straight to S3 with presigned multipart URLs and download through the CDN with signed URLs, backed by S3. Change notifications reach clients by WebSocket push plus polling.">
+    <div class="bx c-cli">📱 Clients<small>sync agent · chunking · fingerprinting · compression</small></div><div class="ar"><span>API calls</span></div>
+    <div class="bx c-svc">🚪 LB &amp; API Gateway → 🖥️ File Service</div><div class="ar"><span>metadata</span></div>
+    <div class="bx c-data">🗃️ File Metadata DB<small>files · chunks · shares</small></div>
+  </div>
+  <div class="grid3" role="img" aria-label="Final design data paths: uploads go straight to S3 with presigned multipart URLs; downloads go through the CDN with signed URLs, backed by S3; changes reach clients by WebSocket push plus polling.">
+    <div class="k-red"><b>⬆️ Upload path</b><div class="chk">Client → 🪣 S3</div><div class="chk">Presigned <b>multipart</b> URLs</div></div>
+    <div class="k-green"><b>⬇️ Download path</b><div class="chk">Client ← 🌍 CDN ← 🪣 S3</div><div class="chk">CDN <b>signed</b> URLs</div></div>
+    <div class="k-blue"><b>🔔 Change path</b><div class="chk">File Service → clients</div><div class="chk">WebSocket push + polling</div></div>
+  </div>
+  <p class="figcap">🖼️ The final design: control plane on top, three data paths below.</p>
+
+  <h4>🎯 What is Expected at Each Level?</h4>
+  <div class="rw" role="img" aria-label="Share of depth by level: mid-level 20 percent, senior 40 percent, staff 60 percent. Breadth is the rest: 80, 60 and 40 percent.">
+    <span>🧑‍💻 Mid (E4)</span><span class="t w"><i style="width:20%"></i></span><b>20% depth</b>
+    <span>🧑‍🔧 Senior (E5)</span><span class="t w"><i style="width:40%"></i></span><b>40% depth</b>
+    <span>🧑‍🏫 Staff+</span><span class="t w"><i style="width:60%"></i></span><b>60% depth</b>
+  </div>
+  <p class="figcap">🖼️ Breadth is the rest: 80% → 60% → 40%.</p>
+  <div class="tscroll"><table class="cidr-t ver-t wrap">
+    <thead><tr><th>Level</th><th>What they look for</th><th>Bar for Dropbox</th></tr></thead>
+    <tbody>
+      <tr><td><b>🧑‍💻 Mid-level</b></td><td>HLD that meets the FRs; many parts known at surface level. Interviewer <b>probes the basics</b> (add an API Gateway? say what it does). You drive early; they may drive later.</td><td>Clear API + data model; working upload, download, sharing. Presigned URLs, direct S3 and chunking not expected up front, but when probed ("You're uploading the file twice right now, how can we avoid that?", "How can you show progress while allowing resume?") reason to a fix with some back and forth.</td></tr>
+      <tr><td><b>🧑‍🔧 Senior</b></td><td>Depth where you have hands-on experience. Advanced design (blob storage, CDN) with trade-offs. Articulate decisions: pros/cons, scalability, performance, maintainability. Proactive: anticipate problems, fix bottlenecks.</td><td>Move fast through the HLD to spend time on <b>large-file uploads</b>. Weigh several options, land on a reasonable one. Not required, but many can speak to multipart upload APIs.</td></tr>
+      <tr><td><b>🧑‍🏫 Staff+</b></td><td>Enough real-world problems to design this confidently even if new. Breeze past small stuff (REST API, normalisation). Solve issues independently; interviewer only focuses, never steers. Know real-world tool configuration; distributed systems, load balancing, caching.</td><td>High depth and quality on the complex parts. Exceptional candidates detail each topic and may steer to one they find interesting. Clear trade-offs, treating the interviewer as a peer.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="figcap">Swipe the table → on a phone.</p>
+  <div class="rem"><b>✅ Remember</b> At every level, large-file uploads are where the interview is won.</div>
+
+  <div class="learned">
+    <h4>🧠 Live Insights</h4>
+    <h5>🌍 Do we even need a CDN? (course team)</h5>
+    <ul><li>A learner noted most files are read from the uploader's own region. The course team agreed: a valid point unless global or cross-region sharing is common. Use analytics to decide; a perfect trade-off to raise in the interview.</li>
+      <li>Learners added (not confirmed by the course team): a CDN is a cache and pays off only for files read many times, mostly publicly shared ones, a small share of downloads. Private files aren't read-heavy, so direct S3 is fine. S3 cross-region replication can cover the rest. A bucket lives in one region but is reachable worldwide, just slower.</li></ul>
+    <h5>🤔 "Easy"? (course team)</h5>
+    <ul><li>Easy only compared with other questions; the course team agreed it isn't easy. Learners said you need prior knowledge of S3 access and HTTP limits.</li></ul>
+    <h5>🧷 How do chunks come back together? (course team)</h5>
+    <ul><li>In reality S3 multipart upload stitches the parts into one object.</li>
+      <li>Alternative: store each chunk separately and let the client reassemble from a <b>manifest</b>, like streaming (Netflix, YouTube), where the client downloads a manifest and asks for the next chunks.</li></ul>
+    <h5>📦 Must each chunk be its own S3 file? (learners)</h5>
+    <ul><li>S3 keeps temporary per-part storage until the upload completes, then merges after checksum checks. In-progress parts are billed differently, so don't leave uploads open long.</li>
+      <li>Worth reading: the AWS Multipart API and <b>Tus</b>, an open-source resumable upload protocol.</li>
+      <li>One learner argued merging loses chunking's benefits and the metadata should keep an S3 URL per chunk.</li></ul>
+    <h5>🔗 One presigned URL or one per chunk? (course team)</h5>
+    <ul><li><b>One per chunk.</b> The client counts its chunks, requests that many URLs, uploads each, and metadata tracks status per chunk; once all are done, S3 combines them.</li>
+      <li>Correction: that answer said S3 notifies the backend per chunk and each chunk has its own key. With multipart, parts share one key + uploadId (by partNumber) and S3 notifies only on completion; use <code>ListParts</code> for progress (<a href="#sd-dbx-deep1">card ④</a>).</li></ul>
+  </div>
+</section>
+
+<section class="card" id="sd-blob-problem" data-topic="Handling Large Blobs" data-course="hi-sd" data-lesson="handling-large-blobs">
+  <h2 class="cap"><b>🎞️ Handling Large Blobs ①: The Problem · The Solution</b></h2>
+  <p class="hook">Almost every interview with user uploads (videos, photos, files) runs into this. Interviewers want to see you keep gigabytes off your app servers, and then handle the state problems that choice creates.</p>
+  <p class="tldr">💡 Big files live in <b>blob storage</b>, and they should not flow <b>through</b> your servers either. Give the client a <b>presigned URL</b> so it uploads straight to storage and downloads from a <b>CDN</b>. Done well, you also get <b>resumable uploads</b>, <b>parallel transfers</b> and <b>progress tracking</b>: the stuff that separates real systems from toy projects. 🎟️ Your server becomes the ticket booth, not the usher. Explained below 👇</p>
+
+  <h4>🗄️ The Problem</h4>
+  <p class="bridge">You already know large files belong in blob storage (like <b>S3</b>), not in a database. Keeping them apart lets storage <b>scale separately</b> from compute, and keeps the database fast.</p>
+  <div class="grid2" role="img" aria-label="Why blob storage. Databases are great at structured data and complex queries but terrible with large binary objects: a 100 megabyte file stored as a blob hurts query speed, backup times and replication. Object stores like S3 are built for it: unlimited capacity, eleven nines of durability, per-object pricing.">
+    <div class="k-red"><b>🗄️ Database</b><div class="star">Great at structured data + complex queries</div><div class="chk">Terrible with large binary objects</div><div class="chk">One 100 MB BLOB hurts <b>query speed</b></div><div class="chk">...and <b>backup times</b> and <b>replication</b></div></div>
+    <div class="k-green"><b>🪣 Object store (S3)</b><div class="star">Built for big files</div><div class="chk">Unlimited capacity</div><div class="chk">99.999999999% durability (<b>11 nines</b>)</div><div class="chk">Pay per object</div></div>
+  </div>
+  <p class="figcap">🖼️ Why blob storage. 📖 <b>Replication</b> = keeping copies of the database on other machines; huge rows make every copy slow.</p>
+  <div class="rem"><b>✅ Remember</b> Rule of thumb: if a file is <b>over 10 MB</b> and <b>doesn't need SQL queries</b>, it probably belongs in blob storage.</div>
+
+  <h5>🚰 Storage is solved. Transfer isn't.</h5>
+  <p class="bridge">Blob storage fixed <i>where</i> files sit, not <i>how</i> they move. The standard approach still pushes every byte through your app servers. A user uploads a 2 GB video: the API server receives it, then forwards it to blob storage. Downloads do the same in reverse.</p>
+  <div class="vflow" role="img" aria-label="Server as a proxy. The client sends all 2 gigabytes to the API gateway, the gateway sends all 2 gigabytes to the server, and the server sends all 2 gigabytes to blob storage. The full file crosses every hop.">
+    <div class="bx c-cli">📱 Client</div>
+    <div class="ar"><span>🔴 all 2 GB</span></div>
+    <div class="bx c-svc">🚪 API Gateway</div>
+    <div class="ar"><span>🔴 all 2 GB</span></div>
+    <div class="bx c-svc">🖥️ Server</div>
+    <div class="ar"><span>🔴 all 2 GB</span></div>
+    <div class="bx c-data">🪣 Blob Storage</div>
+  </div>
+  <p class="figcap">🖼️ The lesson's "Server as a Proxy". The whole 2 GB crosses every hop. Fine for small files, painful as files grow.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🚰 Your servers become "dumb pipes"</b>They add nothing to the transfer. Only latency and cost.</li>
+    <li><b class="hd">🌍 The cloud already has what you need</b>Global infrastructure, resume support and massive bandwidth. Putting your limited servers in the middle creates a bottleneck where none needs to exist.</li>
+  </ul>
+  <p class="ana">📦 Like routing every Flipkart parcel through the head office in Bengaluru before it goes to your house. The office adds nothing, it just slows everything down.</p>
+
+  <h5>✨ The fix, and the new problems it brings</h5>
+  <p class="bridge">The fix: the client uploads <b>directly to blob storage</b>, and downloads come from a global <b>CDN</b> like CloudFront. Your servers never touch the bytes. But that alone isn't enough:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: failure at 99% means starting over</b>A 25 GB upload that dies near the end restarts from scratch.</li>
+    <li><b class="hd">⚠️ Issue 2: you can't see progress</b>The upload bypasses your servers, so you lose visibility.</li>
+    <li><b class="hd">⚠️ Issue 3: the database and storage disagree</b>Your DB says "pending" while S3 may already have the full file. Or may not. You can't tell without checking.</li>
+  </ul>
+  <p class="bridge">Moving bytes is now a <b>distributed systems problem</b>: <b>eventual consistency</b>, progress tracking and state sync. The proxy approach never faced these. 📖 <b>Eventual consistency</b> = two systems agree only after a short delay, not instantly.</p>
+  <div class="flow" role="img" aria-label="Problem breakdowns that use the large blobs pattern: Instagram, Dropbox, YouTube."><span>🧩 Breakdowns that use this pattern:</span><span>Instagram</span><span>Dropbox</span><span>YouTube</span></div>
+  <p class="figcap">🖼️ Any problem with user-uploaded media.</p>
+
+  <h4>🎟️ The Solution</h4>
+  <p class="bridge">Don't proxy the data. Give the client <b>temporary, scoped credentials</b> to talk to storage directly. Your server's job shifts from <b>moving data</b> to <b>controlling access</b>: validate the request, generate credentials, get out of the way.</p>
+  <div class="grid2" role="img" aria-label="The server's role before and after. Before: data transfer, every byte flows through it. After: access control, it validates the request, generates credentials and steps aside.">
+    <div class="k-red"><b>🚰 Before: data transfer</b><div class="star">Every byte flows through the server</div><div class="chk">Bottleneck on bandwidth</div><div class="chk">Extra latency and cost</div></div>
+    <div class="k-green"><b>🔑 After: access control</b><div class="star">Server only hands out permission</div><div class="chk">1️⃣ Validate the request</div><div class="chk">2️⃣ Generate credentials</div><div class="chk">3️⃣ Get out of the way</div></div>
+  </div>
+  <p class="figcap">🖼️ Same server, much smaller job.</p>
+  <svg role="img" aria-label="Serverless data access. Client, API gateway, server and blob storage are stacked top to bottom and joined by thin control arrows that carry only permission requests. A thick red curved arrow goes from the client straight to blob storage, labelled 2 gigabytes just once." viewBox="0 0 340 290" width="100%" style="max-width:360px;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg"><defs><marker id="sd-blob-ah1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="sd-blob-ah1r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--red-fg)"/></marker></defs><rect x="30" y="20" width="150" height="36" rx="8" fill="var(--gray-bg)" stroke="var(--gray-fg)" stroke-width="1.5"/><text x="105" y="42" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">📱 Client</text><rect x="30" y="92" width="150" height="36" rx="8" fill="var(--blue-bg)" stroke="var(--blue-fg)" stroke-width="1.5"/><text x="105" y="114" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🚪 API Gateway</text><rect x="30" y="164" width="150" height="36" rx="8" fill="var(--blue-bg)" stroke="var(--blue-fg)" stroke-width="1.5"/><text x="105" y="186" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🖥️ Server</text><rect x="30" y="236" width="150" height="36" rx="8" fill="var(--green-bg)" stroke="var(--green-fg)" stroke-width="1.5"/><text x="105" y="258" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🪣 Blob Storage</text><line x1="105" y1="56" x2="105" y2="92" stroke="currentColor" stroke-width="1.2" marker-end="url(#sd-blob-ah1a)"/><line x1="105" y1="128" x2="105" y2="164" stroke="currentColor" stroke-width="1.2" marker-end="url(#sd-blob-ah1a)"/><line x1="105" y1="200" x2="105" y2="236" stroke="currentColor" stroke-width="1.2" marker-end="url(#sd-blob-ah1a)"/><text x="98" y="78" text-anchor="end" font-size="12" fill="currentColor" opacity="0.85">permission</text><text x="98" y="150" text-anchor="end" font-size="12" fill="currentColor" opacity="0.85">only</text><text x="98" y="222" text-anchor="end" font-size="12" fill="currentColor" opacity="0.85">no bytes</text><path d="M180,38 C320,60 320,232 180,254" fill="none" stroke="var(--red-fg)" stroke-width="3" marker-end="url(#sd-blob-ah1r)"/><text x="238" y="140" text-anchor="middle" font-size="12" fill="var(--red-fg)" font-weight="700">🚀 2 GB</text><text x="238" y="156" text-anchor="middle" font-size="12" fill="var(--red-fg)" font-weight="700">just once!</text></svg>
+  <p class="figcap">🖼️ The lesson's "Serverless Data Access". Thin arrows = control only. The thick red arrow = the file, which travels once, straight from client to storage.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">☁️ All three big clouds support this</b>AWS S3, Google Cloud Storage and Azure Blob Storage can all issue temporary URLs with time-limited upload or download permission.</li>
+    <li><b class="hd">🌍 CDNs can check signed tokens too</b>So downloads can be locked down the same way.</li>
+  </ul>
+  <p class="ana">🎟️ Your server is the ticket booth at a concert. It checks the ticket and hands over a wristband. It doesn't walk each fan to their seat. Check authorization once, then let clients deal with storage directly.</p>
+  <div class="rem"><b>🎤 Say it</b> "I won't stream large files through my API. The server checks the user and returns a short-lived presigned URL, the client uploads straight to blob storage, and downloads come from a CDN. My servers handle access control, not bytes."</div>
+  <p class="bridge">🔚 The idea is set: hand out permission, not bandwidth. Next, <a href="#sd-blob-direct">card ②</a>: how direct uploads and downloads actually work.</p>
+</section>
+<section class="card" id="sd-blob-direct" data-topic="Handling Large Blobs" data-course="hi-sd" data-lesson="handling-large-blobs">
+  <h2 class="cap"><b>🎞️ Handling Large Blobs ②: Simple Direct Upload · Simple Direct Download</b></h2>
+  <p class="hook">"How does the client get permission without your server touching the file?" is the first follow-up. Knowing what a presigned URL holds, who checks its signature, and how to limit it shows you've built this for real.</p>
+  <p class="tldr">💡 A <b>presigned URL</b> = permission to upload or read <b>one file</b>, at <b>one location</b>, for a <b>short time</b>. The server signs it <b>in memory</b>; storage re-checks the signature on use. Bake in limits like <b>size</b> and <b>content type</b>. For downloads, use <b>direct blob URLs</b> for rare files and <b>CDN signed URLs</b> for popular ones; CDNs check signatures with <b>public keys</b> at the edge. 🎫 A movie ticket for one seat, one show. Explained below 👇</p>
+
+  <h4>⬆️ Simple Direct Upload</h4>
+  <p class="bridge">Your server never receives the file. It receives only a <b>request for permission</b> to upload.</p>
+  <div class="vflow" role="img" aria-label="Simple direct upload. 1: the client asks the server for permission to upload a file. 2: the server checks the user and their quota, then signs a temporary URL in memory. 3: the server returns the presigned URL. 4: the client sends an HTTP PUT with the file straight to blob storage. 5: blob storage checks the signature and expiry, then stores the file.">
+    <div class="bx c-cli"><i class="n">1</i>📱 Client: "Can I upload video.mp4?"</div>
+    <div class="ar"><span>small request, no file</span></div>
+    <div class="bx c-svc"><i class="n">2</i>🖥️ Server checks the user + quota, signs a URL <b>in memory</b></div>
+    <div class="ar"><span>returns presigned URL</span></div>
+    <div class="bx c-cli"><i class="n">3</i>📱 Client sends <b>HTTP PUT</b> with the file in the body</div>
+    <div class="ar"><span>🔴 bytes go direct</span></div>
+    <div class="bx c-data"><i class="n">4</i>🪣 Blob storage checks signature + expiry → stores it</div>
+  </div>
+  <p class="figcap">🖼️ The lesson's "Simple Direct Upload". From the client's view it uploads straight to storage; your infrastructure never touches the bytes.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">📖 Presigned URL</b>Permission to upload <b>one specific file</b> to <b>one specific location</b> for a <b>limited time</b>, typically <b>15 minutes to 1 hour</b>.</li>
+    <li><b class="hd">⚡ Making one needs no network call</b>It happens entirely in your app's memory. The server uses its cloud credentials to create a signature that storage verifies later.</li>
+  </ul>
+  <div class="info"><b>🧠 Live Insight: multipart needs one call first</b> "No network call" is true for a single PUT URL. For an S3 <b>multipart</b> upload (<a href="#sd-blob-chunked">card ③</a>), the server must first call <code>CreateMultipartUpload</code> to get an <b>upload ID</b>. After that, each part's URL is signed locally.</div>
+  <h5>🔗 What a presigned URL looks like</h5>
+<pre>https://mybucket.s3.amazonaws.com/uploads/user123/video.mp4
+?X-Amz-Algorithm=AWS4-HMAC-SHA256
+&amp;X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20240115%2Fus-east-1%2Fs3%2Faws4_request
+&amp;X-Amz-Date=20240115T000000Z
+&amp;X-Amz-Expires=900
+&amp;X-Amz-SignedHeaders=host
+&amp;X-Amz-Signature=b2754f5b1c9d7c4b8d4f6e9a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0</pre>
+  <p class="figcap">🖼️ The path is the one allowed file. <code>X-Amz-Expires=900</code> = 900 seconds = 15 minutes. <code>X-Amz-Signature</code> is the seal (the value here is a fake placeholder).</p>
+
+  <h5>🔐 How the signature is checked</h5>
+  <div class="vflow" role="img" aria-label="How a presigned signature works. Your server hashes the request details, the HTTP method, the resource path and the expiry time, together with your secret key, and puts the result in the URL. On upload, the storage service recomputes the same hash with its copy of your credentials. If the signatures match and the URL has not expired, the upload goes ahead.">
+    <div class="bx c-svc">🖥️ Your server: hash(<b>method + path + expiry</b>) with your <b>secret key</b></div>
+    <div class="ar"><span>signature goes in the URL</span></div>
+    <div class="bx c-cli">📱 Client uses the URL</div>
+    <div class="ar"><span>storage recomputes the hash</span></div>
+    <div class="bx c-data">🪣 Storage uses <b>its copy</b> of your credentials</div>
+    <div class="ar"><span>match + not expired?</span></div>
+    <div class="bx c-ok">✅ Upload proceeds</div>
+  </div>
+  <p class="figcap">🖼️ Both sides can make the same hash. Change any detail (path, expiry) and it no longer matches.</p>
+  <p class="ana">🔏 Like a wax seal that only you and the bank can press. Anyone can carry the letter, but tamper with it and the seal breaks.</p>
+
+  <h5>🚧 Bake the limits into the URL</h5>
+  <p class="bridge"><b>Anyone holding the URL can use it.</b> So add restrictions when you generate it. Storage checks them during the upload:</p>
+  <div class="grid2" role="img" aria-label="Two common upload restrictions. content-length-range sets a minimum and maximum file size, so nobody uploads 10 gigabytes where you expect 10 megabytes. content-type limits the file kind, for example a profile picture endpoint accepts only images, not videos.">
+    <div class="k-blue"><b>📏 content-length-range</b><div class="star">Min and max file size</div><div class="chk">Expect 10 MB? Block a 10 GB upload</div></div>
+    <div class="k-purple"><b>🏷️ content-type</b><div class="star">What kind of file</div><div class="chk">Profile-picture endpoint: images only, no videos</div></div>
+  </div>
+  <p class="figcap">🖼️ The limits are part of the signature: a URL made for a 5 MB image rejects a 500 MB video.</p>
+  <div class="info"><b>🧠 Live Insight: size ranges need a presigned POST on S3</b> <code>content-length-range</code> is a condition in an S3 <b>presigned POST</b> policy. A presigned <b>PUT</b> can only pin exact headers (like <code>Content-Type</code>) inside its signature. So if you need "at most 10 MB", use presigned POST. The terminology table in <a href="#sd-blob-chunked">card ③</a> lists both.</div>
+  <div class="flow" role="img" aria-label="Upload close to the user. A user in Sydney uploads to the Sydney storage region at full speed, while your servers in Virginia carry on with other requests."><span>🇦🇺 Sydney user</span><i>→</i><span>🪣 Sydney region, full speed</span><span>🖥️ Your Virginia servers: busy with other requests</span></div>
+  <p class="figcap">🖼️ The bytes take the short path. Your servers aren't even in the picture.</p>
+
+  <h4>⬇️ Simple Direct Download</h4>
+  <p class="bridge">Downloads work the same way. The client gets a <b>signed URL</b> with temporary <b>read</b> access to one file, then downloads from blob storage or a CDN directly.</p>
+  <div class="vflow" role="img" aria-label="Simple direct download. The client asks the server for a file. The server checks access and returns a signed URL. The client downloads directly from blob storage or from a CDN.">
+    <div class="bx c-cli">📱 Client: "I want lecture.mp4"</div>
+    <div class="ar"><span>server checks access</span></div>
+    <div class="bx c-svc">🖥️ Server returns a <b>signed read URL</b></div>
+    <div class="ar"><span>🔴 bytes go direct</span></div>
+    <div class="bx c-data">🪣 Blob storage <b>or</b> 🌍 CDN</div>
+  </div>
+  <p class="figcap">🖼️ The lesson's "Simple Direct Download".</p>
+  <div class="grid2" role="img" aria-label="Where to download from. Direct from blob storage is simpler and cheaper, good for files downloaded rarely. Through a CDN costs more but is faster for files downloaded often, thanks to geographic spread and caching.">
+    <div class="k-green"><b>🪣 Direct from blob storage</b><div class="star">Simpler and cheaper</div><div class="chk">✅ Files downloaded <b>rarely</b></div></div>
+    <div class="k-blue"><b>🌍 Through a CDN</b><div class="star">Costs more, much faster</div><div class="chk">✅ Files downloaded <b>often</b></div><div class="chk">Spread across the globe + caching</div></div>
+  </div>
+  <p class="figcap">🖼️ Pick by how popular the file is. CDN basics: <a href="#sd-cache-where">caching card</a>.</p>
+  <p class="bridge">For CDN delivery you don't sign blob storage URLs. You create <b>signed URLs or signed cookies that the CDN checks</b>. A CloudFront example:</p>
+<pre>https://d123456.cloudfront.net/videos/lecture.mp4
+?Expires=1705305600
+&amp;Signature=j1k2l3m4n5o6p7q8r9s0t1u2v3w4x5y6z7a8b9c0d1e2f3g4h5i6j7k8l9m0
+&amp;Key-Pair-Id=APKAIOSFODNN7EXAMPLE</pre>
+  <p class="figcap">🖼️ <code>Expires</code> is a Unix timestamp. <code>Key-Pair-Id</code> tells the CDN which public key to check the signature with.</p>
+
+  <h5>🕵️ Same idea, different checker</h5>
+  <p class="bridge">Both use signatures. The key difference is <b>who validates them</b>:</p>
+  <div class="grid2" role="img" aria-label="Who validates the signature. Blob storage signatures, such as S3 presigned URLs, are checked by the storage service, which holds your secret key: symmetric. CDN signatures, such as CloudFront signed URLs, use public and private keys: you sign with the private key, and CDN edge servers worldwide check with the public key, with no call back to your servers or to origin storage.">
+    <div class="k-amber"><b>🪣 Blob storage signature</b><div class="star">e.g. S3 presigned URL</div><div class="chk">Checked by the <b>storage service</b></div><div class="chk">It has your secret key and verifies you made it</div><div class="chk">🔑 <b>Symmetric</b>: same secret on both sides</div></div>
+    <div class="k-purple"><b>🌍 CDN signature</b><div class="star">e.g. CloudFront signed URL</div><div class="chk">Checked by <b>CDN edge servers</b> worldwide</div><div class="chk">You sign with the <b>private key</b>; the CDN holds the <b>public key</b></div><div class="chk">No call back to your servers or origin storage</div></div>
+  </div>
+  <p class="figcap">🖼️ Public/private keys let thousands of edge servers check signatures without ever holding your secret.</p>
+  <p class="ana">🔑 Blob signature = a house key you and the building guard both hold. 🔏 CDN signature = your signature on a cheque: only you can make it, but every branch has your specimen to check it.</p>
+  <div class="info"><b>➕ SDE2/SDE3 extra: keep the bucket private behind the CDN</b> On AWS, CloudFront <b>Origin Access Control (OAC)</b> lets only CloudFront read the bucket. Users can't skip the CDN's signed-URL check by hitting S3 directly.</div>
+  <div class="rem"><b>🎤 Say it</b> "The server checks the user and quota, then signs a 15-minute presigned URL locally, with size and content-type limits baked in. The client PUTs straight to S3. For reads, rarely used files get a presigned S3 URL; hot files go through CloudFront signed URLs, checked at the edge with a public key."</div>
+  <p class="bridge">🔚 Small and medium files are done. Next, <a href="#sd-blob-chunked">card ③</a>: huge files, resumable uploads, and keeping your database in sync.</p>
+</section>
+<section class="card" id="sd-blob-chunked" data-topic="Handling Large Blobs" data-course="hi-sd" data-lesson="handling-large-blobs">
+  <h2 class="cap"><b>🎞️ Handling Large Blobs ③: Resumable Uploads · State Sync · Cloud Terms</b></h2>
+  <p class="hook">Big uploads fail, and the database and storage drift apart. State sync is where many candidates stumble, so explaining chunked uploads, event notifications and reconciliation clearly sets you apart.</p>
+  <p class="tldr">💡 Split big files into <b>parts</b> (S3 <b>multipart</b>, GCS/Azure <b>session URL</b>). Storage remembers finished parts by a <b>session ID</b>, so a dropped upload <b>resumes</b> instead of restarting, and progress is just parts done ÷ total. A final <b>completion call</b> stitches them into one object. Keep <b>metadata in your DB</b>, and let <b>storage events</b> (not the client) mark files complete, with a <b>reconciliation job</b> as the safety net. 🧩 Like sending a long parcel as numbered boxes. Explained below 👇</p>
+
+  <h4>🔁 Resumable Uploads for Large Files</h4>
+  <p class="bridge">A <b>5 GB</b> video on a typical <b>100 Mbps</b> connection takes about <b>429 seconds (7 min 9 s)</b>. If the connection drops at 99%, you start over.</p>
+  <div class="rw" role="img" aria-label="Single-shot upload of a 5 gigabyte file: progress reaches 99 percent after about 7 minutes, then the connection drops and progress falls back to 0 percent.">
+    <span>📤 Uploaded</span><span class="t w"><i style="width:99%"></i></span><b>99% at ~7 min</b>
+    <span>💥 Drop → restart</span><span class="t r"><i style="width:1%"></i></span><b>0%</b>
+  </div>
+  <p class="figcap">🖼️ One big upload: seven minutes of work, gone.</p>
+  <div class="info"><b>🧠 Live Insight: where 429 seconds comes from</b> 5 × 1024³ bytes × 8 bits ÷ 100,000,000 bits/s ≈ 429 s. That treats 5 GB as 5 GiB. With decimal gigabytes (5 × 10⁹ bytes) it's 400 s. Either way: minutes.</div>
+  <p class="bridge">All major clouds fix this with <b>chunked upload APIs</b>:</p>
+  <div class="grid2" role="img" aria-label="Two styles of chunked upload. AWS S3 multipart upload: each part of 5 megabytes or more gets its own presigned URL. Google Cloud Storage and Azure: one session URL, and chunks are sent to that same endpoint with range headers. Both let you resume and re-send only failed parts.">
+    <div class="k-amber"><b>🪣 AWS S3: multipart upload</b><div class="star">One presigned URL <b>per part</b></div><div class="chk">Each part is <b>5 MB+</b></div></div>
+    <div class="k-blue"><b>☁️ GCS and Azure</b><div class="star">One <b>session URL</b></div><div class="chk">Send chunks to the same endpoint with <b>range headers</b></div></div>
+  </div>
+  <p class="figcap">🖼️ URL structure differs, idea is the same: resume from failed chunks, re-upload only those.</p>
+  <svg role="img" aria-label="Resumable uploads. The client splits the file into chunks with the cloud provider's SDK and uploads chunks 1 to 6, each about 5 megabytes, straight to blob storage along an arc over the top. Underneath, the client talks to the API gateway and server only for control. Blob storage stitches the chunks back together." viewBox="0 0 340 186" width="100%" style="max-width:360px;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg"><defs><marker id="sd-blob-ah2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="sd-blob-ah2o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--amber-fg)"/></marker></defs><text x="170" y="14" text-anchor="middle" font-size="12" fill="var(--amber-fg)" font-weight="700">⬆️ Upload in ~5 MB chunks</text><rect x="62" y="24" width="32" height="24" rx="5" fill="var(--amber-bg)" stroke="var(--amber-fg)" stroke-width="1.2"/><text x="78" y="40" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">1</text><rect x="102" y="24" width="32" height="24" rx="5" fill="var(--amber-bg)" stroke="var(--amber-fg)" stroke-width="1.2"/><text x="118" y="40" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">2</text><rect x="142" y="24" width="32" height="24" rx="5" fill="var(--amber-bg)" stroke="var(--amber-fg)" stroke-width="1.2"/><text x="158" y="40" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">3</text><rect x="182" y="24" width="32" height="24" rx="5" fill="var(--amber-bg)" stroke="var(--amber-fg)" stroke-width="1.2"/><text x="198" y="40" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">4</text><rect x="222" y="24" width="32" height="24" rx="5" fill="var(--amber-bg)" stroke="var(--amber-fg)" stroke-width="1.2"/><text x="238" y="40" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">5</text><rect x="262" y="24" width="32" height="24" rx="5" fill="var(--amber-bg)" stroke="var(--amber-fg)" stroke-width="1.2"/><text x="278" y="40" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">6</text><polyline points="40,96 40,62 300,62 300,96" fill="none" stroke="var(--amber-fg)" stroke-width="2.5" marker-end="url(#sd-blob-ah2o)"/><rect x="4" y="96" width="76" height="36" rx="8" fill="var(--gray-bg)" stroke="var(--gray-fg)" stroke-width="1.5"/><text x="42" y="118" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">📱 Client</text><rect x="118" y="92" width="104" height="44" rx="8" fill="var(--blue-bg)" stroke="var(--blue-fg)" stroke-width="1.5"/><text x="170" y="110" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🖥️ Gateway</text><text x="170" y="126" text-anchor="middle" font-size="12" fill="currentColor">+ Server</text><rect x="260" y="96" width="76" height="36" rx="8" fill="var(--green-bg)" stroke="var(--green-fg)" stroke-width="1.5"/><text x="298" y="118" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🪣 Blob</text><line x1="80" y1="114" x2="118" y2="114" stroke="currentColor" stroke-width="1.2" marker-end="url(#sd-blob-ah2a)"/><line x1="222" y1="114" x2="260" y2="114" stroke="currentColor" stroke-width="1.2" marker-end="url(#sd-blob-ah2a)"/><text x="170" y="152" text-anchor="middle" font-size="12" fill="currentColor" opacity="0.85">control only</text><text x="42" y="152" text-anchor="middle" font-size="12" fill="currentColor">✂️ splits file</text><text x="42" y="167" text-anchor="middle" font-size="12" fill="currentColor" opacity="0.85">(cloud SDK)</text><text x="298" y="152" text-anchor="middle" font-size="12" fill="currentColor">🧵 stitches</text><text x="298" y="167" text-anchor="middle" font-size="12" fill="currentColor" opacity="0.85">parts together</text></svg>
+  <p class="figcap">🖼️ The lesson's "Resumable Uploads". The client does the chunking (with the cloud provider's SDK); storage stitches the chunks back together.</p>
+
+  <h5>🔄 How resume works</h5>
+  <div class="vflow" role="img" aria-label="Resuming a chunked upload. The client uploads parts and keeps the checksum storage returns for each. The connection drops after 60 of 100 parts. On reconnect the client asks storage which parts succeeded, using the session ID, and resumes from part 61.">
+    <div class="bx c-cli">📤 Upload parts, keep each part's <b>checksum</b> from storage</div>
+    <div class="ar"><span>✅ parts 1 to 60 done</span></div>
+    <div class="bx c-bad">💥 Connection drops</div>
+    <div class="ar"><span>reconnect</span></div>
+    <div class="bx c-data">🪣 Ask storage: "which parts succeeded?" (by <b>session ID</b>)</div>
+    <div class="ar"><span>answer: 1 to 60</span></div>
+    <div class="bx c-ok">▶️ Resume from <b>part 61</b></div>
+  </div>
+  <p class="figcap">🖼️ Only the missing parts are sent again.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🧾 Checksums are cheap</b>They're just hashes of the uploaded data. Cheap to compute and to verify.</li>
+    <li><b class="hd">🎫 The session ID holds the state</b>Storage tracks finished parts by it: the <b>upload ID</b> in S3, the <b>resumable upload URL</b> in GCS, and so on.</li>
+  </ul>
+  <div class="rem"><b>💡 Tip: progress bars come free</b> With chunks, you know how many parts are done. 37 of 100 parts = 37%. Simple client-side math.</div>
+
+  <h5>🧵 Finishing: the completion call</h5>
+  <div class="vflow" role="img" aria-label="Completing a chunked upload. After all parts are uploaded, the client calls a completion endpoint with the list of part numbers and their checksums. Storage assembles the final object. Until that succeeds, the parts exist but there is no file anyone can access.">
+    <div class="bx c-cli">📤 All parts uploaded<small>parts exist, but there is <b>no accessible file</b> yet</small></div>
+    <div class="ar"><span>completion call: part numbers + checksums</span></div>
+    <div class="bx c-data">🪣 Storage assembles the parts in order</div>
+    <div class="ar"><span>done</span></div>
+    <div class="bx c-ok">📄 One normal object</div>
+  </div>
+  <p class="figcap">🖼️ No completion call, no file.</p>
+  <div class="info"><b>ℹ️ Note: chunks vanish after completion</b> Once a multipart upload completes, storage no longer sees "chunks". It's one object, as if uploaded in one go.</div>
+  <div class="warn"><b>⚠️ Unfinished uploads cost money</b> Parts of uploads that never completed are stored and billed. Add <b>lifecycle rules</b> that clean them up after <b>24 to 48 hours</b>.</div>
+  <div class="info"><b>🧠 Live Insight: exact chunk rules</b> 🪣 <b>S3</b>: parts are 5 MB to 5 GB, but the <b>last part may be smaller</b>, and an upload has at most <b>10,000 parts</b>.<br>☁️ <b>GCS</b>: chunks must be <b>multiples of 256 KiB</b> (except the last one), so not quite "any size".<br>🔷 <b>Azure</b>: there's no 4 MB minimum; blocks can be up to <b>4000 MiB</b> on current versions (older limits were 4 MB, then 100 MB).</div>
+  <p class="ana">📦 Shifting house with numbered boxes. If the tempo breaks down after box 60, you don't unpack and start again. You check the list and send box 61 onwards. At the new house, the boxes are unpacked into one home.</p>
+
+  <h4>🔄 State Synchronization Challenges</h4>
+  <p class="bridge">Taking servers out of the critical path fixes the bottleneck but creates distributed-state problems. The common pattern: <b>file metadata in your database, the file in blob storage</b>. You get fast metadata queries and unlimited file storage. A Dropbox-like table:</p>
+<pre>CREATE TABLE files (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL,
+  filename VARCHAR(255),
+  size_bytes BIGINT,
+  content_type VARCHAR(100),
+  storage_key VARCHAR(500), -- s3://bucket/user123/files/abc-123.pdf
+  status VARCHAR(50), -- 'pending', 'uploading', 'completed', 'failed'
+  created_at TIMESTAMP,
+  updated_at TIMESTAMP
+);</pre>
+  <p class="figcap">🖼️ <code>storage_key</code> links the row to the file. <code>status</code> says whether the file is ready.</p>
+  <div class="flow" role="img" aria-label="Status values of a file row: pending, then uploading, then completed or failed."><span>⏳ pending</span><i>→</i><span>📤 uploading</span><i>→</i><span>✅ completed</span><span>❌ failed</span></div>
+  <p class="figcap">🖼️ The hard part: the DB and storage are separate systems that update at different times.</p>
+
+  <h5>🙋 Option 1: trust the client</h5>
+  <p class="bridge">Simplest: after uploading, the client calls your API ("upload complete!") and you update the status. It breaks in four ways:</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">⚠️ Issue 1: race conditions</b>The DB says "completed" before the file actually exists in storage.</li>
+    <li><b class="hd">⚠️ Issue 2: orphaned files</b>The client crashes after uploading but before telling you. The file sits in storage with no DB record.</li>
+    <li><b class="hd">⚠️ Issue 3: malicious clients</b>A user marks an upload complete without uploading anything.</li>
+    <li><b class="hd">⚠️ Issue 4: network failures</b>The "complete" message may never reach your servers.</li>
+  </ul>
+
+  <h5>📣 Option 2: event notifications from storage (better)</h5>
+  <p class="bridge">When S3 receives a file, it publishes an <b>event</b> through messaging (<b>SNS/SQS</b>) with the upload details. The event includes the <b>object key</b>, which is the same <code>storage_key</code> you saved when you made the presigned URL. So you find the exact row and update it.</p>
+  <svg role="img" aria-label="Event notifications. Step 1: the client asks the server for an upload URL. Step 2: the server writes the file's metadata to the primary database. Step 3: the client uploads the bytes straight to blob storage along an arc over the top. Step 4: blob storage sends an event notification to the primary database path, which marks the file completed." viewBox="0 0 340 214" width="100%" style="max-width:360px;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg"><defs><marker id="sd-blob-ah3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="sd-blob-ah3r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--red-fg)"/></marker></defs><path d="M50,60 C50,10 290,10 290,60" fill="none" stroke="var(--red-fg)" stroke-width="2.5" marker-end="url(#sd-blob-ah3r)"/><text x="170" y="48" text-anchor="middle" font-size="12" fill="var(--red-fg)" font-weight="700">③ bytes go direct</text><rect x="6" y="60" width="90" height="36" rx="8" fill="var(--gray-bg)" stroke="var(--gray-fg)" stroke-width="1.5"/><text x="51" y="82" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">📱 Client</text><rect x="130" y="60" width="80" height="36" rx="8" fill="var(--blue-bg)" stroke="var(--blue-fg)" stroke-width="1.5"/><text x="170" y="82" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🖥️ Server</text><rect x="244" y="60" width="90" height="36" rx="8" fill="var(--green-bg)" stroke="var(--green-fg)" stroke-width="1.5"/><text x="289" y="82" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🪣 Blob</text><line x1="96" y1="78" x2="130" y2="78" stroke="currentColor" stroke-width="1.5" marker-end="url(#sd-blob-ah3a)"/><text x="113" y="114" text-anchor="middle" font-size="12" fill="currentColor" opacity="0.85">① ask</text><rect x="110" y="160" width="120" height="44" rx="8" fill="var(--purple-bg)" stroke="var(--purple-fg)" stroke-width="1.5"/><text x="170" y="178" text-anchor="middle" font-size="12" fill="currentColor" font-weight="700">🗄️ Primary DB</text><text x="170" y="194" text-anchor="middle" font-size="12" fill="currentColor">status column</text><line x1="170" y1="96" x2="170" y2="160" stroke="currentColor" stroke-width="2" marker-end="url(#sd-blob-ah3a)"/><text x="162" y="136" text-anchor="end" font-size="12" fill="currentColor" opacity="0.85">② metadata (pending)</text><line x1="289" y1="96" x2="222" y2="160" stroke="currentColor" stroke-width="2" marker-end="url(#sd-blob-ah3a)"/><text x="262" y="146" text-anchor="start" font-size="12" fill="currentColor" opacity="0.85">④ event</text><text x="262" y="161" text-anchor="start" font-size="12" fill="currentColor" opacity="0.85">✅ completed</text></svg>
+  <p class="figcap">🖼️ The lesson's "Event Notifications" (chunking left out for space). The server writes metadata; storage itself reports "file landed", so the client is out of the trust equation.</p>
+
+  <h5>🧹 Safety net: reconciliation</h5>
+  <p class="bridge">Events can fail too: network issues, outages and processing errors can delay or lose them. So production systems add a <b>reconciliation</b> job.</p>
+  <div class="vflow" role="img" aria-label="Events plus reconciliation. Storage events are the main way statuses get updated. A periodic reconciliation job finds files stuck in pending and checks them against storage, catching any the events missed.">
+    <div class="bx c-q">📣 Storage events<small>the main update path</small></div>
+    <div class="ar"><span>most files done here</span></div>
+    <div class="bx c-svc">⏰ Periodic job: find rows stuck in <code>pending</code></div>
+    <div class="ar"><span>check each against storage</span></div>
+    <div class="bx c-ok">✅ Fix the stragglers</div>
+  </div>
+  <p class="figcap">🖼️ Events do the work; reconciliation catches what slips through. Consistency without losing direct-upload speed.</p>
+  <div class="grid2" role="img" aria-label="The trade-off. You gain no proxying of gigabytes and storage as the source of truth. You pay a small delay before the status updates.">
+    <div class="k-green"><b>✅ You gain</b><div class="star">No gigabytes through your servers</div><div class="chk">Storage confirms what exists</div></div>
+    <div class="k-amber"><b>⏱️ You pay</b><div class="star">A small delay in status updates</div><div class="chk">A reasonable trade-off</div></div>
+  </div>
+  <p class="figcap">🖼️ The trade-off.</p>
+  <div class="info"><b>➕ SDE2/SDE3 extra: make the event handler idempotent</b> S3 event notifications are delivered <b>at least once</b> and usually arrive within seconds, sometimes a minute or more. So the same event can arrive twice. Make the update safe to repeat, e.g. <code>UPDATE files SET status = 'completed' WHERE storage_key = ? AND status &lt;&gt; 'completed'</code>. The reconciliation job can check a stuck row with a cheap <code>HeadObject</code> call on its storage key.</div>
+  <p class="ana">🧾 A Swiggy order: the restaurant app (storage) marks "picked up", not the customer saying "I think it left". And a nightly check catches orders stuck in "preparing".</p>
+
+  <h4>🗺️ Cloud Provider Terminology</h4>
+  <div class="info"><b>ℹ️ Note: names differ, ideas don't</b> You usually don't need exact SDK names in an interview, as long as you understand the idea. But "what's the equivalent in X?" is a common question, so here's the map.</div>
+  <div class="tscroll"><table class="cidr-t ver-t wrap" aria-label="Cloud provider terminology. Temporary upload URLs: AWS presigned URLs, PUT or POST; Google Cloud signed URLs, resumable or simple; Azure SAS tokens. Multipart uploads: AWS Multipart Upload API with 5 megabyte to 5 gigabyte parts; Google resumable uploads with flexible chunk sizes; Azure block blobs, 4 to 100 megabyte blocks. Event notifications: S3 Event Notifications to Lambda, SQS or SNS; Cloud Storage Pub/Sub to Cloud Functions; Azure Event Grid. CDN with signed URLs: CloudFront signed URLs or cookies; Cloud CDN signed URLs; Azure CDN SAS tokens. Cleanup policies: AWS lifecycle rules; Google lifecycle management; Azure lifecycle management policies.">
+    <thead><tr><th>Feature</th><th>☁️ AWS</th><th>☁️ Google Cloud</th><th>☁️ Azure</th></tr></thead>
+    <tbody>
+      <tr><td><b>🔑 Temporary upload URLs</b></td><td>Presigned URLs (PUT or POST)</td><td>Signed URLs (resumable or simple)</td><td>SAS tokens (Shared Access Signature)</td></tr>
+      <tr><td><b>🧩 Multipart uploads</b></td><td>Multipart Upload API (5 MB-5 GB parts)</td><td>Resumable Uploads (flexible chunk sizes)</td><td>Block Blobs (multipart equivalent, 4 MB-100 MB blocks)</td></tr>
+      <tr><td><b>📣 Event notifications</b></td><td>S3 Event Notifications (to Lambda/SQS/SNS)</td><td>Cloud Storage Pub/Sub (to Cloud Functions)</td><td>Event Grid (blob storage events)</td></tr>
+      <tr><td><b>🌍 CDN with signed URLs</b></td><td>CloudFront (signed URLs/cookies)</td><td>Cloud CDN (signed URLs)</td><td>Azure CDN (SAS tokens)</td></tr>
+      <tr><td><b>🧹 Cleanup policies</b></td><td>Lifecycle Rules</td><td>Lifecycle Management</td><td>Lifecycle Management Policies</td></tr>
+    </tbody>
+  </table></div>
+  <p class="figcap">Swipe the table → on a phone. For current chunk limits, see the Live Insight above.</p>
+  <div class="info"><b>🧠 Live Insight: the Azure CDN cell</b> SAS tokens are a feature of <b>Azure Blob Storage</b> itself. Signed access at Azure's CDN layer uses the CDN's own token authentication, so read "Azure CDN (SAS tokens)" loosely.</div>
+  <div class="rem"><b>🎤 Say it</b> "For files over 10 MB I'd use S3 multipart with a presigned URL per part, so a dropped upload resumes from the last good part. I write the metadata row as pending first, and an S3 event marks it completed, not the client. A reconciliation job catches any events that go missing."</div>
+  <p class="bridge">🔚 That's the full mechanism. Next, <a href="#sd-blob-deep">card ④</a>: when to use it in an interview, when not to, and the four deep dives interviewers ask.</p>
+</section>
+<section class="card" id="sd-blob-deep" data-topic="Handling Large Blobs" data-course="hi-sd" data-lesson="handling-large-blobs">
+  <h2 class="cap"><b>🎞️ Handling Large Blobs ④: When to Use · Common Deep Dives</b></h2>
+  <p class="hook">Knowing the mechanism isn't enough: you must spot when the pattern fits, say when it doesn't, and handle the follow-ups (failed uploads, abuse, metadata, fast downloads).</p>
+  <p class="tldr">💡 Moving files <b>over 10 MB</b> through your API? Reach for this. Skip it for <b>small files</b>, <b>synchronous validation</b>, <b>compliance scanning</b> and <b>instant-feedback UX</b>. Deep dives: <b>chunked uploads</b> for 99% failures, a <b>quarantine bucket</b> against abuse, a <b>pending DB row + storage key</b> for metadata, and <b>CDN + range requests</b> for fast downloads. 🛂 Airport rule: check the passport once, then the luggage goes on the belt, not through the officer's hands. Explained below 👇</p>
+
+  <h4>🎯 When to Use in Interviews</h4>
+  <p class="bridge">Simple rule, don't overthink it: if you're moving files <b>larger than 10 MB</b> through your API, think of this pattern immediately. The exact threshold depends on your infrastructure, but 10 MB is where the pain becomes real.</p>
+  <div class="flow" role="img" aria-label="Decision rule: file over 10 megabytes going through your API leads to presigned URLs and direct upload."><span>📁 File &gt; 10 MB through your API?</span><i>→</i><span>✅ Presigned URL + direct upload</span></div>
+  <p class="figcap">🖼️ The trigger.</p>
+
+  <h5>🎬 Common interview scenarios</h5>
+  <div class="tscroll"><table class="tl-t" aria-label="Common scenarios. YouTube: a 2 gigabyte 4K video goes up by presigned S3 URL, often multipart, and S3 events trigger transcoding; CloudFront signed URLs serve video segments for adaptive bitrate streaming. Instagram: originals can be over 50 megabytes and go up by presigned URL to S3, and S3 events trigger workers for thumbnails, filters and metadata; CloudFront signed URLs serve the feed and prevent hotlinking. Dropbox: a 500 megabyte video goes up by presigned chunked uploads and triggers sync; share links are time-limited signed URLs that work without a Dropbox account. WhatsApp: media goes up by presigned URL and the chat passes only a file reference; recipients get signed download URLs that expire.">
+    <tr><th>App</th><th>⬆️ Upload</th><th>⬇️ After / download</th></tr>
+    <tr><td>▶️ YouTube</td><td>2 GB 4K video → presigned S3 URL, often <b>multipart</b> for resumability. S3 events trigger <b>transcoding</b>.</td><td>CloudFront serves video <b>segments</b> with signed URLs → <b>adaptive bitrate streaming</b>, no server touches video bytes.</td></tr>
+    <tr><td>📸 Instagram</td><td>Originals can be <b>50 MB+</b> from modern cameras → presigned URL → S3. Events trigger async workers: thumbnails, filters, metadata extraction.</td><td>Feed images via CloudFront signed URLs to <b>prevent hotlinking</b>.</td></tr>
+    <tr><td>📁 Dropbox</td><td>Drag in a 500 MB video → presigned URLs for <b>chunked</b> uploads → triggers <b>sync</b> workflows.</td><td>Shares = time-limited signed URLs that work <b>without a Dropbox account</b>.</td></tr>
+    <tr><td>💬 WhatsApp</td><td>Photos, videos, documents go straight to storage. The chat passes around only the <b>file reference</b>.</td><td>Recipients get signed download URLs that <b>expire</b>, so media can't be opened forever.</td></tr>
+  </table></div>
+  <p class="figcap">🖼️ Same shape every time: presigned upload → storage event → async work → signed download. 📖 <b>Hotlinking</b> = another site embedding your image URLs, so you pay for their traffic.</p>
+
+  <h5>🚫 When NOT to use it</h5>
+  <p class="bridge">The pattern adds complexity. Only use it when there's a real size or scale problem.</p>
+  <div class="grid2" role="img" aria-label="Four cases where you should not use direct uploads. Small files under 10 megabytes: use normal API endpoints. Synchronous validation, such as a CSV import that must check headers and data types before accepting: proxy it. Compliance and data inspection, such as scanning for card numbers or HIPAA: use the proxy approach, still in chunks. Instant feedback, such as a profile photo with face detection or a document preview during upload: the async round trip is too slow.">
+    <div class="k-blue"><b>🐜 Small files</b><div class="star">Under 10 MB: normal API endpoints</div><div class="chk">JSON payloads, form submissions, small images</div><div class="chk">The two-step dance adds latency for no gain</div><div class="chk">Servers handle thousands of small requests fine</div></div>
+    <div class="k-amber"><b>🧪 Synchronous validation</b><div class="star">Must reject bad data <b>before</b> accepting</div><div class="chk">e.g. CSV import that checks headers + data types first</div><div class="chk">Real-time checks need to see bytes as they flow → proxy</div><div class="chk">Async processing after upload is still possible</div></div>
+    <div class="k-red"><b>🏛️ Compliance and inspection</b><div class="star">Data must pass certified systems or be scanned first</div><div class="chk">💳 Financial: scan for credit card numbers</div><div class="chk">🏥 Healthcare: enforce HIPAA</div><div class="chk">→ Proxy approach (<b>still in chunks</b>)</div></div>
+    <div class="k-purple"><b>⚡ Instant feedback</b><div class="star">Users expect results from the file contents right away</div><div class="chk">Profile photo with face detection</div><div class="chk">Document preview during upload</div><div class="chk">Upload → process → notify is too slow</div></div>
+  </div>
+  <p class="figcap">🖼️ Naming when <i>not</i> to use it is as strong a signal as using it.</p>
+
+  <h4>🔍 Common Deep Dives</h4>
+
+  <h5>1️⃣ "What if the upload fails at 99%?"</h5>
+  <p class="bridge">This tests whether you know the chunked upload APIs every major cloud offers. For files over 10 MB, use chunked uploads; storage tracks which parts succeeded.</p>
+  <div class="tscroll"><table class="tl-t" aria-label="Chunked uploads per provider. AWS S3: multipart with parts of 5 megabytes or more; ask what's done with ListParts; keep the upload ID. Google Cloud Storage: resumable uploads, any chunk size per the lesson; ask with the resumable session status; keep the resumable upload URL. Azure: block blobs of 4 megabytes or more per the lesson; ask by listing committed blocks; keep the block blob container URL.">
+    <tr><th>Cloud</th><th>🧩 Chunk API</th><th>❓ "What's done?"</th><th>🎫 Keep this ID</th></tr>
+    <tr><td>🪣 AWS S3</td><td>Multipart (5 MB+ parts)</td><td><code>ListParts</code></td><td>Upload ID</td></tr>
+    <tr><td>☁️ GCS</td><td>Resumable uploads (any chunk size)</td><td>Resumable session status</td><td>Resumable upload URL</td></tr>
+    <tr><td>🔷 Azure</td><td>Block blobs (4 MB+ blocks)</td><td>List committed blocks</td><td>Block blob container URL</td></tr>
+  </table></div>
+  <p class="figcap">🖼️ Swipe the table → on a phone. Exact chunk rules are corrected in the Live Insight on <a href="#sd-blob-chunked">card ③</a>.</p>
+  <div class="vflow" role="img" aria-label="Resume after a failure. Parts 1 to 19 succeeded and part 20 failed. The client asks storage which parts are uploaded, then resumes from part 20 instead of restarting.">
+    <div class="bx c-ok">✅ Parts 1 to 19 uploaded</div>
+    <div class="ar"><span>❌ part 20 fails</span></div>
+    <div class="bx c-data">🪣 Client asks: which parts are done?</div>
+    <div class="ar"><span>1 to 19</span></div>
+    <div class="bx c-cli">▶️ Resume from part 20</div>
+  </div>
+  <p class="figcap">🖼️ No restart.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">📱 Critical for mobile users on flaky networks</b>And for large files that take <b>hours</b> to upload.</li>
+    <li><b class="hd">💾 Store the session ID in localStorage</b>Some teams do this so uploads resume even after the app restarts.</li>
+    <li><b class="hd">🧹 Clean up abandoned uploads</b>Providers charge for stored parts, so add lifecycle policies that delete them after <b>1 to 2 days</b>.</li>
+  </ul>
+
+  <h5>2️⃣ "How do you prevent abuse?"</h5>
+  <p class="bridge">Most effective move: <b>don't let users access what they upload right away</b>. Run it through a pipeline first.</p>
+  <div class="vflow" role="img" aria-label="Abuse-prevention pipeline. Uploads land in a quarantine bucket. Then virus scans, content validation and other checks run: image recognition for inappropriate content, file-type validation, size checks. Only if checks pass, the file moves to the public bucket and the database status becomes available.">
+    <div class="bx c-cli">📤 Upload lands in a <b>quarantine bucket</b></div>
+    <div class="ar"><span>checks run</span></div>
+    <div class="bx c-svc">🛡️ Virus scan · image recognition for bad content · file-type check (is this "photo" really an executable?) · size check (stop <b>storage bombs</b>)</div>
+    <div class="ar"><span>all pass?</span></div>
+    <div class="bx c-ok">🌐 Move to the <b>public bucket</b> + DB status = <b>"available"</b></div>
+  </div>
+  <p class="figcap">🖼️ Nobody can share a malicious link the second after uploading it.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">💪 Stronger than spotting abuse in real time</b>Even if someone gets past rate limiting and uploads bad content, they can't use it until it's approved.</li>
+    <li><b class="hd">🐢 The delay throttles attackers</b>They can't see right away whether the upload worked, which makes automation harder.</li>
+  </ul>
+  <div class="rem"><b>✅ Remember</b> Always put <b>file size limits</b> in the presigned URL conditions. Without them, someone could upload terabytes on a URL meant for a small image and blow up your storage bill.</div>
+  <p class="ana">🛂 Airport baggage: every bag goes through the scanner before it reaches the plane. Even if you slip past the queue, your bag still waits for the X-ray.</p>
+
+  <h5>3️⃣ "How do you handle metadata?"</h5>
+  <p class="bridge">Files almost always carry metadata: who uploaded it, what it's for, how to process it. But presigned URLs upload <b>raw bytes</b>. The metadata lives in your primary DB, apart from the file; the challenge is keeping them in sync.</p>
+  <div class="vflow" role="img" aria-label="Metadata flow. 1: when the server makes the presigned URL, it immediately creates the database row with status pending and the storage key. 2: the client uploads the file to blob storage, which stores the file. 3: blob storage sends an event that includes the storage key. 4: the server finds the row by that key and sets the status to completed.">
+    <div class="bx c-svc"><i class="n">1</i>🖥️ Make presigned URL + <b>create DB row now</b>: status <code>pending</code>, storage key</div>
+    <div class="ar"><span>a reference exists before the file does</span></div>
+    <div class="bx c-data"><i class="n">2</i>🪣 Client uploads → blob storage stores the file</div>
+    <div class="ar"><span>event carries the storage key</span></div>
+    <div class="bx c-q"><i class="n">3</i>📣 Event notification</div>
+    <div class="ar"><span>look up row by key</span></div>
+    <div class="bx c-ok"><i class="n">4</i>🗄️ Primary DB: status → <code>completed</code></div>
+  </div>
+  <p class="figcap">🖼️ The lesson's "Metadata" diagram: blob storage stores the file, the primary DB stores the metadata, and an event links the two.</p>
+  <div class="grid2" role="img" aria-label="Where to keep metadata. In the database: rich, queryable, for example all PDFs uploaded by user X last week. As object tags or custom headers: S3 allows up to 10 tags of 256 characters each, which is limiting and painful to query.">
+    <div class="k-green"><b>🗄️ In the database</b><div class="star">Rich and queryable</div><div class="chk">"All PDFs by user X in the last week" is one query</div></div>
+    <div class="k-red"><b>🏷️ On the object (tags/headers)</b><div class="star">Limited and slow to search</div><div class="chk">S3: up to <b>10 tags</b>, 256 characters each</div><div class="chk">Can't query tags efficiently</div></div>
+  </div>
+  <p class="figcap">🖼️ Keep rich metadata in the DB.</p>
+  <div class="info"><b>🧠 Live Insight: S3 tag sizes</b> The 256-character limit is for a tag's <b>value</b>. A tag's <b>key</b> can be up to <b>128</b> characters.</div>
+  <p class="bridge"><b>🔗 The storage key is the connection point.</b> Use a consistent pattern that carries useful info but can't collide:</p>
+<pre>uploads/{user_id}/{timestamp}/{uuid}</pre>
+  <p class="figcap">🖼️ Storage events include this key, so you can find the exact DB row.</p>
+  <div class="warn"><b>⚠️ Never let clients pick their own keys</b> That invites overwrites and security problems. The server chooses the key.</div>
+  <div class="info"><b>ℹ️ Note: conditional uploads</b> When critical metadata must be <b>atomic</b> with the upload (📖 atomic = both happen or neither does), use presigned URLs that <b>require specific metadata headers</b>. Missing headers → the upload fails. It adds complexity, and most use cases don't need it.</div>
+
+  <h5>4️⃣ "How do you make downloads fast?"</h5>
+  <p class="bridge">Direct blob downloads work, but miss big wins. A Sydney user downloading from storage in Virginia faces about <b>200 ms per request</b>. Fine for one 100 MB file. Not fine for thousands of small files or an interactive app.</p>
+  <div class="rw" role="img" aria-label="Latency per request for a user in Sydney: about 200 milliseconds from blob storage in Virginia, single-digit milliseconds, about 5, from a nearby CDN edge with a cached copy.">
+    <span>🪣 Virginia storage</span><span class="t r"><i style="width:100%"></i></span><b>~200 ms</b>
+    <span>🌍 CDN edge (cached)</span><span class="t w"><i style="width:3%"></i></span><b>~5 ms</b>
+  </div>
+  <p class="figcap">🖼️ With a signed CloudFront URL, the first user pulls from the origin; later users in that region get the cached copy in single-digit milliseconds. Multiply by hundreds of requests and it matters.</p>
+  <p class="bridge">But a CDN alone doesn't help <b>big</b> files: a 5 GB file still takes minutes, and a broken connection means starting over. The fix: <b>HTTP range requests</b>, which fetch specific byte ranges.</p>
+<pre>GET /large-file.zip
+Range: bytes=0-10485759 (first 10MB)</pre>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🔄 Range requests = resumable downloads</b>Track which ranges finished; after reconnecting, ask only for the missing ones.</li>
+    <li><b class="hd">🤖 Browsers do this for you</b>Modern browsers and download managers handle it automatically if storage and CDN support ranges (they all do). Just make sure your signed URLs don't block the HTTP verbs or headers needed.</li>
+  </ul>
+  <div class="flow" role="img" aria-label="Parallel chunk download for extreme cases: split the file into parts, download 4 to 6 chunks at the same time, reassemble on the client, for about 3 to 4 times the speed."><span>✂️ Split into parts</span><i>→</i><span>⬇️⬇️⬇️⬇️ 4 to 6 at once</span><i>→</i><span>🧵 Reassemble on client</span><i>→</i><span>🚀 ~3 to 4x faster</span></div>
+  <p class="figcap">🖼️ Parallel chunk downloads, for extreme cases (huge datasets, game assets). They work around per-connection throttling.</p>
+  <div class="warn"><b>⚠️ Rarely worth it</b> Most users are limited by their <b>total bandwidth</b>, not by per-connection limits. Pragmatic approach: serve everything through a CDN with good cache headers, make sure range requests work for large files, and let the CDN and browser optimize. Consider parallel downloads only for multi-gigabyte files when users complain about speed despite a good connection.</div>
+
+  <h4>🏁 Conclusion</h4>
+  <ul class="lines roomy heads">
+    <li><b class="hd">👂 Hear "video uploads", "file sharing", "photo storage"?</b>Think immediately: bypass your servers for the data transfer.</li>
+    <li><b class="hd">🔑 The key shift</b>From <b>moving bytes through your infrastructure</b> to <b>orchestrating access permissions and managing distributed state</b>.</li>
+    <li><b class="hd">⚖️ Show both sides</b>Performance benefits and complexity trade-offs: direct uploads for anything over 10 MB, not for small files or compliance-bound data.</li>
+    <li><b class="hd">⚠️ Don't forget state sync</b>This is where many candidates stumble.</li>
+  </ul>
+  <div class="rem"><b>🎤 Say it</b> "For uploads I hand out presigned URLs, multipart for big files, with size and type limits. The DB row starts pending, a storage event marks it complete, reconciliation catches misses, and new files sit in quarantine until scanned. Downloads go through a CDN with signed URLs and range requests."</div>
+
+  <div class="learned">
+    <h4>🧠 Live Insights</h4>
+    <h5>🧩 The multipart vocabulary (a learner's popular summary)</h5>
+    <ul><li><b>Upload ID</b> = the provider's "ticket number" for the whole job. Sent with every chunk.</li>
+      <li><b>Part number</b> = 1, 2, 3... the order of the chunk.</li>
+      <li><b>ETag</b> = the provider's "receipt" for each chunk (usually an MD5 of that chunk). Save them all; you need them to finish.</li>
+      <li><b>Fingerprint</b> = a client-side trick (Uppy and TUS libraries): a hash of file name + size + last-modified time. The browser recognises a half-uploaded file even if the upload ID was lost.</li>
+      <li>Flow: 1️⃣ <b>init</b>: client fingerprints the file and asks the app server for an active upload ID; the server asks S3/GCS for a new one if none exists. 2️⃣ <b>chunk loop</b>: send part + upload ID, get an ETag, record success. 3️⃣ <b>resume</b>: on reconnect the server checks its DB, optionally verifies with S3 <code>ListParts</code>, and tells the client where to continue. 4️⃣ <b>finalize</b>: a Complete request with every part number + ETag; the provider stitches them in order.</li></ul>
+    <h5>🔑 Presigned URLs in practice (learners)</h5>
+    <ul><li>Signing a URL makes no HTTP call; it's computed locally from the app's credentials (refreshing those credentials may need an AWS call).</li>
+      <li>For S3 multipart you must call <code>CreateMultipartUpload</code> first to get the upload ID. That's why the Dropbox breakdown shows a call to S3.</li>
+      <li>With S3, each part has its own presigned URL; GCS and Azure use one session URL. One suggestion: generate the part URLs on the server and hand them out in batches, so you don't race URL expiry across, say, 300 parts. Not confirmed by the course team.</li></ul>
+    <h5>🌍 CDNs (course team)</h5>
+    <ul><li>"Storage service" means any object store: S3, R2, Azure Blob, Google Cloud Storage, B2 and the like.</li>
+      <li>On a cache miss the CDN fetches from its configured <b>origin</b> (your S3 bucket) automatically. The client only ever talks to the CDN URL: signed CDN URL → miss → CDN fetches from S3 → serves the client and caches it.</li>
+      <li>You usually don't "send" files to a CDN; most CDNs act as a proxy in front of your backend. Your app sets cache headers (<code>no-store</code> or a TTL) and the CDN obeys.</li>
+      <li>Viral item? No async job needed. Behind a load balancer that spreads traffic randomly, each app server sees the hot item again and again, a strong signal to flip its own cache header. Servers look only at their own traffic, so there's no contention; the CDN just follows the origin's headers.</li></ul>
+    <h5>📁 Dropbox chunks vs S3 multipart (course team)</h5>
+    <ul><li>Both are true at once. S3 multipart merges parts into one object, but Dropbox adds <b>its own chunking layer</b>: it splits files into <b>4 MB chunks</b>, hashes each, and keeps its own hash → S3-object map. On a change, the client compares hashes and uploads only the changed chunks.</li>
+      <li>A follow-up asked: with fixed offsets, doesn't inserting one byte shift every later chunk's hash? ➕ The well-known answer is <b>content-defined chunking</b>: chunk boundaries come from a rolling hash of the content, so an insert only changes the chunks around it.</li></ul>
+    <h5>🤔 Is completion just trusting the client again?</h5>
+    <ul><li>A learner pushed back: the client calls Complete, and it could crash or send parts out of order.</li>
+      <li>Another learner's answer: <b>before</b> completion, S3 and your service both agree the file is <b>not</b> uploaded (the client can retry; lifecycle rules clean up). <b>Right after</b> completion they disagree until synced. That gap is why events + reconciliation exist.</li></ul>
+    <h5>📊 Progress on the server (course team)</h5>
+    <ul><li>S3 sends no per-chunk events. Let the client track progress; if the server needs the status at some point, S3 <code>ListParts</code> is efficient.</li>
+      <li>A learner added: a status API that calls <code>ListParts</code> works, but watch its request-rate limits.</li></ul>
+  </div>
+</section>
+
+
 
 
 
@@ -17732,7 +18628,8 @@ const COURSES = {
           ['online-auction', 'Online Auction']] },
         { n: '08', id: 'multi-step-processes', title: 'Multi-step Processes', course: '4 lessons · ~135 min · 1 video · 1 quiz · 1 practice', about: ['Real systems must survive failures, retries and steps that run for hours or days.', 'These often become sagas that coordinate many flaky services.', 'Covers distributed transactions, sagas, workflow systems and durable execution.'], lessons: [
           ['multi-step-processes', 'Multi-step Processes'], ['payment-system', 'Payment System']] },
-        { n: '09', id: 'handling-large-blobs', title: 'Handling Large Blobs' },
+        { n: '09', id: 'handling-large-blobs', title: 'Handling Large Blobs', course: '5 lessons · 1 quiz · 1 practice', about: ['Big files like videos, images and documents need special handling.', 'Don\'t push gigabytes through your servers: presigned URLs let clients upload straight to blob storage and download from a CDN.', 'Real systems add resumable uploads, parallel transfers and progress tracking.'], lessons: [
+          ['review-dropbox', 'Review: Dropbox'], ['handling-large-blobs', 'Handling Large Blobs']] },
         { n: '10', id: 'managing-long-running-tasks', title: 'Managing Long Running Tasks' },
         { n: '11', id: 'proximity-based-services', title: 'Proximity-Based Services' },
       ] },
@@ -17759,7 +18656,7 @@ const list = document.getElementById('list')
 // "By topic" goes from the basics to whole designs (Adi, 2026-12-17: Designs sat in the middle,
 // between Patterns and Scaling Reads). A topic not named here keeps its page place, after these.
 const TOPIC_ORDER = ['Interview Basics', 'Networking', 'API Design', 'Data Modeling', 'Database Indexing', 'Caching',
-  'Sharding', 'Consistent Hashing', 'CAP Theorem', 'Numbers to Know', 'Patterns', 'Scaling Reads', 'Scaling Writes', 'Real-time Updates', 'Dealing with Contention', 'Multi-step Processes',
+  'Sharding', 'Consistent Hashing', 'CAP Theorem', 'Numbers to Know', 'Patterns', 'Scaling Reads', 'Scaling Writes', 'Real-time Updates', 'Dealing with Contention', 'Multi-step Processes', 'Handling Large Blobs',
   'Technologies', 'Designs']
 const topicRank = t => { const i = TOPIC_ORDER.indexOf(t); return i < 0 ? TOPIC_ORDER.length : i }
 const cards = [...list.querySelectorAll('section.card')].sort((a, b) => topicRank(a.dataset.topic) - topicRank(b.dataset.topic))
