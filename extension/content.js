@@ -16,6 +16,9 @@
   }
 
   // Once a second is cheap (one localStorage read) and catches every Start, Pause and Skip.
+  // The storage event also catches a Start or Pause made in another tracker tab straight away, even while
+  // Chrome slows this tab's timer down because it is in the background.
   var timer = setInterval(check, 1000)
+  window.addEventListener('storage', function (e) { if (e.key === BlockerRules.STATE_KEY) check() })
   check()
 })()

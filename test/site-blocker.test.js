@@ -19,7 +19,7 @@ function sandbox(files, extra) {
   for (const f of files) vm.runInContext(read(f), sb)
   return sb
 }
-const core = sandbox(['js/dates.js', 'apps/focus-core.js', 'extension/rules.js'])
+const core = sandbox(['js/dates.js', 'apps/focus-core.js', 'extension/rules.js'], { URL })
 const C = core.FocusCore, R = core.BlockerRules
 
 test('the extension reads the same localStorage key the timer writes', () => {
@@ -48,9 +48,21 @@ test('what is typed in the popup becomes a bare domain, or nothing', () => {
   for (const bad of ['', 'youtube', 'not a site', 'https://', '<b>.com']) assert.equal(R.cleanDomain(bad), '', bad)
 })
 
+test('a host is listed when it is a listed site or one of its subdomains, never a look-alike', () => {
+  const sites = ['youtube.com', 'x.com']
+  for (const h of ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'X.com']) assert.ok(R.isListed(h, sites), h)
+  for (const h of ['notyoutube.com', 'youtube.co', 'max.com', '']) assert.ok(!R.isListed(h, sites), h)
+})
+
+test('the blocked page only offers a plain web address back', () => {
+  assert.equal(R.originalUrl('#https://www.youtube.com/watch?v=1#t=5').href, 'https://www.youtube.com/watch?v=1#t=5')
+  for (const bad of ['', '#', '#javascript:alert(1)', '#chrome://settings', '#not a url']) assert.equal(R.originalUrl(bad), null, bad)
+})
+
 // A fake of the few chrome.* calls the service worker makes, with storage that fires onChanged like Chrome's.
 function fakeChrome(now) {
-  const store = {}, listeners = {}, log = { rules: [], badge: '', alarms: {} }
+  const store = {}, listeners = {}, log = { rules: [], badge: '', alarms: {}, moved: [] }
+  const tabs = [{ id: 7, url: 'https://www.youtube.com/watch?v=1' }, { id: 8, url: 'https://notyoutube.com/' }, { id: 9, url: 'https://github.com/' }]
   const on = name => ({ addListener: fn => { listeners[name] = fn } })
   const chrome = {
     storage: { local: {
@@ -62,10 +74,18 @@ function fakeChrome(now) {
     } },
     action: { setBadgeText: ({ text }) => { log.badge = text }, setBadgeBackgroundColor: () => {} },
     alarms: { create: (name, { when }) => { log.alarms[name] = when }, clear: name => { delete log.alarms[name] }, onAlarm: on('alarm') },
-    runtime: { onMessage: on('message'), onStartup: on('startup'), onInstalled: on('installed') },
+    runtime: { onMessage: on('message'), onStartup: on('startup'), onInstalled: on('installed'), getURL: f => 'chrome-extension://abc/' + f },
+    // Chrome's url patterns, roughly: "*://d/*" or "*://*.d/*" against the tab's host.
+    tabs: {
+      query: ({ url }, cb) => cb(tabs.filter(t => url.some(p => {
+        const host = new URL(t.url).hostname, d = p.replace(/^\*:\/\/(\*\.)?/, '').replace(/\/\*$/, '')
+        return p.includes('://*.') ? host.endsWith('.' + d) : host === d
+      }))),
+      update: (id, { url }) => log.moved.push([id, url]),
+    },
   }
   // Chrome runs each file on its own (importScripts loads rules.js first), so the vm does too.
-  sandbox(['extension/rules.js', 'extension/background.js'], { chrome, Date: { now: () => now.t }, Number, importScripts: () => {} })
+  sandbox(['extension/rules.js', 'extension/background.js'], { chrome, URL, Date: { now: () => now.t }, Number, importScripts: () => {} })
   return { store, listeners, log }
 }
 
@@ -78,7 +98,10 @@ test('the service worker blocks the listed sites while a block runs, and unblock
   store.sites = ['youtube.com', 'x.com']
   listeners.message({ type: 'focus', until: 1000 + 25 * MIN })
   assert.equal(log.rules.length, 1)
-  assert.deepEqual(JSON.parse(JSON.stringify(log.rules[0].action)), { type: 'block' })
+  assert.deepEqual(JSON.parse(JSON.stringify(log.rules[0].action)),
+    { type: 'redirect', redirect: { regexSubstitution: 'chrome-extension://abc/blocked.html#\\1' } }, 'the 🍅 page, with the asked-for address after #')
+  assert.equal(log.rules[0].condition.regexFilter, '^(https?://.*)$')
+  assert.deepEqual(log.moved, [[7, 'chrome-extension://abc/blocked.html#https://www.youtube.com/watch?v=1']], 'an already open listed tab moves to the 🍅 page; a look-alike host does not')
   assert.deepEqual([...log.rules[0].condition.requestDomains], ['youtube.com', 'x.com'])
   assert.equal(log.badge, 'ON')
   assert.equal(log.alarms['focus-end'], 1000 + 25 * MIN, 'an alarm ends it even if the tracker tab is closed')
@@ -121,6 +144,7 @@ test('the content script tells the extension only when blocking turns on or off'
     chrome: { runtime: { sendMessage: m => sent.push(m) } },
     localStorage: { getItem: k => (k in ls ? ls[k] : null) },
     setInterval: fn => { timers.push(fn); return 1 }, clearInterval: () => {},
+    window: { addEventListener: (type, fn) => { if (type === 'storage') timers.storage = fn } },
     Date, JSON,
   })
   assert.deepEqual(sent.map(m => m.until), [0], 'reports off on load')
@@ -133,20 +157,36 @@ test('the content script tells the extension only when blocking turns on or off'
   ls['focus-state-v1'] = JSON.stringify({ mode: 'focus', status: 'paused', leftMs: MIN, startedAt: Date.now() })
   timers[0]()
   assert.deepEqual(sent.map(m => m.until), [0, end, 0])
+  // A Start in another tracker tab arrives as a storage event, without waiting for the next tick.
+  ls['focus-state-v1'] = JSON.stringify({ mode: 'focus', status: 'running', endAt: end, startedAt: Date.now() })
+  timers.storage({ key: 'focus-state-v1' })
+  assert.deepEqual(sent.map(m => m.until), [0, end, 0, end])
 })
 
-test('the manifest is MV3, runs on the live tracker only, and asks for no access to other sites', () => {
+test('the icons are real PNGs of the sizes the manifest names, and match their drawing script', () => {
+  const { png, SIZES } = require('../scripts/build-extension-icons.js')
+  for (const size of SIZES) {
+    const file = fs.readFileSync(path.join(ROOT, 'extension', 'icon-' + size + '.png'))
+    assert.equal(file.toString('latin1', 1, 4), 'PNG')
+    assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [size, size])
+    assert.ok(file.equals(png(size)), 'icon-' + size + '.png is out of date: run node scripts/build-extension-icons.js')
+  }
+})
+
+test('the manifest is MV3, its content script runs on the live tracker only, and every file it names exists', () => {
   const m = JSON.parse(read('extension/manifest.json'))
   assert.equal(m.manifest_version, 3)
   assert.deepEqual(m.content_scripts[0].matches, ['https://tracker-roan-nine.vercel.app/*'])
   assert.deepEqual(m.content_scripts[0].js, ['rules.js', 'content.js'])
   assert.deepEqual(m.permissions.sort(), ['alarms', 'declarativeNetRequest', 'storage'])
-  assert.equal(m.host_permissions, undefined)
-  for (const f of [m.background.service_worker, m.action.default_popup, ...m.content_scripts[0].js]) {
+  // Sending a listed site to the 🍅 page (a redirect) and moving already open tabs both need site access.
+  assert.deepEqual(m.host_permissions, ['<all_urls>'])
+  assert.deepEqual(m.web_accessible_resources[0].resources, ['blocked.html'])
+  for (const f of [m.background.service_worker, m.action.default_popup, ...m.content_scripts[0].js, ...Object.values(m.icons), 'blocked.html', 'blocked.js', 'blocked.css']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'extension', f)), f + ' is missing')
   }
   // MV3 extension pages refuse inline scripts, so the popup must load its code from files.
-  assert.doesNotMatch(read('extension/popup.html'), /<script>(?!<)/)
+  for (const page of ['popup.html', 'blocked.html']) assert.doesNotMatch(read('extension/' + page), /<script>(?!<)/, page)
 })
 
 test('the download on the focus page is the current extension folder', () => {
@@ -181,6 +221,11 @@ test('in a browser: ✕ hides the banner, it stays hidden after a reload, and Se
     await page.goto(base + '/apps/focus.html')
     const banner = page.locator('#blocker-banner')
     assert.ok(await banner.isVisible())
+    const { textH, lineH } = await page.evaluate(() => {
+      const t = document.querySelector('.bb-text')
+      return { textH: t.getBoundingClientRect().height, lineH: parseFloat(getComputedStyle(t).lineHeight) || 20 }
+    })
+    assert.ok(textH < lineH * 1.5, 'the banner text fits on one line on a computer (' + textH + 'px)')
     await page.click('#btn-blocker-setup')
     assert.ok(await page.locator('#blocker-dialog').isVisible())
     await page.locator('#blocker-dialog .ok').click()
