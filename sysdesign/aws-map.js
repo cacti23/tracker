@@ -370,7 +370,110 @@ const CONCEPTS = [
   ['🔭 Observability', [['Metrics + p99', 'obs:1'], ['Alarms', 'obs:2'], ['Distributed tracing', 'obs:3'], ['Structured logs', 'obs:4'], ['SLOs + error budgets', 'obs:6']]],
 ]
 
-const AWSMAP = { MAP, ZONES, SUBNETS, NODES, SG, NACL, RT, WAF, TRACES, CONCEPTS }
+// 📘 More on each step, shown under the map with the boxes the step touches. One entry per step (null = none).
+const MORE = {
+  order: [
+    'DNS answers are cached at every level (the phone, the resolver), each for the record\'s TTL. That\'s why DNS changes spread slowly, and why records you may need to fail over get short TTLs. An <b>alias</b> record is Route 53\'s way to point a name at an AWS resource, even at the zone apex (<code>shopkart.in</code>), where a CNAME isn\'t allowed.',
+    'CloudFront\'s DNS returns edge addresses close to the resolver asking, so each user is sent to a nearby edge. Route 53 can do the same for your own regions with <b>latency-based</b> or <b>geolocation</b> routing.',
+    null, null,
+    'How a load balancer picks a target: the ALB uses round robin by default, or "least outstanding requests". A target that fails its health check gets no new requests until it passes again. Tasks are <b>registered</b> and <b>deregistered</b> as they start and stop, with a short draining time so in-flight requests finish.',
+    null, null, null, null, null, null,
+    'Why NAT and not a public IP per task: private tasks can\'t be reached from the internet at all, and partners see one fixed address to allow-list. 👎 NAT is billed per GB, so heavy AWS traffic should use VPC endpoints instead (step 10).',
+    null, null, null, null, null, null, null,
+  ],
+  hook: [null, null,
+    'Path-based routing lets one public entry point serve many services. The internet only ever sees the ALB; each service stays private behind it.',
+    null,
+    'A webhook signature is an HMAC of the body plus a timestamp, made with a secret only you and Stripe know. Checking the timestamp too stops someone replaying an old genuine message.',
+    null, null, null],
+  s3: [null, null, null,
+    'A pre-signed URL carries its own expiry and signature, made with the API\'s credentials, so S3 can check it without asking your servers. Uploads work the same way: the app gets a pre-signed PUT URL and sends large files straight to S3.',
+    null],
+  az: [
+    'An Availability Zone is one or more data centres with their own power and network, kilometres apart from the others in its region (within about 100 km), yet close enough for fast links. Spreading every tier across 2 or more AZs is the standard way to survive one failing.',
+    'Health checks are only as good as what they test. A check that only says "the process is up" keeps sending traffic to a task whose database connection is broken; a check that tests too much can mark every task unhealthy at once.',
+    'Aurora keeps 6 copies of the data across 3 AZs and promotes a reader in about 30 seconds. Apps should connect through the cluster endpoint and retry briefly on connection errors, so a failover shows up as a short blip.',
+    'Async replication always has a small window of loss on failover. That\'s why anything that must not be lost (the idempotency key) is also stored in the database, not only in the cache.',
+    null, null, null, null, null, null],
+  browse: [
+    'Why tokens and not server sessions: a session needs a shared store that every request reads. A JWT carries its own claims, so checking it is pure CPU. 👎 The trade-off: a JWT can\'t easily be taken back before it expires, so access tokens are kept short and the refresh token is the one you revoke.',
+    'Inside a JWT: a header (the algorithm), a payload (claims such as <code>sub</code>, <code>exp</code>, <code>aud</code>) and a signature. It is <b>signed, not encrypted</b>: anyone can read the payload, so never put secrets in it. Check the signature, expiry, issuer and audience on every request.',
+    'What belongs at the edge: anything that is the same for everyone and changes rarely (images, JS, CSS, video segments). Two wins: users get answers from a nearby edge, and the origin sees only the misses. The number to watch is the <b>cache hit ratio</b>.',
+    '🎛️ Three ways to change a cached file: wait for the TTL; <b>invalidate</b> the path (it takes a little while to reach every edge); or use <b>versioned names</b>, which is instant and safe, because the old file stays valid for anyone still using it.',
+    '🆚 Layer 4 vs Layer 7: a Network Load Balancer works on TCP/UDP, is very fast and can keep the client\'s IP, but can\'t read paths. An ALB reads HTTP, so it routes by path or host, ends TLS and health-checks with an HTTP call. An <b>API Gateway</b> adds API keys, per-client quotas and request validation on top.',
+    'Inside the VPC, being on the private network doesn\'t prove who you are, so each service checks the token (defence in depth). It also checks <b>authorisation</b>: is user 81 allowed to see this item? The token says who she is, not what she may touch.',
+    '📚 Cache patterns: <b>cache-aside</b> (the app reads and fills, as here; the most common), <b>read-through</b> (the cache loads from the database itself), <b>write-through</b> (write cache and database together), <b>write-back</b> (write the cache, flush later: fast, but data can be lost). Cache-aside keeps working if Redis is down, just slower.',
+    'Replicas are updated <b>asynchronously</b>: the writer doesn\'t wait for them, so writes stay fast and a reader can be slightly behind. Read replicas scale <b>reads only</b>. To scale writes you split the data across partitions (see the ⚡ trip\'s DynamoDB steps).',
+    'Pick a TTL by how stale the data may be: product text, minutes; price and stock, seconds or no cache; anything about money, read from the source. Redis also needs an <b>eviction policy</b> for when memory fills (for a pure cache, usually <code>allkeys-lru</code>).',
+    'Rough orders of magnitude worth knowing: Redis under a millisecond, an indexed database read a few milliseconds, a trip across the internet tens to hundreds of milliseconds. That gap is why every cache layer pays off.',
+    'The usual recipe: a TTL as a safety net plus delete-on-write. When several services cache the same data, publish a change event so each one can drop its own copy.',
+    'Other ways to get read-your-writes: always read a user\'s own data from the writer, or remember when they last wrote and use a replica only after it has caught up. 🧠 Name it: replicas give <b>eventual consistency</b>, the writer gives <b>strong consistency</b>.',
+    'Hot keys also hurt <b>sharded</b> caches: consistent hashing sends one key to one node, and that node overloads. Copies of the key on several nodes, or a small local cache with a 1–5 s TTL in each task, spread the load.',
+    null,
+  ],
+  search: [
+    'Why not write to the database and OpenSearch straight from Catalog? That\'s a <b>dual write</b>: if the second write fails, the two disagree for good. With the outbox and a stream, the index becomes a <b>derived view</b> that can always be rebuilt by replaying events.',
+    '🆚 Queue vs stream: a <b>queue</b> (SQS) gives each message to one consumer and deletes it once it\'s done. A <b>stream</b> (Kinesis, Kafka) keeps an ordered log that many consumers read at their own position, and can read again. Order is kept per shard, never across the whole stream.',
+    'Shards set the parallelism: you can\'t have more active readers than shards, so more traffic means splitting shards. If a reader falls behind, its records wait. That delay is <b>consumer lag</b> (Kinesis reports it as iterator age), the metric to alarm on.',
+    'Idempotency, with a different tool each time: Redis <code>SET NX</code> in the 🛒 trip, a table of processed ids in 📢, a version check here. Each answers "what if this arrives twice?", which every at-least-once system has to answer.',
+    'The index itself is split into <b>primary shards</b> spread over the nodes. A search runs on every shard in parallel and the results are merged. Replicas add safety and read capacity, but each one is a full extra copy of the data.',
+    'Search requests are reads, so the 📖 tools apply: popular queries can be cached for a few seconds, and autocomplete is usually a separate, smaller index built for prefixes.',
+    'Search features interviewers ask about: typo tolerance (fuzzy matching), synonyms (sneakers = shoes), filters and facets (counts per brand), and paging with <code>search_after</code> instead of deep page numbers.',
+    '🆚 Lake vs warehouse: a <b>data lake</b> is cheap files in S3, queried on demand (Athena). A <b>warehouse</b> (Redshift) loads data into a database built for large analytical queries. Either way, reports never run on the production database, so they can\'t slow checkout down.',
+    null,
+  ],
+  sale: [
+    'Back-of-envelope: 50,000 requests a second for a few seconds, and only 500 can succeed. The goal is to <b>reject or queue the rest cheaply and early</b>, so the expensive parts (the database, payments) see about 500 real orders.',
+    'Stateless means sessions, carts and counters live in shared stores (Redis, DynamoDB), never in one task\'s memory. That\'s what lets the load balancer send any request anywhere, and lets Auto Scaling remove tasks safely.',
+    '🪣 Rate-limit algorithms: <b>fixed window</b> (simple, but bursts at the window edges), <b>sliding window</b> (smoother), <b>token bucket</b> (short bursts up to the bucket size, then a steady rate), <b>leaky bucket</b> (a steady output rate). Limit per user or API key, and answer <code>429</code> so clients back off.',
+    'This is <b>optimistic concurrency</b>: no lock, just "do it only if the condition still holds". In SQL it\'s <code>UPDATE stock SET n = n − 1 WHERE id = 42 AND n > 0</code>, then check how many rows changed. The other way, <code>SELECT … FOR UPDATE</code>, locks the row and queues every buyer behind it.',
+    'Choosing a partition key: many distinct values and evenly spread traffic. A user id is usually good; a status flag or one hot product is bad. The same rule holds for Kafka partitions, Cassandra and any sharded database.',
+    'Queues also protect against failure: if Aurora is slow or down, orders wait in SQS instead of failing. SQS keeps messages up to 14 days; alarm on the age of the oldest message.',
+    '202 means "accepted, not done yet". Return an id and a way to check: <code>GET /orders/8813</code> (polling), a WebSocket or Server-Sent Events push, or a webhook for server-to-server clients.',
+    'Scale on the metric that measures the work: CPU for compute-heavy services, requests per target for web tasks, <b>backlog per task</b> for queue workers. Scale out fast and in slowly, so a short dip doesn\'t remove tasks you need a minute later.',
+    'Workers are <b>competing consumers</b>: many readers on one queue, each message to one of them. More workers mean more throughput, until the next bottleneck: here Aurora\'s writer or Stripe\'s rate limits.',
+    'Set the visibility timeout longer than the slowest job (here a payment with its retries). Too short, and two workers can process the same order at once; too long, and a crashed job waits a long time before its retry. A worker can extend it for a long job.',
+    'A network can\'t promise exactly-once <b>delivery</b>, but you can get an exactly-once <b>effect</b>: at-least-once delivery plus an idempotency key. Stripe stores the key and returns the first result to a repeat.',
+    'Without jitter, clients that failed together retry together and knock the service over again: a <b>retry storm</b>. Cap the number of retries, and retry only errors that can succeed later (timeouts, 503), never a 400.',
+    'Two ways to run a saga: <b>choreography</b> (each service reacts to an event and emits the next) or <b>orchestration</b> (one coordinator, such as AWS Step Functions, calls each step and runs the undos). Two-phase commit is the classic alternative, but it blocks if the coordinator fails, and Stripe doesn\'t take part in it.',
+    null,
+  ],
+  events: [
+    'An outbox table is just <code>(id, type, payload, created_at, sent_at)</code>. It turns "write to the database AND publish" into one local transaction, the only atomic write a single database can promise.',
+    'Polling is simple but adds a little delay and load. <b>Change data capture</b> reads the database\'s own change log instead (tools such as Debezium or AWS DMS): faster, but more moving parts.',
+    '🆚 Event vs command: <code>OrderPaid</code> is an <b>event</b>, a fact that already happened, and anyone may react to it. "SendEmail" would be a <b>command</b>, asking one service to do one thing. Name events in the past tense and keep them small: ids plus what changed.',
+    'SNS pushes messages on and doesn\'t keep them. An SQS queue behind each subscription gives each consumer durable storage, its own retries and its own DLQ. A subscription filter lets the warehouse queue receive only the events it needs.',
+    'Why duplicates happen at all: a worker finishes the job but crashes before deleting the message, or the relay publishes twice. A standard SQS queue can also, rarely, deliver a message twice. FIFO queues remove duplicates within 5 minutes and keep order, at lower throughput.',
+    'Once the bug is fixed, SQS can <b>redrive</b> the DLQ\'s messages back to the source queue. Never drop them silently: each one is an invoice or an email that a customer is waiting for.',
+    'The connection problem: a user\'s WebSocket lives on exactly one server, but the news can come from anywhere. Pub/sub (Redis here, or a managed option such as API Gateway WebSocket APIs) separates "who has the news" from "who holds the socket".',
+    'Redis pub/sub keeps nothing. When missed updates matter, use Redis Streams or a per-user inbox in a database, and let the app ask for "everything since id X" when it reconnects.',
+    'Choosing a push channel: <b>WebSocket</b> for two-way traffic like chat, <b>SSE</b> for one-way server → app updates over plain HTTP, <b>long polling</b> as the fallback. Every open socket holds memory, so connection servers are sized by users connected at once, not by requests per second.',
+    null,
+  ],
+  region: [
+    'Aurora Global Database copies at the storage layer, so the Mumbai writer isn\'t slowed down by Singapore. The secondary region can also serve local reads.',
+    'Here only one region writes at a time (Mumbai, then Singapore after the failover), so conflicts can\'t happen. If both regions sold the same pair in the same moment, one decrement could be lost to last-writer-wins, which is why active-active designs give each item or user a home region.',
+    'Replication is not a backup: a delete or a bad write is copied too. Keep S3 versioning and database backups (point-in-time recovery) so you can go back in time, not only sideways to another region.',
+    'Whole-region outages are rare; partial ones (one service in one region) are more common. Decide ahead of time what triggers a failover, and practise it: a failover nobody has rehearsed is a guess.',
+    'Health checks should test what users need (a <code>/health</code> that also checks the database), and Route 53 checks from several locations around the world, so one flaky checker can\'t trigger a failover.',
+    'RPO answers "how much data can we lose?", RTO answers "how long can we be down?". Lower numbers cost more: synchronous writes to Singapore would give an RPO of zero, but every order would wait for a round trip between the regions.',
+    '🆚 Pilot light vs warm standby: a pilot light keeps the data copied but almost no servers running, so it\'s cheaper but slower to start. A warm standby keeps a small working copy that can take some traffic straight away.',
+    'Clients keep retrying through the switch, and idempotency keys (from the 🛒 trip) make it safe to resend an order that was in flight when Mumbai went down.',
+    'Moving back to Mumbai later is a planned job. Aurora calls a planned move a <b>switchover</b>, and it loses no data.',
+    'The global table needed no promotion step at all, which is why DynamoDB global tables are a popular choice for multi-region writes.',
+    null,
+  ],
+  obs: [
+    'Two checklists: <b>RED</b> for services (Rate, Errors, Duration) and <b>USE</b> for resources (Utilisation, Saturation, Errors: CPU, memory, disk, queue depth). Tag metrics by service, endpoint and AZ so you can slice them.',
+    'Good alarms are few and actionable: each one says what is hurting users and links to a runbook. Too many alarms teach people to ignore them.',
+    'Tracing needs <b>context propagation</b>: every service passes the trace id on in its outgoing calls and queue messages. Traces are usually <b>sampled</b> (a small share of requests) to keep the cost down.',
+    'Logs answer questions you didn\'t plan for, but they cost the most. Log fields (<code>{"order":8813,"ms":2100}</code>), not sentences; set a retention period; and never log secrets or card numbers.',
+    'Name the patterns: a <b>timeout</b> bounds the wait, a <b>retry budget</b> bounds the extra load, a <b>circuit breaker</b> stops calling a failing dependency, and <b>bulkheads</b> (a separate pool per dependency) stop one slow partner from using up every connection.',
+    null,
+  ],
+}
+
+const AWSMAP = { MAP, ZONES, SUBNETS, NODES, SG, NACL, RT, WAF, TRACES, CONCEPTS, MORE }
 if (typeof module !== 'undefined' && module.exports) module.exports = AWSMAP
 root.AWSMAP = AWSMAP
 if (typeof document === 'undefined') return
@@ -553,9 +656,16 @@ function mount(root) {
     return ''
   }
   const HINT = '<p class="am-hint">👆 Tap any box, subnet, 🚧 NACL or 🛣️ route badge to see its rules.</p>'
-  function showChecks(step) {
-    const cs = step.c || []
-    insp.innerHTML = cs.length ? `<div class="am-ih">🔍 Checked on this step (${cs.length})</div><div class="am-cards">${cs.map(checkCard).join('')}</div>` : HINT
+  // Under the map, every step explains itself: the idea it teaches, more detail, the boxes it touches, the rules it checked
+  const ideasOf = (t, k) => CONCEPTS.flatMap(([, cs]) => cs).filter(([, at]) => k == null ? at.split(':')[0] === t.id : at === t.id + ':' + k)
+  const ideaLinks = cs => cs.length ? `<div class="am-ig am-trip"><b>🧭 Ideas in this trip</b><div>${cs.map(([l, at]) => `<a href="#" data-am="${at}">${l}</a>`).join('')}</div></div>` : ''
+  const boxCard = id => { const n = NODES[id]; return `<div class="am-box"><b>${n.t}</b>${n.aws ? ` <span class="aws">☁️ ${n.aws}</span>` : ''}<p>${n.what}</p>${n.ana ? `<p class="ana">🏢 ${n.ana}</p>` : ''}</div>` }
+  function showStep(step) {
+    const ideas = ideasOf(tr, i).map(c => c[0]), more = (MORE[tr.id] || [])[i - 1], boxes = [...new Set(nodesOf(step))], cs = step.c || []
+    insp.innerHTML = `<div class="am-ih">📘 Step ${i} of ${tr.steps.length}${ideas.length ? ' · ' + ideas.join(' · ') : ''}</div>` +
+      (more ? `<p class="am-more">${more}</p>` : '') + (step.end ? ideaLinks(ideasOf(tr)) : '') +
+      (boxes.length ? `<div class="am-ih">📦 On this step</div><div class="am-boxes">${boxes.map(boxCard).join('')}</div>` : '') +
+      (cs.length ? `<div class="am-ih">🔍 Checked on this step (${cs.length})</div><div class="am-cards">${cs.map(checkCard).join('')}</div>` : '')
   }
   function showNode(id) {
     const n = NODES[id]
@@ -661,7 +771,7 @@ function mount(root) {
     cnt.textContent = `${i} / ${tr.steps.length}`
     dots.querySelectorAll('button').forEach((b, k) => { b.classList.toggle('on', k === i); b.classList.toggle('done', k < i) })
     $('.am-prev').disabled = i === 0; $('.am-next').disabled = i === tr.steps.length
-    if (step) showChecks(step); else insp.innerHTML = HINT
+    if (step) showStep(step); else insp.innerHTML = ideaLinks(ideasOf(tr)) + HINT
     // Camera: follow the packet, or show the whole map at the start and the end
     if (follow.checked && step && !step.end) {
       const ps = step.p ? points(step.p) : [], ns = nodesOf(step).map(id => NODES[id])

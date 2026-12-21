@@ -100,3 +100,13 @@ test('dead zones and the concept index point at real zones and real steps', () =
     }
   }
 })
+
+test('every step of the new trips has a longer explanation, and every MORE list lines up with its trip', () => {
+  for (const [id, rows] of Object.entries(M.MORE)) {
+    const t = M.TRACES.find(x => x.id === id)
+    assert.ok(t, `MORE has an unknown trip ${id}`)
+    assert.equal(rows.length, t.steps.length, `${id}: one MORE entry per step`)
+    const isNew = ['browse', 'search', 'sale', 'events', 'region', 'obs'].includes(id)
+    t.steps.forEach((s, k) => assert.ok(s.end ? rows[k] === null : isNew ? typeof rows[k] === 'string' && rows[k].length > 40 : rows[k] === null || rows[k].length > 40, `${id} step ${k + 1}: text missing`))
+  }
+})
