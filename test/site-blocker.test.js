@@ -7,6 +7,7 @@ const assert = require('node:assert/strict')
 const fs = require('fs')
 const path = require('path')
 const vm = require('vm')
+const { startServer, openBrowser, SKIP } = require('./prod-server')
 
 const ROOT = path.join(__dirname, '..')
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8')
@@ -153,10 +154,47 @@ test('the download on the focus page is the current extension folder', () => {
   assert.ok(build().equals(fs.readFileSync(OUT)), 'apps/pomodoro-site-blocker.zip is out of date: run node scripts/build-extension-zip.js')
 })
 
-test('the focus page offers the download and the install steps, folded away under the history', () => {
-  const html = read('apps/focus.html')
-  assert.match(html, /<details class="blocker"[^>]*>(?![^]*<details class="blocker"[^>]*\bopen)/, 'one blocker card, shut by default')
+// Adi (2026-12-21): the first card sat folded at the bottom where nobody saw it. It is now a slim banner
+// under the title, with ✕ to hide it; Settings brings it back and opens the steps.
+test('the focus page shows the site blocker banner near the top, with set up and hide', () => {
+  const html = read('apps/focus.html'), js = read('apps/focus.js')
+  const banner = html.indexOf('id="blocker-banner"')
+  assert.ok(banner > 0 && banner < html.indexOf('class="timer-card"'), 'the banner sits above the timer')
+  for (const id of ['btn-blocker-setup', 'btn-blocker-hide', 'blocker-show', 'btn-blocker-steps', 'blocker-dialog']) assert.match(html, new RegExp('id="' + id + '"'), id)
   assert.match(html, /href="pomodoro-site-blocker\.zip" download/)
   assert.match(html, /Load unpacked/)
-  assert.ok(html.indexOf('id="history"') < html.indexOf('class="blocker"'), 'below the history, so the timer stays first')
+  assert.doesNotMatch(html, /<details class="blocker"/, 'the old card at the bottom is gone')
+  // Hidden per device: the extension is installed per browser, so the key must not sync.
+  assert.match(js, /const BLOCKER_HIDDEN = 'focus-blocker-hidden-v1'/)
+  assert.ok(!read('js/notebook/main.js').includes('focus-blocker-hidden-v1'))
+  // The Settings row has no name, so the settings form must skip it rather than save s[''].
+  assert.match(js, /if \(!el\.name\) return/)
+})
+
+test('in a browser: ✕ hides the banner, it stays hidden after a reload, and Settings brings it back', { skip: SKIP }, async () => {
+  const { server, base } = await startServer()
+  const { browser, context } = await openBrowser()
+  try {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.goto(base + '/apps/focus.html')
+    const banner = page.locator('#blocker-banner')
+    assert.ok(await banner.isVisible())
+    await page.click('#btn-blocker-setup')
+    assert.ok(await page.locator('#blocker-dialog').isVisible())
+    await page.locator('#blocker-dialog .ok').click()
+    await page.click('#btn-blocker-hide')
+    assert.ok(!(await banner.isVisible()))
+    await page.reload()
+    assert.ok(!(await banner.isVisible()), 'stays hidden after a reload')
+    await page.click('#btn-settings')
+    assert.equal(await page.locator('#blocker-show').isChecked(), false)
+    await page.locator('#blocker-show').check()
+    await page.locator('#settings .ok').click()
+    assert.ok(await banner.isVisible(), 'Settings brings it back')
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('focus-settings-v1') || '{}'))
+    assert.ok(!('' in saved), 'the row did not leak into the timer settings')
+    assert.deepEqual(errors, [])
+  } finally { await browser.close(); server.close() }
 })
