@@ -3,6 +3,8 @@
 // counter: a reload, a closed tab or a sleeping laptop still knows exactly how much time is left.
 // `var` so it is a plain global on the page and in the tests' vm sandboxes.
 var FocusCore = (function () {
+  // The Pomodoro site blocker (extension/) reads KEYS.state and its mode / status / endAt to know when a
+  // focus block runs. Renaming them breaks it; test/site-blocker.test.js will say so.
   var KEYS = { state: 'focus-state-v1', log: 'focus-log-v1', tasks: 'focus-tasks-v1', active: 'focus-active-task-v1', settings: 'focus-settings-v1' }
   // pomofocus's defaults, plus Adi's standing-desk cycle: sit for 3, walk, stand for the 4th. Adi never
   // takes the long break (2026-11-30), so it is off by default: the cycle then ends on a short break.
