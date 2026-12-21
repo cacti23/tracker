@@ -54,21 +54,31 @@ test('a host is listed when it is a listed site or one of its subdomains, never 
   for (const h of ['notyoutube.com', 'youtube.co', 'max.com', '']) assert.ok(!R.isListed(h, sites), h)
 })
 
-test('YouTube focus mode runs during a focus block unless switched off, and a listed youtube.com means focus mode', () => {
-  const now = 1000, run = { until: now + MIN, sites: [] }
-  assert.ok(R.youtubeFocus(run, now), 'on by default during a block')
-  assert.ok(R.youtubeFocus(Object.assign({}, run, { ytFocus: true }), now))
-  assert.ok(!R.youtubeFocus(Object.assign({}, run, { ytFocus: false }), now), 'switched off in the popup')
-  assert.ok(!R.youtubeFocus({ until: 0, sites: [] }, now), 'no block running')
-  assert.ok(!R.youtubeFocus({ until: now - 1, sites: [] }, now), 'block ended')
-  assert.ok(R.youtubeFocus(Object.assign({}, run, { sites: ['youtube.com'] }), now), 'youtube.com on the list still gets focus mode')
+// Adi (2026-12-21): two tiers per site. 🚫 full block: the site doesn't open. 🎯 focus mode: it opens with
+// distractions hidden (YouTube only for now). Listing youtube.com used to shut YouTube completely.
+test('each listed site has a tier, and older bare-domain lists read the way they used to', () => {
+  const plain = v => JSON.parse(JSON.stringify(v))
+  assert.deepEqual(plain(R.entries({ sites: [{ d: 'reddit.com', tier: 'full' }, { d: 'youtube.com', tier: 'focus' }] })),
+    [{ d: 'reddit.com', tier: 'full' }, { d: 'youtube.com', tier: 'focus' }])
+  assert.deepEqual(plain(R.entries({ sites: [{ d: 'reddit.com', tier: 'focus' }] })), [{ d: 'reddit.com', tier: 'full' }], 'only YouTube has a focus mode')
+  assert.deepEqual(plain(R.entries({ sites: ['youtube.com', 'reddit.com'] })), [{ d: 'youtube.com', tier: 'focus' }, { d: 'reddit.com', tier: 'full' }], 'bare youtube.com reads as focus mode')
+  assert.deepEqual(plain(R.entries({ sites: ['youtube.com'], ytFocus: false })), [{ d: 'youtube.com', tier: 'full' }], 'unless the old switch was off')
+  assert.deepEqual(plain(R.entries({ sites: [null, 7, { tier: 'full' }] })), [])
+  assert.deepEqual(plain(R.entries(null)), [])
+  assert.ok(R.hasFocusMode('youtube.com') && R.hasFocusMode('m.youtube.com') && !R.hasFocusMode('notyoutube.com'))
+})
+
+test('only full-block sites go to the 🍅 page, and YouTube focus mode needs YouTube in the focus tier and a running block', () => {
+  const now = 1000, until = now + MIN
+  const sites = [{ d: 'youtube.com', tier: 'focus' }, { d: 'reddit.com', tier: 'full' }, { d: 'notyoutube.com', tier: 'full' }]
+  assert.deepEqual([...R.blockedSites({ sites })], ['reddit.com', 'notyoutube.com'])
+  assert.deepEqual([...R.blockedSites({ sites: [{ d: 'youtube.com', tier: 'full' }] })], ['youtube.com'], 'full-block YouTube is blocked like any site')
+  assert.ok(R.youtubeFocus({ until, sites }, now))
+  assert.ok(!R.youtubeFocus({ until: 0, sites }, now), 'no block running')
+  assert.ok(!R.youtubeFocus({ until: now - 1, sites }, now), 'block ended')
+  assert.ok(!R.youtubeFocus({ until, sites: [{ d: 'reddit.com', tier: 'full' }] }, now), 'YouTube not listed: left alone')
+  assert.ok(!R.youtubeFocus({ until, sites: [{ d: 'youtube.com', tier: 'full' }] }, now), 'full block wins')
   assert.ok(!R.youtubeFocus(null, now))
-  // Adi (2026-12-21): with youtube.com on the list, YouTube did not open at all. Listing it now means focus mode.
-  const sites = ['youtube.com', 'm.youtube.com', 'reddit.com', 'notyoutube.com']
-  assert.deepEqual([...R.blockedSites({ sites })], ['reddit.com', 'notyoutube.com'], 'focus mode on by default: YouTube is trimmed, not blocked')
-  assert.deepEqual([...R.blockedSites({ sites, ytFocus: true })], ['reddit.com', 'notyoutube.com'])
-  assert.deepEqual([...R.blockedSites({ sites, ytFocus: false })], sites, 'focus mode off: YouTube is blocked like any other site')
-  assert.deepEqual([...R.blockedSites(null)], [])
 })
 
 test('the blocked page only offers a plain web address back', () => {
@@ -130,19 +140,19 @@ test('the service worker blocks the listed sites while a block runs, and unblock
   assert.equal(store.until, 0)
 })
 
-test('a listed youtube.com is left out of the block rule while focus mode is on, and blocked when it is off', () => {
+test('YouTube in the focus tier stays out of the block rule, and in the full tier is blocked', () => {
   const now = { t: 1000 }
   const { store, listeners, log } = fakeChrome(now)
-  store.sites = ['youtube.com', 'reddit.com']
+  store.sites = [{ d: 'youtube.com', tier: 'focus' }, { d: 'reddit.com', tier: 'full' }]
   listeners.message({ type: 'focus', until: 1000 + 25 * MIN })
   assert.deepEqual([...log.rules[0].condition.requestDomains], ['reddit.com'])
   assert.deepEqual(log.moved.map(m => m[0]), [7], 'the open reddit tab moves; the YouTube tab stays where it is')
-  store.ytFocus = false
+  store.sites = [{ d: 'youtube.com', tier: 'full' }, { d: 'reddit.com', tier: 'full' }]
   listeners.changed()
   assert.deepEqual([...log.rules[0].condition.requestDomains], ['youtube.com', 'reddit.com'])
   assert.ok(log.moved.some(m => m[0] === 10), 'now the YouTube tab moves to the 🍅 page')
-  // Only YouTube listed, with focus mode on: no rule at all, though the block runs.
-  store.sites = ['youtube.com']; store.ytFocus = true
+  // Only YouTube, in the focus tier: no block rule at all, though the block runs.
+  store.sites = [{ d: 'youtube.com', tier: 'focus' }]
   listeners.changed()
   assert.deepEqual(log.rules, [])
   assert.equal(log.badge, 'ON')

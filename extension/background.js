@@ -6,8 +6,8 @@ var RULE_ID = 1
 var BLOCKED_PAGE = chrome.runtime.getURL('blocked.html')
 
 // Saved in chrome.storage.local:
-//   sites: ['reddit.com', ...]  the blocked list, edited in the popup
-//   ytFocus: false only when YouTube focus mode is switched off in the popup
+//   sites: [{ d: 'reddit.com', tier: 'full' }, { d: 'youtube.com', tier: 'focus' }]  the list, edited in the popup
+//          (older versions saved bare domains; rules.js reads both)
 //   until: end of the running focus block in ms, or 0 when blocking is off
 function apply() {
   chrome.storage.local.get({ sites: [], until: 0, ytFocus: true }, function (saved) {
