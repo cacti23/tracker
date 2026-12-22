@@ -182,11 +182,14 @@ var FocusCore = (function () {
     return { act: act, est: est, todo: todo, at: now + ms, hours: ms / 3600000 }
   }
 
+  // Only a finished pomodoro counts (Adi, 2026-12-22): a block stopped early, and the walk-break rows,
+  // stay in the saved log but no longer show up or add to the day. Sitting or standing, it is one 🍅.
+  function completed(r) { return r.type === 'focus' && r.done }
   function day(log, key) {
     var out = { focusMin: 0, sessions: 0, standMin: 0, walks: 0, walksSkipped: 0 }
     log.forEach(function (r) {
       if (r.d !== key) return
-      if (r.type === 'focus') { out.focusMin += r.min; out.sessions++; if (r.stand) out.standMin += r.min }
+      if (r.type === 'focus') { if (completed(r)) { out.focusMin += r.min; out.sessions++; if (r.stand) out.standMin += r.min } }
       else if (r.type === 'walk') r.done ? out.walks++ : out.walksSkipped++
     })
     return out
@@ -197,7 +200,7 @@ var FocusCore = (function () {
   // and totals for today, the last 7 days and all time.
   function report(log, now) {
     var byDay = {}
-    log.forEach(function (r) { (byDay[r.d] = byDay[r.d] || []).push(r) })
+    log.forEach(function (r) { if (completed(r)) (byDay[r.d] = byDay[r.d] || []).push(r) })
     var days = Object.keys(byDay).sort().reverse().map(function (d) {
       return assign(day(log, d), { d: d, rows: byDay[d].slice().sort(function (a, b) { return a.at < b.at ? -1 : 1 }) })
     })
@@ -209,7 +212,7 @@ var FocusCore = (function () {
     var weekMin = 0
     for (var i = 0; i < 7; i++) weekMin += day(log, LocalDate.key(LocalDate.addDays(new Date(now), -i))).focusMin
     var totalMin = 0
-    log.forEach(function (r) { if (r.type === 'focus') totalMin += r.min })
+    log.forEach(function (r) { if (completed(r)) totalMin += r.min })
     return { today: day(log, today), streak: streak, weekMin: weekMin, totalMin: totalMin, days: days }
   }
 
@@ -218,6 +221,16 @@ var FocusCore = (function () {
     return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0')
   }
   function hm(min) { return min >= 60 ? Math.floor(min / 60) + 'h ' + (min % 60) + 'm' : min + 'm' }
+
+  // Puts the tasks in the order of ids (the list as it stands after a drag). A task not in ids, such as
+  // one another device added meanwhile, keeps its place at the end, so a drag never drops a task.
+  function reorder(tasks, ids) {
+    var at = {}
+    ids.forEach(function (id, i) { at[id] = i })
+    return tasks.map(function (t, i) { return { t: t, k: has(at, t.id) ? at[t.id] : ids.length + i } })
+      .sort(function (a, b) { return a.k - b.k }).map(function (x) { return x.t })
+  }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k) }
 
   // The task a focus block counts toward: the picked one while it exists and is open, else the
   // newest open task. A deleted pick used to linger, so blocks went to no task at all.
@@ -251,6 +264,6 @@ var FocusCore = (function () {
     }
   }
 
-  return { KEYS: KEYS, pickTask: pickTask, creditUntagged: creditUntagged, addLost: addLost, DEFAULTS: DEFAULTS, settings: settings, state: state, cleanLog: cleanLog, cleanTasks: cleanTasks, dur: dur, left: left, start: start, pause: pause,
+  return { KEYS: KEYS, reorder: reorder, pickTask: pickTask, creditUntagged: creditUntagged, addLost: addLost, DEFAULTS: DEFAULTS, settings: settings, state: state, cleanLog: cleanLog, cleanTasks: cleanTasks, dur: dur, left: left, start: start, pause: pause,
     setMode: setMode, advance: advance, cycle: cycle, finishAt: finishAt, day: day, report: report, clock: clock, hm: hm }
 })()

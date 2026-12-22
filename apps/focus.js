@@ -215,10 +215,9 @@ function drawHistory(r) {
   box.innerHTML = shown.map(d =>
     '<details class="day" data-d="' + esc(d.d) + '"' + (open.has(d.d) ? ' open' : '') + '><summary>' +
     '<span class="d-name">' + esc(dayName(d.d)) + '</span><span class="d-bar"><i style="width:' + Math.round(d.focusMin / max * 100) + '%"></i></span>' +
-    '<span class="d-sum">' + C.hm(d.focusMin) + ' · ' + d.sessions + ' 🍅' + (d.walks ? ' · ' + d.walks + ' 🚶' : '') + (d.standMin ? ' · 🧍 ' + C.hm(d.standMin) : '') + '</span></summary><ul>' +
-    d.rows.map(x => x.type === 'walk'
-      ? '<li' + (x.done ? '' : ' class="skip"') + '><span class="at">' + esc(x.at) + '</span>🚶 ' + (x.done ? 'Walk break' : 'Walk skipped') + '</li>'
-      : '<li' + (x.done ? '' : ' class="skip"') + '><span class="at">' + (x.manual ? '✍' : esc(x.at)) + '</span>' + (x.stand ? '🧍' : '🍅') + ' ' + x.min + 'm' + (x.task ? ' · ' + esc(x.task) : '') + (x.done ? '' : ' (stopped early)') + (x.manual ? ' (added by hand)<button type="button" class="del" data-del="' + esc(x.id) + '" aria-label="Remove this pomodoro">✕</button>' : '') + '</li>').join('') +
+    '<span class="d-sum">' + C.hm(d.focusMin) + ' · ' + d.sessions + ' 🍅</span></summary><ul>' +
+    // report() lists finished pomodoros only, so every row is one 🍅 (standing ones too).
+    d.rows.map(x => '<li><span class="at">' + (x.manual ? '✍' : esc(x.at)) + '</span>🍅 ' + x.min + 'm' + (x.task ? ' · ' + esc(x.task) : '') + (x.manual ? ' (added by hand)<button type="button" class="del" data-del="' + esc(x.id) + '" aria-label="Remove this pomodoro">✕</button>' : '') + '</li>').join('') +
     '</ul></details>').join('') +
     (r.days.length > 14 ? '<button type="button" class="hist-more" id="hist-more">' + (histAll ? 'Show fewer' : 'Show all ' + r.days.length + ' days') + '</button>' : '')
 }
@@ -241,6 +240,7 @@ function drawTasks() {
   const list = tasks(), active = load(K.active, null)
   $('task-list').innerHTML = list.map(t => editing === t.id ? editor(t) :
     '<li class="task' + (t.id === active ? ' active' : '') + (t.done ? ' done' : '') + '" data-id="' + esc(t.id) + '">' +
+    '<span class="t-grip" aria-hidden="true" title="Drag to move">⠿</span>' +
     '<button type="button" class="tick" data-act="done" aria-label="Mark done">✓</button>' +
     '<span class="t-title">' + esc(t.title) + (t.note ? '<span class="t-note">' + esc(t.note) + '</span>' : '') + '</span>' +
     '<span class="t-count"><b>' + t.act + '</b>/' + t.est + '</span>' +
@@ -277,7 +277,7 @@ function saveEditor(li) {
 }
 
 $('task-list').addEventListener('click', e => {
-  const li = e.target.closest('li'); if (!li) return
+  const li = e.target.closest('li'); if (!li || e.target.closest('.t-grip')) return // a drag is not a pick
   const act = (e.target.closest('[data-act]') || {}).dataset?.act, id = li.dataset.id
   if (li.classList.contains('editor')) {
     const est = li.querySelector('.est input')
@@ -300,6 +300,36 @@ $('task-list').addEventListener('click', e => {
   else save(K.active, id)
   drawTasks()
 })
+// Drag a task by its ⠿ grip to move it up or down. Pointer events, not HTML drag and drop, so it works
+// with a finger on the tablet and phone as well as the mouse. The list is saved once, on drop.
+let drag = null
+$('task-list').addEventListener('pointerdown', e => {
+  const grip = e.target.closest('.t-grip'); if (!grip || editing) return
+  e.preventDefault()
+  const li = grip.closest('li')
+  drag = { li, id: e.pointerId }
+  li.classList.add('dragging')
+  grip.setPointerCapture(e.pointerId)
+})
+$('task-list').addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return
+  const list = $('task-list'), li = drag.li
+  // The task under the finger: move ours before it when above its middle, else after it.
+  const over = [...list.querySelectorAll('li.task')].find(x => x !== li && (r => e.clientY >= r.top && e.clientY <= r.bottom)(x.getBoundingClientRect()))
+  if (!over) return
+  const r = over.getBoundingClientRect()
+  list.insertBefore(li, e.clientY < r.top + r.height / 2 ? over : over.nextSibling)
+})
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return
+  drag.li.classList.remove('dragging')
+  drag = null
+  const ids = [...$('task-list').querySelectorAll('li.task')].map(x => x.dataset.id), list = tasks()
+  if (ids.join() !== list.map(t => t.id).join()) save(K.tasks, C.reorder(list, ids))
+  drawTasks()
+}
+$('task-list').addEventListener('pointerup', endDrag)
+$('task-list').addEventListener('pointercancel', endDrag)
 $('task-list').addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches('.editor input')) saveEditor(e.target.closest('li'))
   if (e.key === 'Escape' && e.target.closest('.editor')) { editing = null; drawTasks() }
