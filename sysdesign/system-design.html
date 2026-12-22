@@ -1033,7 +1033,11 @@ body.map-on .wrap { max-width: 1640px; }
 .rail-h { font-size: var(--t-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
 .rail ol { list-style: none; margin: 0; padding: 0; }
 .rail .g { margin: 14px 0 4px; font-size: var(--t-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.rail .g:first-child { margin-top: 0; }
+.rail .g:first-child, .rail .gp:first-child { margin-top: 0; }
+/* Recommended flow: Part, then the section, then its lessons (Adi, 2026-12-22) */
+.rail .gp { margin: 18px 0 2px; font-size: var(--t-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.rail .gs { margin: 10px 0 2px; font-weight: 700; color: var(--text); }
+.rail .g.gl { margin: 8px 0 2px 6px; text-transform: none; letter-spacing: 0; font-size: var(--t-s); }
 .rail a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--text); text-decoration: none; border-left: 2px solid transparent; }
 .rail a:hover { background: var(--chip); }
 .rail li.cur > a { background: var(--chip); border-left-color: var(--accent); font-weight: 600; }
@@ -18629,12 +18633,13 @@ const COURSES = {
         { n: '08', id: 'multi-step-processes', title: 'Multi-step Processes', course: '4 lessons · ~135 min · 1 video · 1 quiz · 1 practice', about: ['Real systems must survive failures, retries and steps that run for hours or days.', 'These often become sagas that coordinate many flaky services.', 'Covers distributed transactions, sagas, workflow systems and durable execution.'], lessons: [
           ['multi-step-processes', 'Multi-step Processes'], ['payment-system', 'Payment System']] },
         { n: '09', id: 'handling-large-blobs', title: 'Handling Large Blobs', course: '5 lessons · 1 quiz · 1 practice', about: ['Big files like videos, images and documents need special handling.', 'Don\'t push gigabytes through your servers: presigned URLs let clients upload straight to blob storage and download from a CDN.', 'Real systems add resumable uploads, parallel transfers and progress tracking.'], lessons: [
-          ['review-dropbox', 'Review: Dropbox'], ['handling-large-blobs', 'Handling Large Blobs']] },
+          ['review-dropbox', 'Review: Dropbox'], ['handling-large-blobs', 'Handling Large Blobs'], ['youtube', 'YouTube']] },
         { n: '10', id: 'managing-long-running-tasks', title: 'Managing Long Running Tasks' },
         { n: '11', id: 'proximity-based-services', title: 'Proximity-Based Services' },
       ] },
       { title: 'Part 3 · Put It All Together', sections: [
-        { n: '12', id: 'final-designs', title: 'Final Designs' },
+        { n: '12', id: 'final-designs', title: 'Final Designs', lessons: [
+          ['review-fb-news-feed', 'Review: FB News Feed'], ['metrics-monitoring', 'Metrics Monitoring']] },
       ] },
     ],
   },
@@ -18799,7 +18804,16 @@ window.SDNAV = {
     const lessons = courseNodes(course)
       .map(n => ({ key: n.id, title: (n.sec.n ? n.sec.n + ' · ' : '') + n.title + (lessonVerified(course, n.id) ? ' ✔️' : ''), cards: cards.filter(c => c.dataset.course === course && c.dataset.lesson === n.id).map(entry) }))
       .filter(n => n.cards.length)
-    return { topics, lessons }
+    // The same course as Hello Interview's own side panel: Part → section → lesson (Adi, 2026-12-22).
+    // Every section and lesson is listed, so the outline matches the course; ones without notes come greyed.
+    // A section with no lessons listed yet holds its notes itself (cards on the section id).
+    const cardsOf = id => cards.filter(c => c.dataset.course === course && c.dataset.lesson === id).map(entry)
+    const flow = COURSES[course].parts.map(p => ({ title: p.title, sections: p.sections.map(s => ({
+      key: 'sec:' + s.id, n: s.n, title: s.title,
+      cards: s.lessons ? [] : cardsOf(s.id),
+      lessons: (s.lessons || []).map(([id, title]) => ({ key: id, title, verified: lessonVerified(course, id), cards: cardsOf(id) })),
+    })) }))
+    return { topics, lessons, flow }
   },
   // Open a view; in Topics, show one topic (or All); then bring a card to the top
   go(view, topic, cardId) {
@@ -19732,15 +19746,26 @@ ${ownerHandoff()}No score, no grade.`
   const build = () => {
     rl.innerHTML = ''; items = new Map(); curCard = curSec = null
     shown = []; groups = new Map()
-    let group = null, lesson = null
+    let group = null, lesson = null, part = null, sec = null
+    // Recommended flow: Part → section → lesson headings, as in the course's side panel (Adi, 2026-12-22)
+    const heads = new Map()
     for (const e of list.children) {
+      if (e.matches('.sec-title')) {
+        const p = e.querySelector('.part'); if (p) part = p.textContent
+        sec = [e.querySelector('.n')?.textContent, e.querySelector('.name')?.textContent].filter(Boolean).join(' · ')
+        continue
+      }
       if (e.matches('h3.lesson')) { lesson = label(e); continue }
       if (!e.matches('section.card') || e.hidden) continue
       shown.push(e); groups.set(e, lesson || e.dataset.topic || '') // Courses view: the lesson; Topics view: the topic
+      if (lesson && sec) heads.set(e, { part, sec, lesson: lesson.split(' › ').pop() })
     }
+    let hPart = null, hSec = null
     shown.forEach(c => {
-      const g = groups.get(c)
-      if (g !== group) { group = g; rl.appendChild(mk('li', 'g', g)) }
+      const g = groups.get(c), h = heads.get(c)
+      if (h && h.part !== hPart) { hPart = h.part; rl.appendChild(mk('li', 'gp', h.part)) }
+      if (h && h.sec !== hSec) { hSec = h.sec; rl.appendChild(mk('li', 'gs', h.sec)) }
+      if (g !== group) { group = g; rl.appendChild(mk('li', h ? 'g gl' : 'g', h ? h.lesson : g)) }
       const li = mk('li'), a = mk('a', '', cardTitle(c)); a.href = '#' + c.id
       li.appendChild(a); rl.appendChild(li); items.set(c, li)
     })
