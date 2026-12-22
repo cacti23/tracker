@@ -21,16 +21,18 @@
   // https:// URLs (they showed as raw text, Adi 2026-12-05). Code spans are cut out first, so a URL
   // or a * inside code stays as written. Only http(s) links, so a card can never carry javascript:.
   function inline(s) {
-    return s.split(/(`[^`]+`)/).map(function (part, i) {
-      if (i % 2) return '<code>' + part.slice(1, -1) + '</code>'
-      return part
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(^|[\s(])(https?:\/\/[^\s<)]*[^\s<).,;:!?])/g, function (m, text, href, pre, bare) {
-          return href ? '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + text + '</a>'
-            : pre + '<a href="' + bare + '" target="_blank" rel="noopener noreferrer">' + bare + '</a>'
-        })
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
-    }).join('')
+    // Code spans are set aside first, so bold or italics may run across one (Adi, 2026-12-22: "**… `/api/*` …**"
+    // showed its asterisks) and a * inside code never starts italics.
+    var codes = []
+    s = s.replace(/`[^`]+`/g, function (c) { codes.push(c.slice(1, -1)); return '\u0000' + (codes.length - 1) + '\u0000' })
+    return s
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(^|[\s(])(https?:\/\/[^\s<)]*[^\s<).,;:!?])/g, function (m, text, href, pre, bare) {
+        return href ? '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + text + '</a>'
+          : pre + '<a href="' + bare + '" target="_blank" rel="noopener noreferrer">' + bare + '</a>'
+      })
+      .replace(/\*\*((?:[^*]|\*(?!\*))+)\*\*/g, '<strong>$1</strong>')   // may hold *italics*
+      .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+      .replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<code>' + codes[+i] + '</code>' })
   }
   // A small Markdown subset, enough for the cards: paragraphs, lists, tables, quotes, code fences,
   // headings. Everything is escaped first, so the repo's text can never inject HTML.
