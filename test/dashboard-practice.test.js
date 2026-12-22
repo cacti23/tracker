@@ -108,18 +108,22 @@ test('grades from a dashboard set go into 🕘 Recent', () => {
   assert.deepEqual(ev(`getRecentLog().map(e => [e.lcKey, e.grade])`), [[k, 'shaky']])
 })
 
-test('a saved set from an earlier day is not brought back; topics and count are', () => {
-  const { ev, at } = app('2026-12-16T15:00:00Z')
+test('a generated set stays on later days until you Clear it (yesterday\'s 30 vanished on refresh)', () => {
+  const { ev, at } = app('2026-12-21T15:00:00Z')
   ev(`_qpTopics = new Set(['trees']); _qpCount = 3; _qpGenerate()`)
+  const keys = ev(`_qpResults.map(([k]) => k)`)
   ev(`_practiceGrade(null, _qpResults[0][0], 'shaky', true)`)
+  at('2026-12-22T04:00:00Z')
   ev(`_loadQpState()`)
-  assert.equal(ev(`_qpResults.length`), 3, 'same day: the set comes back')
-  at('2026-12-17T04:00:00Z')
-  ev(`_loadQpState()`)
-  assert.equal(ev(`_qpResults`), null, 'next day: no set')
-  assert.equal(ev(`_qpDoneThisSession.size`), 0)
+  assert.deepEqual(ev(`_qpResults.map(([k]) => k)`), keys, 'next day: the same set, same order')
+  assert.equal(ev(`_qpDoneThisSession.size`), 1, 'and what you graded in it')
   assert.deepEqual(ev(`Array.from(_qpTopics)`), ['trees'])
-  assert.equal(ev(`_qpCount`), 3)
+  at('2026-12-30T04:00:00Z')
+  ev(`_loadQpState()`)
+  assert.equal(ev(`_qpResults.length`), 3, 'a week later too')
+  ev(`confirm = () => true; _qpClear()`)
+  ev(`_loadQpState()`)
+  assert.equal(ev(`_qpResults`), null, 'gone only after Clear')
 })
 
 test('a saved set from before the day field still loads', () => {
