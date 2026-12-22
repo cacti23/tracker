@@ -77,9 +77,7 @@ const EMBEDS = {
   privacy:    { view: 'view-page',    frame: 'page-frame',    title: '🔒 Privacy & data', src: 'dsa/privacy.html' },
   postmortems: { view: 'view-page',  frame: 'page-frame',    title: '🔥 Postmortems', src: 'papers/postmortems.html' },
   // Owner only: the page reads the questions from the private repo cacti23/sd-quiz-private.
-  myquestions: { view: 'view-page',  frame: 'page-frame',    title: '🔒 My questions', src: 'sysdesign/my-questions.html' },
-  // Owner only: ready-made practice questions per Recommended flow lesson, also from the private repo.
-  drill100:   { view: 'view-page',    frame: 'page-frame',    title: '💯 100 Drill',    src: 'sysdesign/drill100.html', hub: 'sd' },
+  myquestions: { view: 'view-page',  frame: 'page-frame',    title: '💯 Drill',        src: 'sysdesign/my-questions.html' },
   howto:      { view: 'view-page',    frame: 'page-frame',    title: '📖 How to use Interview Prep Hub', src: 'dsa/how-to-use.html' },
   jobs:       { view: 'view-jobs',    frame: 'jobs-frame',    title: '🏢 Company Directory', src: 'jobs/companies.html', hub: 'jobs' },
   applications: { view: 'view-jobs',  frame: 'jobs-frame',    title: '📋 My applications', src: 'jobs/applications.html', hub: 'jobs' },

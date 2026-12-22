@@ -1,4 +1,5 @@
-/* 🔒 My questions: browse Adi's saved system design quiz questions and answers, for the owner only.
+/* 💯 Drill (was 🔒 My questions, merged with 💯 100 Drill on 2026-12-22): Adi's one system design question
+   bank, to browse and practise, for the owner only. Sets climb ⚡ Rapid → 🟢 Recall → 🟡 Connect → 🔴 Scenario.
    The questions are NOT in this repo (the repo and site are public). They live in his private repo
    cacti23/sd-quiz-private (drills/questions/<section>.md), read live through the GitHub API with
    the token Sign in with GitHub stored. Anyone else, or the owner signed out, gets nothing: the
@@ -128,6 +129,76 @@
     return { section: section, title: title, items: items }
   }
 
+  // Question type, the four rounds of ⚡ Drill: R ⚡ Rapid · C 🟢 Recall · X 🟡 Connect · S 🔴 Scenario.
+  // Rapid rows are their own kind; a card's round names the rest ("Recall 3", "Connect 2", "Chain 1·4").
+  var TYPES = [['R', '⚡ Rapid'], ['C', '🟢 Recall'], ['X', '🟡 Connect'], ['S', '🔴 Scenario']]
+  function typeOf(it) {
+    if (it.kind === 'rapid') return 'R'
+    var r = it.round || ''
+    return /^Connect/.test(r) ? 'X' : /^(Chain|Deep)/.test(r) ? 'S' : 'C'
+  }
+  // A set climbs like ⚡ Drill (Rapid → Recall → Connect → Scenario); inside a rung the picked order
+  // stays, except scenario steps of one chain, which keep their written order (a step builds on the last).
+  function ladder(list) {
+    var step = function (it) { var m = /^Chain (\d+)·(\d+)/.exec(it.round || ''); return m ? [it.section + m[1], +m[2]] : null }
+    var a = list.map(function (it, i) { return { it: it, i: i, r: 'RCXS'.indexOf(typeOf(it)), s: step(it) } })
+    a.sort(function (x, y) {
+      if (x.r !== y.r) return x.r - y.r
+      if (x.s && y.s && x.s[0] === y.s[0]) return x.s[1] - y.s[1]
+      return x.i - y.i
+    })
+    return a.map(function (x) { return x.it })
+  }
+  // Topic files in Recommended flow order, named by the lesson they cover (file stem → [lesson no., name]).
+  var LESSONS = {
+    'net-request': ['01', 'Networking Essentials'], 'load-balancing': ['01', 'Networking: load balancing'],
+    'api-design': ['02', 'API Design'], 'api-protocols': ['02', 'API Design: protocols'],
+    'dm-databases': ['03', 'Data Modeling'], 'schema-framework': ['03', 'Data Modeling: schema'],
+    'indexing': ['04', 'Database Indexing'], 'caching': ['05', 'Caching'], 'sharding': ['06', 'Sharding'],
+    'hashing-cap': ['07', 'Consistent Hashing & CAP'], 'numbers': ['09', 'Numbers to Know'],
+    'bitly-patterns': ['10', 'Common Patterns & Bitly'], 'scaling-reads': ['12', 'Scaling Reads'],
+    'postgres': ['13', 'PostgreSQL'], 'redis': ['14', 'Redis'], 'news-aggregator': ['15', 'News Aggregator'],
+    'scaling-writes': ['16', 'Scaling Writes'], 'kafka': ['17', 'Kafka'], 'cassandra': ['18', 'Cassandra'],
+    'ad-click-aggregator': ['19', 'Ad Click Aggregator'], 'fb-live-comments': ['20', 'FB Live Comments'],
+    'realtime-failures': ['21', 'Real-time Updates'], 'whatsapp': ['22', 'WhatsApp'], 'ticketmaster': ['23', 'Ticketmaster'],
+    'contention': ['24', 'Dealing with Contention'], 'online-auction': ['25', 'Online Auction'],
+    'multi-step': ['26', 'Multi-step Processes'], 'payment-system': ['27', 'Payment System'],
+  }
+  function lessonOrder(files) {
+    var key = function (f) { var l = LESSONS[f.section]; return (l ? l[0] : '99') + f.section }
+    return files.slice().sort(function (a, b) { return key(a) < key(b) ? -1 : 1 })
+  }
+
+  // 💯 100 Drill (v792, one day) kept its grades under its own IDs in 'sd-drill100-v1'. Its questions now
+  // sit in this bank, so carry each grade over once through practice/id-map.json (old ID → bank ID, in the
+  // private repo: IDs only) and drop the old key. Resolves the number of grades carried over.
+  var OLD_KEY = 'sd-drill100-v1'
+  function migrateDrill100(deps) {
+    var ls = deps.localStorage, old
+    try { old = JSON.parse(ls.getItem(OLD_KEY) || 'null') } catch (e) { old = null }
+    if (!old || !Object.keys(old).length) return Promise.resolve(0)
+    var c = creds(ls)
+    if (!c.token || c.login !== OWNER) return Promise.resolve(0)
+    return deps.fetch(API + '/repos/' + REPO + '/contents/practice/id-map.json', { headers: { Authorization: 'token ' + c.token, Accept: 'application/vnd.github.raw' } })
+      .then(function (r) { return r.ok ? r.json() : null })
+      .then(function (map) {
+        if (!map) return 0
+        var p = readPractice(ls), n = 0
+        Object.keys(old).forEach(function (id) {
+          var to = map[id], o = old[id]
+          if (!to || !o || !o.g) return
+          var r = p[to]
+          if (r && r.last && r.last > o.last) return   // already practised here since: that grade wins
+          p[to] = { g: o.g, n: (r ? r.n || 0 : 0) + (o.n || 1), u: (r ? unsaved(r) : 0) + (o.n || 1), last: o.last }
+          n++
+        })
+        savePractice(ls, p)
+        try { ls.removeItem(OLD_KEY) } catch (e) {}
+        return n
+      })
+      .catch(function () { return 0 })
+  }
+
   // Filters: one named state object, read by match().
   function match(it, f) {
     if (f.section !== 'all' && it.section !== f.section) return false
@@ -135,6 +206,7 @@
     if (f.pile === 'core' && !it.core) return false
     if (f.pile === 'due' && dueIn(it, f.now) > 0) return false
     if (f.kind !== 'all' && it.kind !== f.kind) return false
+    if (f.type && f.type !== 'all' && typeOf(it) !== f.type) return false
     if (f.grade !== 'all' && it.grade !== f.grade) return false
     if (f.q) {
       var hay = (it.id + ' ' + it.concept + ' ' + it.question + ' ' + it.answer).toLowerCase()
@@ -339,6 +411,7 @@
   // "# 🗃️ Question bank · DM · `sd-dm-databases (data modeling: which database)`" → tag + name.
   function topicName(title, section) {
     var m = /\(([^)]+)\)/.exec(title || ''), t = /· ([A-Z]+) ·/.exec(title || '')
+    if (LESSONS[section]) return { tag: LESSONS[section][0], name: LESSONS[section][1] }
     var name = m ? m[1] : section
     return { tag: t ? t[1] : '', name: name.charAt(0).toUpperCase() + name.slice(1) }
   }
@@ -409,7 +482,7 @@
   }
 
   root.MyQuestions = { OWNER: OWNER, REPO: REPO, PKEY: PKEY, md: md, splitAnswer: splitAnswer, answerHtml: answerHtml, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc,
-    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, smartPick: smartPick, applyGrades: applyGrades, saveGrades: saveGrades }
+    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, typeOf: typeOf, ladder: ladder, lessonOrder: lessonOrder, migrateDrill100: migrateDrill100, smartPick: smartPick, applyGrades: applyGrades, saveGrades: saveGrades }
   if (typeof module !== 'undefined' && module.exports) module.exports = root.MyQuestions
 
 
@@ -418,7 +491,7 @@
   var $ = function (id) { return document.getElementById(id) }
   var LS = localStorage
   var repoItems = [], all = []
-  var f = { section: 'all', pile: 'all', kind: 'all', grade: 'all', q: '', now: today() }
+  var f = { section: 'all', pile: 'all', kind: 'all', type: 'all', grade: 'all', q: '', now: today() }
   var shuffled = null, size = 10, topics = []
   // One view at a time: 'topics' (pick a topic) | 'browse' (the list) | 'session' (one question) | 'summary'.
   var view = 'topics'
@@ -513,6 +586,7 @@
   }
   function start(list) {
     if (!list.length) return
+    list = ladder(list)
     var pool = sess && view === 'summary' ? sess.pool : (arguments[1] || list)
     sess = { list: list, pool: pool, i: 0, picked: '', revealed: false, results: [], from: view === 'summary' && sess ? sess.from : view }
     view = 'session'; show(); window.scrollTo(0, 0)
@@ -597,11 +671,12 @@
     status('')
     try { sessionStorage.setItem(CACHE, JSON.stringify(res.files)) } catch (e) { /* too big: just no head start */ }
     // Same files as the copy on screen: nothing to redraw (and a practice session keeps going).
-    if (early && JSON.stringify(early) === JSON.stringify(res.files)) { saveNow(); return }
+    if (early && JSON.stringify(early) === JSON.stringify(res.files)) { migrateDrill100({ localStorage: LS, fetch: fetch.bind(window) }).then(function (n) { if (n) refresh(); saveNow() }); return }
     apply(res.files)
-    saveNow()   // grades left from an earlier visit go up now
+    migrateDrill100({ localStorage: LS, fetch: fetch.bind(window) }).then(function (n) { if (n) refresh(); saveNow() })   // grades left from an earlier visit go up now
   })
   function apply(files) {
+    files = lessonOrder(files)
     repoItems = []; topics = []
     files.forEach(function (file) {
       repoItems = repoItems.concat(file.items)
@@ -609,14 +684,14 @@
       topics.push({ section: file.section, tag: tn.tag, name: tn.name })
     })
     refresh()
-    chips('mq-sec', 'section', [['all', 'All sections']].concat(files.map(function (x) { return [x.section, x.section] })))
+    chips('mq-sec', 'section', [['all', 'All sections']].concat(topics.map(function (x) { return [x.section, x.tag + ' · ' + x.name] })))
     chips('mq-pile', 'pile', [['all', 'All'], ['redo', '🔁 Redo'], ['core', '⭐ Core'], ['due', '📅 Due']])
-    chips('mq-kind', 'kind', [['all', 'All types'], ['card', '🧩 Scenario'], ['rapid', '⚡ Rapid']])
+    chips('mq-kind', 'type', [['all', 'All types']].concat(TYPES))
     chips('mq-grade', 'grade', [['all', 'Any grade'], ['✅', '✅'], ['⚠️', '⚠️'], ['🔧', '🔧'], ['❌', '❌'], ['⏭️', '⏭️']])
-    chips('mq-size', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50']])
+    chips('mq-size', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50'], [100, '100']])
     $('mq-stats').hidden = false
     showSave()
-    chips('mq-tsize', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50']])
+    chips('mq-tsize', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50'], [100, '100']])
     // A session in progress keeps its own copy of the questions; only the lists redraw under it.
     if (view !== 'session' && view !== 'summary') show()
   }

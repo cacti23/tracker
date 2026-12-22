@@ -12,7 +12,7 @@ Extract → Build notes → Verify (optional) → Validate → Drill (⚡) → S
 
 - **Verify** asks any AI what the notes miss, so Adi adds nothing by hand; it is optional and its items go back to Build.
 - **Validate** checks a built card before it is read; it is not a gate on the later stages.
-- **Drill** is the only AI mode. The normal 🧠 Quiz was dropped on 2026-12-07 (Adi): the drill carries the learning, and revision happens in **Review** (🔒 My questions → ▶ Start test).
+- **Drill** is the only AI mode. The normal 🧠 Quiz was dropped on 2026-12-07 (Adi): the drill carries the learning, and revision happens in **Review** (💯 Drill → ▶ Start test).
 - **Drill** saves **Cards**, so it reaches **Review**.
 
 ## Stages
@@ -25,7 +25,7 @@ Extract → Build notes → Verify (optional) → Validate → Drill (⚡) → S
 | 3 | **Validate** | Check the built card against the extraction and the live lesson; fix unambiguous issues and ask about the rest. | Card + extraction → verdict report | `cacti23/sd-quiz-private/notecheck/` |
 | 4 | **Drill** | ⚡ mode: 40 Rapid facts + Recall / Connect / Chains; many small questions, learning mode. | Card/section → questions in the thread | Claude thread; prompt is `drillPrompt` |
 | 5 | **Save** | The thread writes each question into a card: a new question adds one, a repeat updates the same one. | Questions → `drills/questions/<section>.md` | `cacti23/sd-quiz-private` |
-| 6 | **Review** | Open 🔒 My questions, filter, press ▶ Practise, self-grade. Grades write back to the cards. | Cards → grades | `sysdesign/my-questions.html` + `my-questions.js` |
+| 6 | **Review** | Open 💯 Drill, filter, press ▶ Practise, self-grade. Grades write back to the cards. | Cards → grades | `sysdesign/my-questions.html` + `my-questions.js` |
 
 ### Extract
 

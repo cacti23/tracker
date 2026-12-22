@@ -66,7 +66,7 @@ for concepts/facts, **Cards** for questions.
 _Avoid_: revision, spacing
 
 **Review**:
-Stage 7: the 🔒 My questions dashboard, where saved **Cards** are filtered, practised and
+Stage 7: the 💯 Drill dashboard, where saved **Cards** are filtered, practised and
 self-graded.
 _Avoid_: practice (that word means **Drill** here), revision
 
