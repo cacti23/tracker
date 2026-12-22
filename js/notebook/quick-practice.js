@@ -18,9 +18,16 @@ function _qpRowsHtml() {
 // topics). Plain set: the picked topics, minus questions resting after a solve. Graded: questions
 // you have graded (all topics when none is picked); a ✓ solid one only once its recall is due.
 // _qpGenerate and the +/− buttons both use this, so + never adds what Generate would leave out.
+// The topics a set draws from: the picked ones, or all of them for Graded or a 🪜 ladder rung.
+function _qpPoolTopics() {
+  if (_qpTopics.size) return Array.from(_qpTopics)
+  return _qpRevised || _qpRung !== 'all' ? TOPICS.filter(t => TOPIC_MODULES[t.key]).map(t => t.key) : []
+}
+// A set can be generated once it has topics to draw from.
+function _qpCanGenerate() { return _qpPoolTopics().length > 0 }
 function _qpPool() {
-  const allTopics = TOPICS.filter(t => TOPIC_MODULES[t.key]).map(t => t.key)
-  const poolTopics = _qpTopics.size ? Array.from(_qpTopics) : (_qpRevised ? allTopics : [])
+  const poolTopics = _qpPoolTopics()
+  const rung = _qpRung !== 'all' ? rungKeys(_qpRung) : null
   const seen = new Set()
   const pool = []
   poolTopics.forEach(key => {
@@ -29,6 +36,7 @@ function _qpPool() {
     Object.entries(mod.questions).forEach(([k, q]) => {
       if (seen.has(k)) return
       seen.add(k)
+      if (rung && !rung.has(k)) return                                  // 🪜 off the chosen ladder rung
       if (!_qpRevised && _onCooldown(k)) return                         // solved & resting: hidden until due again (Graded ignores it: your grade + the revise ladder decide, same as per-topic Graded)
       if (_qpRevised) {
         if (!getRevise(k)) return                                       // Graded: only problems you've graded
@@ -46,7 +54,11 @@ function _qpOrder(pool, count) {
   if (_qpRevised) return _weakThenSolid(pool, _weaknessRank, count)
   const weak = _orderByWeakness(_orderPracticePool(pool.filter(([k]) => _weaknessRank(k) < 2)))
   if (weak.length >= count) return weak.slice(0, count)
-  return [...weak, ..._qpFairShare(pool.filter(([k]) => _weaknessRank(k) === 2), count - weak.length)]
+  const rest = pool.filter(([k]) => _weaknessRank(k) === 2)
+  if (_qpRung === 'all') return [...weak, ..._qpFairShare(rest, count - weak.length)]
+  // On a 🪜 ladder rung the set works toward climbing it: questions not yet ✓ come before ones that are.
+  const head = [...weak, ..._qpFairShare(rest.filter(([k]) => rungMark(k) !== 'solid'), count - weak.length)]
+  return [...head, ..._qpFairShare(rest.filter(([k]) => rungMark(k) === 'solid'), count - head.length)]
 }
 // Plain set, the rows after the weak ones. A purely random draw can give a picked topic nothing, so
 // slots are shared out instead: every topic gets one before any gets two, then each next slot goes to
@@ -117,7 +129,9 @@ function _qpBannerIfDone(listEl) {
 // The first day a resting question in the picked topics comes back ('YYYY-MM-DD'), or null.
 function _qpNextDueDay() {
   let next = null
-  _uniqueQuestionKeys(Array.from(_qpTopics)).forEach(k => {
+  const rung = _qpRung !== 'all' ? rungKeys(_qpRung) : null
+  _uniqueQuestionKeys(_qpPoolTopics()).forEach(k => {
+    if (rung && !rung.has(k)) return
     const last = getLastPracticed(k)
     if (!last || !_onCooldown(k)) return
     const day = LocalDate.key(LocalDate.addDays(new Date(last), getReviewInterval(k)))
@@ -166,7 +180,15 @@ function _renderQuickPractice() {
   html += '</div>'
 
   // Count + generate row
-  const disabled = !_qpRevised && _qpTopics.size === 0
+  // 🪜 Ladder rung chips: limit the set to one core list. With no topic picked, a rung spans them all.
+  html += '<div class="d-flex flex-wrap align-items-center gap-2 mb-3"><span class="text-secondary text-xs">🪜 Ladder</span>'
+  RUNGS.forEach(r => {
+    const label = r.key === 'all' ? 'Any question' : r.icon + ' ' + escHtml(r.label)
+    html += '<button type="button" class="qp-chip' + (_qpRung === r.key ? ' active' : '') + '" aria-pressed="' + (_qpRung === r.key) + '" data-click="_qpSetRung" data-args="' + Actions.attrArgs([r.key]) + '">' + label + '</button>'
+  })
+  html += '</div>'
+
+  const disabled = !_qpCanGenerate()
   const genLabel = _qpRevised ? '🕒 Generate Graded' : '🎲 Generate Set'
   html += '<div class="d-flex align-items-center gap-2 flex-wrap">'
   html += '<button type="button" class="ps-count-btn" id="qp-btn-dec" aria-label="Fewer questions" data-click="_qpAdjCount" data-args="' + Actions.attrArgs([-1]) + '">−</button>'
@@ -181,6 +203,13 @@ function _renderQuickPractice() {
 
   if (_qpRevised) {
     html += '<div class="qp-mock-note mt-2">🕒 <strong>Graded:</strong> the questions you’ve graded on the cards, ranked ✗ forgot → ~ shaky → ✓ confident. Solve them — click a row when done. Leave topics empty to span all.</div>'
+  }
+
+  if (_qpRung !== 'all') {
+    const r = rungByKey(_qpRung)
+    html += '<div class="qp-mock-note mt-2">🪜 <strong>' + r.icon + ' ' + escHtml(r.label) + ':</strong> only this list' +
+      (_qpTopics.size ? ' in the picked topics' : ', across every topic') +
+      (_qpRevised ? '.' : '. ✗ and ~ come first, then the ones not yet graded ✓.') + '</div>'
   }
 
   // Timer bar (mirrors per-topic timer)
@@ -294,8 +323,8 @@ function _qpTrimGraded(items, n, done) {
 }
 
 function _qpGenerate() {
-  // A plain set needs a topic selected; Graded can sweep all topics on its own.
-  if (!_qpRevised && _qpTopics.size === 0) return
+  // A plain set needs a topic selected; Graded and a 🪜 ladder rung can sweep all topics on their own.
+  if (!_qpCanGenerate()) return
   if (qpTimer.run) return  // don't reset session while timer is running
 
   const pool = _qpPool()
@@ -329,6 +358,16 @@ function _qpGenerate() {
   const countEl = document.getElementById('qp-count-val')
   if (countEl) countEl.textContent = _qpResults.length
   _qpSyncClearBtn()
+}
+
+// 🪜 Pick the ladder rung a set draws from. Like a topic change, it drops the set on screen.
+function _qpSetRung(key) {
+  if (qpTimer.run || !rungByKey(key) || key === _qpRung) return
+  _qpRung = key
+  _qpResults = null
+  _qpDoneThisSession.clear()
+  _saveQpState()
+  _renderQuickPractice()
 }
 
 function _qpToggleRevised() {

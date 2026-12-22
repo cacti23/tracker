@@ -68,6 +68,102 @@ function cheatsheetForDay(dayKey, plan = CHEATSHEET_PLAN) {
   return { key: plan.order[slot], day: diff % plan.daysEach + 1, of: plan.daysEach, upcoming: false }
 }
 
+// 🪜 Revision ladder: three rungs, each revised until every question on it is graded ✓ solid,
+// then on to the next. The core lists come first because they cover the most-asked patterns
+// in the fewest questions. Rungs 1 and 2 are the public Blind 75 and NeetCode 150 lists, by
+// LeetCode number (NeetCode 150 holds all of Blind 75); rung 3 is every question here. A list
+// problem the tracker doesn't have yet is in RUNG_EXTRAS, so the rung still shows the whole
+// list with a LeetCode link. Progress is read from the recall grades (dsa-revise-v1), so the
+// ladder stores nothing of its own. (Not to be confused with REVISE_LADDER below, the day gaps
+// between recalls of one question.)
+const RUNG_BLIND_75 = [
+  1, 121, 217, 238, 53, 152, 153, 33, 15, 11,                              // array
+  371, 191, 338, 268, 190,                                                 // binary
+  70, 322, 300, 1143, 139, 39, 198, 213, 91, 62, 55,                       // dynamic programming
+  133, 207, 417, 200, 128, 269, 261, 323,                                  // graph
+  57, 56, 435, 252, 253,                                                   // interval
+  206, 141, 21, 23, 19, 143,                                               // linked list
+  73, 54, 48, 79,                                                          // matrix
+  3, 424, 76, 242, 49, 20, 125, 5, 647, 271,                               // string
+  104, 100, 226, 124, 102, 297, 572, 105, 98, 230, 235, 208, 211, 212,     // tree
+  347, 295,                                                                // heap
+]
+const RUNG_NEETCODE_150 = [
+  ...RUNG_BLIND_75,
+  36, 167, 42, 567, 239,                                                   // hashing, two pointers, window
+  155, 150, 22, 739, 853, 84,                                              // stack
+  704, 74, 875, 981, 4,                                                    // binary search
+  138, 2, 287, 146, 25,                                                    // linked list
+  543, 110, 199, 1448,                                                     // trees
+  703, 1046, 973, 215, 621, 355,                                           // heap
+  78, 46, 90, 40, 131, 17, 51,                                             // backtracking
+  695, 286, 994, 130, 210, 684, 127, 332, 1584, 743, 778, 787,             // graphs
+  746, 416, 309, 518, 494, 97, 329, 115, 72, 312, 10,                      // dynamic programming
+  45, 134, 846, 1899, 763, 678, 1851,                                      // greedy, intervals
+  202, 66, 50, 43, 2013, 136, 7,                                           // math, bits
+]
+const RUNGS = [
+  { key: 'b75',   icon: '🥉', label: 'Blind 75',     nums: RUNG_BLIND_75 },
+  { key: 'nc150', icon: '🥈', label: 'NeetCode 150', nums: RUNG_NEETCODE_150 },
+  { key: 'all',   icon: '🥇', label: 'Every question', nums: null },
+]
+// List problems not in the tracker yet: number → [title, LeetCode slug].
+const RUNG_EXTRAS = {
+  217: ['Contains Duplicate', 'contains-duplicate'],
+  73: ['Set Matrix Zeroes', 'set-matrix-zeroes'],
+  54: ['Spiral Matrix', 'spiral-matrix'],
+  48: ['Rotate Image', 'rotate-image'],
+  242: ['Valid Anagram', 'valid-anagram'],
+  647: ['Palindromic Substrings', 'palindromic-substrings'],
+  271: ['Encode and Decode Strings', 'encode-and-decode-strings'],
+  36: ['Valid Sudoku', 'valid-sudoku'],
+  695: ['Max Area of Island', 'max-area-of-island'],
+  286: ['Walls and Gates', 'walls-and-gates'],
+  134: ['Gas Station', 'gas-station'],
+  846: ['Hand of Straights', 'hand-of-straights'],
+  1899: ['Merge Triplets to Form Target Triplet', 'merge-triplets-to-form-target-triplet'],
+  678: ['Valid Parenthesis String', 'valid-parenthesis-string'],
+  202: ['Happy Number', 'happy-number'],
+  66: ['Plus One', 'plus-one'],
+  43: ['Multiply Strings', 'multiply-strings'],
+  2013: ['Detect Squares', 'detect-squares'],
+  7: ['Reverse Integer', 'reverse-integer'],
+}
+function rungByKey(key) { return RUNGS.find(r => r.key === key) || null }
+// The tracker questions on a rung, as a Set of keys ('LC_<number>'). The last rung is all of them.
+function rungKeys(rungKey) {
+  const rung = rungByKey(rungKey)
+  const all = new Set()
+  Object.values(TOPIC_MODULES).forEach(mod => Object.keys(mod.questions).forEach(k => all.add(k)))
+  if (!rung || !rung.nums) return all
+  return new Set(rung.nums.map(n => 'LC_' + n).filter(k => all.has(k)))
+}
+// The rung's list problems that the tracker doesn't have, for links out: [{ num, title, link }].
+function rungExtras(rungKey) {
+  const rung = rungByKey(rungKey)
+  if (!rung || !rung.nums) return []
+  return rung.nums.filter(n => RUNG_EXTRAS[n])
+    .map(n => ({ num: n, title: RUNG_EXTRAS[n][0], link: 'https://leetcode.com/problems/' + RUNG_EXTRAS[n][1] + '/' }))
+}
+// Where one question stands on the ladder: 'solid' (last recall ✓ and not queued to re-code),
+// 'weak' (last recall ~ or ✗, or queued to re-code after a ✗), or 'todo' (never graded).
+function rungMark(lcKey) {
+  const r = getRevise(lcKey)
+  if (isCodeForced(lcKey) || (r && r.grade !== 'solid')) return 'weak'
+  return r ? 'solid' : 'todo'
+}
+// Counts for one rung: { total, solid, weak, todo }. A rung is climbed when solid === total.
+function rungProgress(rungKey) {
+  const out = { total: 0, solid: 0, weak: 0, todo: 0 }
+  rungKeys(rungKey).forEach(k => { out.total++; out[rungMark(k)]++ })
+  return out
+}
+// The rung to work on: the first one not yet all ✓ (the last rung once everything is).
+function currentRung() {
+  const open = RUNGS.find(r => { const p = rungProgress(r.key); return p.solid < p.total })
+  return (open || RUNGS[RUNGS.length - 1]).key
+}
+
 // Every save of user data goes through here. A full browser storage (about 5 MB) used to throw
 // out of the save with no message, so the edit looked saved but was gone on reload. The older
 // sync snapshots ("-presync-2", "-presync-3") are full copies kept only for undo: drop them to

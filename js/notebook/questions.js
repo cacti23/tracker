@@ -375,6 +375,7 @@ function gradeRevise(lcKey, grade, el) {
   _refreshReviseCtrl(lcKey)
   _refreshReviseGradeBadges(lcKey)
   _refreshDueCounts()
+  _renderLadder()          // 🪜 a grade can move a rung's count (no-op off the dashboard)
 }
 
 // ─── PER-QUESTION SUBMISSION LINKS ────────────────────────────────────────────

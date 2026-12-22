@@ -1,0 +1,106 @@
+'use strict'
+// 🪜 Revision ladder: Blind 75 → NeetCode 150 → every question. The lists, the progress read from
+// the recall grades, and the dashboard sets drawn from one rung.
+process.env.TZ = 'Asia/Kolkata'
+
+const test = require('node:test')
+const assert = require('node:assert')
+const { loadAppWithDom, evalIn } = require('./load-app')
+
+function app(seed) {
+  const ctx = loadAppWithDom(seed)
+  ctx.ev = code => evalIn(ctx.sandbox, code)
+  return ctx
+}
+const revise = map => ({ 'dsa-revise-v1': JSON.stringify(map) })
+const solid = { interval: 4, last: '2026-12-20T05:00:00Z', grade: 'solid' }
+const shaky = { interval: 2, last: '2026-12-20T05:00:00Z', grade: 'shaky' }
+
+test('the lists: 75 and 150 distinct problems, and NeetCode 150 holds all of Blind 75', () => {
+  const { ev } = app()
+  const b75 = ev(`RUNG_BLIND_75`)
+  const nc = ev(`RUNG_NEETCODE_150`)
+  assert.equal(new Set(b75).size, 75)
+  assert.equal(b75.length, 75, 'no number twice')
+  assert.equal(new Set(nc).size, 150)
+  assert.equal(nc.length, 150, 'no number twice')
+  b75.forEach(n => assert.ok(nc.includes(n), n + ' is on Blind 75 but not NeetCode 150'))
+})
+
+test('every list problem is either a tracker question or a LeetCode link, never both', () => {
+  const { ev } = app()
+  const inTracker = new Set(ev(`[...rungKeys('all')]`))
+  const extras = ev(`RUNG_EXTRAS`)
+  ev(`RUNG_NEETCODE_150`).forEach(n => {
+    const here = inTracker.has('LC_' + n)
+    assert.ok(here !== !!extras[n], n + (here ? ' is in the tracker and also in RUNG_EXTRAS' : ' is missing from both'))
+  })
+  Object.keys(extras).forEach(n => assert.ok(ev(`RUNG_NEETCODE_150`).includes(Number(n)), n + ' in RUNG_EXTRAS is on no list'))
+  assert.equal(ev(`rungKeys('b75').size`) + ev(`rungExtras('b75').length`), 75)
+  assert.equal(ev(`rungKeys('nc150').size`) + ev(`rungExtras('nc150').length`), 150)
+  ev(`rungExtras('nc150')`).forEach(x => assert.match(x.link, /^https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/$/))
+})
+
+test('progress comes from the grades: ✓ solid, ~/✗ (or queued to re-code) weak, never graded todo', () => {
+  const { ev } = app({
+    ...revise({ LC_1: solid, LC_121: shaky, LC_238: solid }),
+    'dsa-code-force-v1': JSON.stringify({ LC_238: true }),
+  })
+  assert.equal(ev(`rungMark('LC_1')`), 'solid')
+  assert.equal(ev(`rungMark('LC_121')`), 'weak')
+  assert.equal(ev(`rungMark('LC_238')`), 'weak', 'a ✓ still queued to re-code after a ✗ is not climbed yet')
+  assert.equal(ev(`rungMark('LC_15')`), 'todo')
+  const p = ev(`rungProgress('b75')`)
+  assert.deepEqual({ solid: p.solid, weak: p.weak }, { solid: 1, weak: 2 })
+  assert.equal(p.solid + p.weak + p.todo, p.total)
+  assert.equal(ev(`currentRung()`), 'b75')
+})
+
+test('once every Blind 75 question here is ✓, the current rung moves to NeetCode 150', () => {
+  const { ev } = app()
+  const keys = ev(`[...rungKeys('b75')]`)
+  const ctx = app(revise(Object.fromEntries(keys.map(k => [k, solid]))))
+  assert.equal(ctx.ev(`rungProgress('b75').solid`), keys.length)
+  assert.equal(ctx.ev(`currentRung()`), 'nc150')
+})
+
+test('a rung set spans every topic with none picked, holds only that rung, and puts not-yet-✓ first', () => {
+  const { ev } = app()
+  const b75 = ev(`[...rungKeys('b75')]`)
+  // Every Blind 75 question but five is ✓ (and resting long ago, so it can come up).
+  const open = b75.slice(0, 5)
+  const old = { interval: 1, last: '2026-11-01T05:00:00Z', grade: 'solid' }
+  const ctx = app(revise(Object.fromEntries(b75.filter(k => !open.includes(k)).map(k => [k, old]))))
+  ctx.ev(`_qpTopics = new Set(); _qpRung = 'b75'; _qpCount = 8; _renderQuickPractice(); _qpGenerate()`)
+  const got = ctx.ev(`_qpResults.map(([k]) => k)`)
+  assert.equal(got.length, 8)
+  got.forEach(k => assert.ok(b75.includes(k), k + ' is not on Blind 75'))
+  assert.deepEqual(new Set(got.slice(0, 5)), new Set(open), 'the five not yet ✓ come first')
+})
+
+test('the rung is saved with the set and an unknown one falls back to no limit', () => {
+  const { ev, localStorage } = app()
+  ev(`_qpSetRung('nc150')`)
+  assert.equal(JSON.parse(localStorage.getItem('dsa-qp-state-v1')).rung, 'nc150')
+  ev(`_loadQpState()`)
+  assert.equal(ev(`_qpRung`), 'nc150')
+  localStorage.setItem('dsa-qp-state-v1', JSON.stringify({ rung: 'gone' }))
+  ev(`_loadQpState()`)
+  assert.equal(ev(`_qpRung`), 'all')
+})
+
+test('the dashboard draws the ladder with the current rung marked, and Practice builds that set', () => {
+  const ctx = app()
+  ctx.ev(`loadDashboard()`)
+  const html = ctx.getElement('ladder-panel').innerHTML
+  assert.match(html, /Revision ladder/)
+  assert.match(html, /Blind 75[^<]*<span class="ladder-here">you are here/)
+  assert.match(html, /list problems aren't in the tracker yet/)
+  ctx.ev(`_dashPracticeRung('b75')`)
+  assert.equal(ctx.ev(`_qpRung`), 'b75')
+  assert.ok(ctx.ev(`_qpResults.length`) > 0)
+  const b75 = new Set(ctx.ev(`[...rungKeys('b75')]`))
+  ctx.ev(`_qpResults.map(([k]) => k)`).forEach(k => assert.ok(b75.has(k)))
+  ctx.ev(`_dashPracticeRung('all')`)
+  assert.ok(ctx.ev(`_qpResults.length`) > 0, 'the last rung picks every topic, so it can generate')
+})
