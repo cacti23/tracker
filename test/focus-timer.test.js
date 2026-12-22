@@ -143,8 +143,44 @@ test('walk breaks log whether you walked or skipped it', () => {
   const walk = C.state({ mode: 'short', walk: true, round: 3 })
   assert.equal(C.advance(C.start(walk, set, now), set, now + 5 * MIN, true).rows[0].done, true)
   assert.equal(C.advance(walk, set, now, false).rows[0].done, false)
-  const day = C.day([{ type: 'focus', d: 'x', min: 25, stand: true }, { type: 'walk', d: 'x', done: true }, { type: 'focus', d: 'y', min: 25 }], 'x')
+  const day = C.day([{ type: 'focus', d: 'x', min: 25, stand: true, done: true }, { type: 'walk', d: 'x', done: true }, { type: 'focus', d: 'y', min: 25, done: true }], 'x')
   assert.deepEqual(plain(day), { focusMin: 25, sessions: 1, standMin: 25, walks: 1, walksSkipped: 0 })
+})
+
+test('logged days list only finished pomodoros: no walk rows, no blocks stopped early, and the log keeps them all', () => {
+  const now = new Date(2026, 11, 22, 12, 0).getTime()
+  const log = [
+    { id: 'f1', type: 'focus', d: '2026-12-22', at: '09:00', min: 25, stand: false, done: true },
+    { id: 'f2', type: 'focus', d: '2026-12-22', at: '09:30', min: 25, stand: true, done: true },
+    { id: 'f3', type: 'focus', d: '2026-12-22', at: '10:00', min: 12, stand: false, done: false },
+    { id: 'w1', type: 'walk', d: '2026-12-22', at: '10:20', done: true },
+    { id: 'w2', type: 'walk', d: '2026-12-21', at: '10:20', done: false },
+    { id: 'f4', type: 'focus', d: '2026-12-20', at: '09:00', min: 8, stand: false, done: false },
+  ]
+  const copy = JSON.stringify(log)
+  const r = C.report(log, now)
+  assert.deepEqual(plain(r.days.map(d => d.d)), ['2026-12-22'], 'a day with no finished pomodoro is not listed')
+  assert.deepEqual(plain(r.days[0].rows.map(x => x.id)), ['f1', 'f2'], 'standing blocks are pomodoros too')
+  assert.equal(r.today.sessions, 2)
+  assert.equal(r.today.focusMin, 50, 'the 12 minutes stopped early do not count')
+  assert.equal(r.totalMin, 50)
+  assert.equal(JSON.stringify(log), copy, 'nothing is removed from the saved log')
+  const page = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
+  const hist = page.slice(page.indexOf('function drawHistory'), page.indexOf("$('history').addEventListener"))
+  assert.doesNotMatch(hist, /🚶|🧍|stopped early/, 'every logged row is one tomato')
+})
+
+test('tasks reorder by drag: the new order is saved and no task is lost', () => {
+  const t = id => ({ id, title: id, est: 1, act: 0, done: false, note: '' })
+  const list = [t('a'), t('b'), t('c'), t('d')]
+  assert.deepEqual(plain(C.reorder(list, ['b', 'a', 'c', 'd']).map(x => x.id)), ['b', 'a', 'c', 'd'], 'one step up')
+  assert.deepEqual(plain(C.reorder(list, ['a', 'c', 'd', 'b']).map(x => x.id)), ['a', 'c', 'd', 'b'], 'to the bottom')
+  assert.deepEqual(plain(C.reorder(list, ['c', 'a']).map(x => x.id)), ['c', 'a', 'b', 'd'], 'tasks the drag did not see stay, at the end')
+  assert.deepEqual(plain(C.reorder(list, ['a', 'zz', 'b', 'c', 'd']).map(x => x.id)), ['a', 'b', 'c', 'd'], 'an id with no task adds nothing')
+  const page = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
+  assert.match(page, /class="t-grip"/, 'each task has a drag grip')
+  assert.match(page, /addEventListener\('pointermove'/, 'pointer events, so a finger can drag on the tablet')
+  assert.match(fs.readFileSync(path.join(ROOT, 'apps', 'focus.css'), 'utf8'), /\.t-grip \{[^}]*touch-action: none/, 'dragging the grip must not scroll the page')
 })
 
 test('the timer keeps its end time, so a reload or pause knows exactly what is left', () => {
