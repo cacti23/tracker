@@ -308,3 +308,9 @@ test('answers fold sources, fact-checks and deeper notes into 📘 More', () => 
   const deep = MQ.splitAnswer('**A. Yes.**\n\n1. Short.\n\n➕ Go deeper:\n1. Long old line.\n\n**Fact-check note:** fine')
   assert.equal(deep.main, '**A. Yes.**\n\n1. Short.'); assert.match(deep.more, /Long old line/)
 })
+
+// Adi, 2026-12-22: "**…**" showed its asterisks when the bold ran across a code span or held *italics*.
+test('bold may run across a code span or hold italics', () => {
+  assert.equal(MQ.md('**e `/api/*` f** and `x*y`'), '<p><strong>e <code>/api/*</code> f</strong> and <code>x*y</code></p>')
+  assert.equal(MQ.md('**stop *any* future feature**'), '<p><strong>stop <em>any</em> future feature</strong></p>')
+})

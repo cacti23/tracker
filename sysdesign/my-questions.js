@@ -21,16 +21,18 @@
   // https:// URLs (they showed as raw text, Adi 2026-12-05). Code spans are cut out first, so a URL
   // or a * inside code stays as written. Only http(s) links, so a card can never carry javascript:.
   function inline(s) {
-    return s.split(/(`[^`]+`)/).map(function (part, i) {
-      if (i % 2) return '<code>' + part.slice(1, -1) + '</code>'
-      return part
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(^|[\s(])(https?:\/\/[^\s<)]*[^\s<).,;:!?])/g, function (m, text, href, pre, bare) {
-          return href ? '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + text + '</a>'
-            : pre + '<a href="' + bare + '" target="_blank" rel="noopener noreferrer">' + bare + '</a>'
-        })
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
-    }).join('')
+    // Code spans are set aside first, so bold or italics may run across one (Adi, 2026-12-22: "**… `/api/*` …**"
+    // showed its asterisks) and a * inside code never starts italics.
+    var codes = []
+    s = s.replace(/`[^`]+`/g, function (c) { codes.push(c.slice(1, -1)); return '\u0000' + (codes.length - 1) + '\u0000' })
+    return s
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(^|[\s(])(https?:\/\/[^\s<)]*[^\s<).,;:!?])/g, function (m, text, href, pre, bare) {
+        return href ? '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + text + '</a>'
+          : pre + '<a href="' + bare + '" target="_blank" rel="noopener noreferrer">' + bare + '</a>'
+      })
+      .replace(/\*\*((?:[^*]|\*(?!\*))+)\*\*/g, '<strong>$1</strong>')   // may hold *italics*
+      .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+      .replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<code>' + codes[+i] + '</code>' })
   }
   // A small Markdown subset, enough for the cards: paragraphs, lists, tables, quotes, code fences,
   // headings. Everything is escaped first, so the repo's text can never inject HTML.
@@ -149,24 +151,40 @@
     })
     return a.map(function (x) { return x.it })
   }
-  // Topic files in Recommended flow order, named by the lesson they cover (file stem → [lesson no., name]).
-  var LESSONS = {
-    'net-request': ['01', 'Networking Essentials'], 'load-balancing': ['01', 'Networking: load balancing'],
-    'api-design': ['02', 'API Design'], 'api-protocols': ['02', 'API Design: protocols'],
-    'dm-databases': ['03', 'Data Modeling'], 'schema-framework': ['03', 'Data Modeling: schema'],
-    'indexing': ['04', 'Database Indexing'], 'caching': ['05', 'Caching'], 'sharding': ['06', 'Sharding'],
-    'hashing-cap': ['07', 'Consistent Hashing & CAP'], 'numbers': ['09', 'Numbers to Know'],
-    'bitly-patterns': ['10', 'Common Patterns & Bitly'], 'scaling-reads': ['12', 'Scaling Reads'],
-    'postgres': ['13', 'PostgreSQL'], 'redis': ['14', 'Redis'], 'news-aggregator': ['15', 'News Aggregator'],
-    'scaling-writes': ['16', 'Scaling Writes'], 'kafka': ['17', 'Kafka'], 'cassandra': ['18', 'Cassandra'],
-    'ad-click-aggregator': ['19', 'Ad Click Aggregator'], 'fb-live-comments': ['20', 'FB Live Comments'],
-    'realtime-failures': ['21', 'Real-time Updates'], 'whatsapp': ['22', 'WhatsApp'], 'ticketmaster': ['23', 'Ticketmaster'],
-    'contention': ['24', 'Dealing with Contention'], 'online-auction': ['25', 'Online Auction'],
-    'multi-step': ['26', 'Multi-step Processes'], 'payment-system': ['27', 'Payment System'],
+  // Topic files in Recommended flow order, grouped and numbered like the notes' 🧭 sidebar: Part → section
+  // (its number, '' for Common Patterns as in the sidebar) → lesson. Rank is the place in that flow, so
+  // Load balancing follows Networking Essentials (Adi, 2026-12-22: it sorted first by name).
+  var P1 = 'Part 1 · Fundamentals', P2 = 'Part 2 · The Patterns'
+  var SECS = {
+    '02': [P1, '02 · Foundations'], '03': [P1, '03 · Thinking in Scale'], '': [P2, 'Common Patterns'],
+    '04': [P2, '04 · Scaling Reads'], '05': [P2, '05 · Scaling Writes'], '06': [P2, '06 · Real-time Updates'],
+    '07': [P2, '07 · Dealing with Contention'], '08': [P2, '08 · Multi-step Processes'],
   }
+  var FLOW = [
+    ['net-request', '02', 'Networking Essentials'], ['load-balancing', '02', 'Networking: load balancing'],
+    ['api-design', '02', 'API Design'], ['api-protocols', '02', 'API Design: protocols'],
+    ['dm-databases', '02', 'Data Modeling'], ['schema-framework', '02', 'Data Modeling: schema'],
+    ['indexing', '02', 'Database Indexing'],
+    ['caching', '03', 'Caching'], ['sharding', '03', 'Sharding'], ['hashing-cap', '03', 'Consistent Hashing & CAP'],
+    ['numbers', '03', 'Numbers to Know'],
+    ['bitly-patterns', '', 'Common Patterns & Review: Bitly'],
+    ['scaling-reads', '04', 'Scaling Reads'], ['postgres', '04', 'PostgreSQL'], ['redis', '04', 'Redis'],
+    ['news-aggregator', '04', 'News Aggregator'],
+    ['scaling-writes', '05', 'Scaling Writes'], ['kafka', '05', 'Kafka'], ['cassandra', '05', 'Cassandra'],
+    ['ad-click-aggregator', '05', 'Review: Ad Click Aggregator'],
+    ['fb-live-comments', '06', 'Review: FB Live Comments'], ['realtime-failures', '06', 'Real-time Updates'], ['whatsapp', '06', 'WhatsApp'],
+    ['ticketmaster', '07', 'Review: Ticketmaster'], ['contention', '07', 'Dealing with Contention'], ['online-auction', '07', 'Online Auction'],
+    ['multi-step', '08', 'Multi-step Processes'], ['payment-system', '08', 'Payment System'],
+  ]
+  var LESSONS = {}   // file stem → { rank, tag, name, part, sec }
+  FLOW.forEach(function (r, i) { LESSONS[r[0]] = { rank: i, tag: r[1], name: r[2], part: SECS[r[1]][0], sec: SECS[r[1]][1] } })
   function lessonOrder(files) {
-    var key = function (f) { var l = LESSONS[f.section]; return (l ? l[0] : '99') + f.section }
-    return files.slice().sort(function (a, b) { return key(a) < key(b) ? -1 : 1 })
+    // Files not in the flow go last, by name.
+    var key = function (f) { var l = LESSONS[f.section]; return [l ? l.rank : FLOW.length, f.section] }
+    return files.slice().sort(function (a, b) {
+      var x = key(a), y = key(b)
+      return x[0] !== y[0] ? x[0] - y[0] : (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0)
+    })
   }
 
   // 💯 100 Drill (v792, one day) kept its grades under its own IDs in 'sd-drill100-v1'. Its questions now
@@ -411,7 +429,8 @@
   // "# 🗃️ Question bank · DM · `sd-dm-databases (data modeling: which database)`" → tag + name.
   function topicName(title, section) {
     var m = /\(([^)]+)\)/.exec(title || ''), t = /· ([A-Z]+) ·/.exec(title || '')
-    if (LESSONS[section]) return { tag: LESSONS[section][0], name: LESSONS[section][1] }
+    var l = LESSONS[section]
+    if (l) return { tag: l.tag, name: l.name, part: l.part, sec: l.sec }
     var name = m ? m[1] : section
     return { tag: t ? t[1] : '', name: name.charAt(0).toUpperCase() + name.slice(1) }
   }
@@ -532,7 +551,14 @@
       '<button type="button" data-t="browse">📖 Browse</button></div></article>'
   }
   function renderTopics() {
-    var cards = topics.map(function (t) { return topicCard(t, all.filter(function (x) { return x.section === t.section })) })
+    // Headings as in the notes' 🧭 sidebar: a Part line, then each section's title above its lessons.
+    var part = null, sec = null
+    var cards = topics.map(function (t) {
+      var h = ''
+      if (t.part !== part) { part = t.part; if (part) h += '<h2 class="t-part">' + esc(part) + '</h2>' }
+      if (t.sec !== sec) { sec = t.sec; if (sec) h += '<h3 class="t-sec">' + esc(sec) + '</h3>' }
+      return h + topicCard(t, all.filter(function (x) { return x.section === t.section }))
+    })
     var mix = { section: '', tag: '∑', name: 'All topics, mixed' }
     $('mq-topic-grid').innerHTML = cards.join('') + topicCard(mix, all).replace('data-sec=""', 'data-sec="all"')
   }
@@ -681,10 +707,10 @@
     files.forEach(function (file) {
       repoItems = repoItems.concat(file.items)
       var tn = topicName(file.title, file.section)
-      topics.push({ section: file.section, tag: tn.tag, name: tn.name })
+      topics.push({ section: file.section, tag: tn.tag, name: tn.name, part: tn.part || '', sec: tn.sec || '' })
     })
     refresh()
-    chips('mq-sec', 'section', [['all', 'All sections']].concat(topics.map(function (x) { return [x.section, x.tag + ' · ' + x.name] })))
+    chips('mq-sec', 'section', [['all', 'All sections']].concat(topics.map(function (x) { return [x.section, (x.tag ? x.tag + ' · ' : '') + x.name] })))
     chips('mq-pile', 'pile', [['all', 'All'], ['redo', '🔁 Redo'], ['core', '⭐ Core'], ['due', '📅 Due']])
     chips('mq-kind', 'type', [['all', 'All types']].concat(TYPES))
     chips('mq-grade', 'grade', [['all', 'Any grade'], ['✅', '✅'], ['⚠️', '⚠️'], ['🔧', '🔧'], ['❌', '❌'], ['⏭️', '⏭️']])

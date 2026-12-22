@@ -26,9 +26,14 @@ test('a set climbs Rapid → Recall → Connect → Scenario, chain steps in wri
 })
 
 test('topics follow the Recommended flow and carry the lesson name', () => {
-  const files = ['payment-system', 'caching', 'net-request', 'mystery'].map(section => ({ section }))
-  assert.deepEqual(MQ.lessonOrder(files).map(f => f.section), ['net-request', 'caching', 'payment-system', 'mystery'])
-  assert.deepEqual(MQ.topicName('# x · CACHE · `sd-cache (caching)`', 'caching'), { tag: '05', name: 'Caching' })
+  const files = ['payment-system', 'load-balancing', 'caching', 'net-request', 'mystery'].map(section => ({ section }))
+  // Load balancing is part of Networking Essentials, so it comes after it, not first by name (Adi, 2026-12-22)
+  assert.deepEqual(MQ.lessonOrder(files).map(f => f.section), ['net-request', 'load-balancing', 'caching', 'payment-system', 'mystery'])
+  // Numbered like the notes' 🧭 sidebar sections: Caching is in 03 · Thinking in Scale
+  assert.deepEqual(MQ.topicName('# x · CACHE · `sd-cache (caching)`', 'caching'),
+    { tag: '03', name: 'Caching', part: 'Part 1 · Fundamentals', sec: '03 · Thinking in Scale' })
+  assert.equal(MQ.topicName('', 'bitly-patterns').sec, 'Common Patterns')
+  assert.equal(MQ.topicName('', 'scaling-reads').sec, '04 · Scaling Reads')
 })
 
 test('100 Drill grades carry over once through the id map, then the old key goes', async () => {
