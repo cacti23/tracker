@@ -633,7 +633,59 @@ function loadDashboard() {
         '<span class="dash-topic-meta">' + s.mod.patterns.length + ' patterns' + (s.inProg ? ', ' + s.inProg + ' in progress' : '') + '</span>' +
         '</button>'
     }).join('') + '</div>'
+  _renderLadder()
   _renderQuickPractice()
+}
+
+// 🪜 Revision ladder (RUNGS in data.js): revise the core lists before the long tail. Each rung shows
+// how many of its questions are ✓ solid, ~/✗ weak and not graded yet; the first rung that isn't all
+// ✓ is marked as the one to work on. Everything is read from the grades, so a grade anywhere moves it.
+function _renderLadder() {
+  const el = document.getElementById('ladder-panel')
+  if (!el) return
+  const here = currentRung()
+  const pct = (n, of) => of ? (n / of * 100).toFixed(1) : 0
+  const rows = RUNGS.map((r, i) => {
+    const p = rungProgress(r.key)
+    const extras = rungExtras(r.key).length
+    const climbed = p.total > 0 && p.solid === p.total
+    const isHere = r.key === here && !climbed
+    const name = r.key === 'all' ? 'All ' + p.total : escHtml(r.label)
+    const tail = extras ? ' <span class="ladder-extra" title="Problems on this list that the tracker doesn\'t have yet: see the list below">+' + extras + ' on LeetCode</span>' : ''
+    return '<li class="ladder-rung' + (isHere ? ' is-here' : '') + (climbed ? ' is-climbed' : '') + '">' +
+      '<span class="ladder-icon" aria-hidden="true">' + r.icon + '</span>' +
+      '<span class="ladder-name">Rung ' + (i + 1) + ' · ' + name + (isHere ? ' <span class="ladder-here">you are here</span>' : '') + (climbed ? ' <span class="ladder-done">climbed</span>' : '') + '</span>' +
+      '<span class="ladder-count"><strong>' + p.solid + '</strong> / ' + p.total + ' ✓' + tail + '</span>' +
+      '<span class="ladder-bar" aria-hidden="true"><i class="s" style="width:' + pct(p.solid, p.total) + '%"></i><i class="w" style="width:' + pct(p.weak, p.total) + '%"></i></span>' +
+      '<span class="ladder-meta">' + p.weak + ' ~/✗ to fix · ' + p.todo + ' not graded yet</span>' +
+      '<button type="button" class="dash-btn' + (isHere ? ' dash-btn-primary' : '') + ' ladder-go" data-click="_dashPracticeRung" data-args="' + Actions.attrArgs([r.key]) + '">Practice</button>' +
+    '</li>'
+  }).join('')
+  const extras = RUNGS.flatMap(r => rungExtras(r.key))
+  const seen = new Set()
+  const links = extras.filter(x => !seen.has(x.num) && seen.add(x.num))
+    .map(x => '<a href="' + escHtml(x.link) + '" target="_blank" rel="noopener noreferrer">' + x.num + '. ' + escHtml(x.title) + '</a>').join(', ')
+  el.innerHTML = '<section class="dash-sheet dash-ladder mt-4" aria-label="Revision ladder">' +
+    '<div class="dash-topics-head mt-0"><h2>🪜 Revision ladder</h2><span>Get every question on a rung to ✓ solid, then climb to the next.</span></div>' +
+    '<ol class="ladder-rungs">' + rows + '</ol>' +
+    (links ? '<details class="dash-hint ladder-extras mb-0"><summary>' + seen.size + ' list problems aren\'t in the tracker yet</summary><p>Practice these on LeetCode: ' + links + '.</p></details>' : '') +
+  '</section>'
+}
+
+// "Practice" on a rung: a dashboard set drawn from that rung across every topic, weakest first.
+function _dashPracticeRung(key) {
+  const panel = document.getElementById('quick-practice-panel')
+  if (qpTimer.run) { panel?.scrollIntoView({ block: 'start' }); return }
+  if (_qpRevised) _qpRevised = false
+  _qpRung = rungByKey(key) ? key : 'all'
+  // A list rung spans every topic with none picked; the last rung (no list) picks them all instead.
+  _qpTopics = new Set(_qpRung === 'all' ? TOPICS.filter(t => TOPIC_MODULES[t.key]).map(t => t.key) : [])
+  _qpResults = null
+  _qpDoneThisSession.clear()
+  _saveQpState()
+  _renderQuickPractice()
+  _qpGenerate()
+  panel?.scrollIntoView({ block: 'start' })
 }
 
 // The morning cheat sheet (CHEATSHEET_PLAN in data.js): read it before the day's practice. Derived

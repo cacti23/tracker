@@ -290,6 +290,7 @@ let _qpCount   = 10         // question count
 let _qpResults = null       // last generated results ([lcKey, q][])
 const qpTimer = makeTimer('qp', ['qp-btn-dec', 'qp-btn-inc'])
 let _qpRevised     = false  // Dashboard 🕒 Graded mode: the set is your graded questions, weakest first (✗ → ~ → ✓), graded in place; a ✓ there gets clean-solve credit.
+let _qpRung       = 'all'  // 🪜 Revision ladder rung the set draws from (RUNGS in data.js): 'b75' | 'nc150' | 'all' (no limit).
 
 // ─── QP STATE PERSISTENCE ─────────────────────────────────────────────────────
 const QP_STATE_KEY = 'dsa-qp-state-v1'
@@ -303,6 +304,7 @@ function _saveQpState() {
       mock:    false,
       revise:  false,
       revised: _qpRevised,
+      rung:    _qpRung,
       results: _qpResults ? _qpResults.map(([k]) => k) : null,
       // Which of THIS generated set you've graded/solved this session — without this, closing
       // and reopening the tab restores the same question list (results, above) but the tint
@@ -338,6 +340,8 @@ function _loadQpState() {
     // restoring it just meant a reload after finishing a Graded set silently re-rendered that
     // same set as plain rows and showed the wrong ("solved" instead of "graded") banner.
     if (typeof state.revised === 'boolean') _qpRevised = state.revised
+    // An unknown rung (a key dropped from RUNGS later) falls back to no limit.
+    _qpRung = rungByKey(state.rung) ? state.rung : 'all'
     // Mock / "Worked-on only" are NOT restored: their dashboard toggle chips were removed, so a
     // `true` saved from before that removal would otherwise be permanently stuck on with no
     // button left to turn it back off, silently shrinking the pool or hiding everything.

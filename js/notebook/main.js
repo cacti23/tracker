@@ -99,11 +99,11 @@ function _openSubMenuAdd(lcKey) {
 }
 Actions.register({
   timerSet: (id, mins, btn) => TIMERS[id].set(mins, btn), timerToggle: id => TIMERS[id].toggle(), timerReset: id => TIMERS[id].reset(),
-  _adjSolveCount, _captureNoteDraft, _closeSubMenu, _dashOpenRevision, _jumpToQuestion, _onNoteSearch,
+  _adjSolveCount, _captureNoteDraft, _closeSubMenu, _dashOpenRevision, _dashPracticeRung, _jumpToQuestion, _onNoteSearch,
   _practiceGrade, _psAdjCount, _psClear, _psGenerateGraded, _psRecallGrade, _psSetAll,
   _psSetMode, _psSetRevisePatterns, _psShuffle,
   _psToggleRevisePattern, _qpAdjCount, _qpClear, _qpGenerate, _qpReviseGrade, _qpSelectAll,
-  _qpToggleRevised, _qpToggleTopic, _queueNoteSave,
+  _qpSetRung, _qpToggleRevised, _qpToggleTopic, _queueNoteSave,
   _saveNoteEditorHeight, _toggleNoteEditorExpand, cancelAddSubmission, cancelNoteEditor, cycleQuestionStatus, editTopicNote,
   goToQuestion, gradeRevise, handleGlobalSearch, loadDashboard, loadEmbed, loadGoogle, loadRecent,
   loadTopic, onAnimBtnClick, onPinBtnClick, onSubBtnClick, printTopicNote, removeAnimation,
