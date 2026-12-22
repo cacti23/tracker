@@ -102,6 +102,55 @@ test('Recommended flow lists the lessons in study order', () => {
   assert.doesNotMatch(html, /nav-sd-map/)
 })
 
+// Adi, 2026-12-22: the Recommended flow reads like Hello Interview's course side panel:
+// Part → numbered section → lesson → cards, with sections and lessons not written yet greyed.
+function withFlow() {
+  const app = withFakeNotes('courses')
+  evalIn(app.sandbox, `const t = __nav.tree; __nav.tree = () => ({ ...t(), flow: [
+    { title: 'Part 1 · Fundamentals', sections: [
+      { key: 'sec:orientation', n: '01', title: 'Orientation', cards: [], lessons: [
+        { key: 'introduction', title: 'Introduction', verified: false, cards: [{ id: 'sd-i', title: 'What it tests' }] },
+        { key: 'delivery-framework', title: 'Delivery Framework', verified: true, cards: [{ id: 'sd-d', title: 'The framework' }] }] },
+      { key: 'sec:foundations', n: '02', title: 'Foundations', cards: [], lessons: [
+        { key: 'networking-essentials', title: 'Networking Essentials', verified: false, cards: [{ id: 'sd-n', title: 'TCP vs UDP' }] },
+        { key: 'api-design', title: 'API Design', verified: false, cards: [] }] }] },
+    { title: 'Part 3 · Put It All Together', sections: [
+      { key: 'sec:final-designs', n: '12', title: 'Final Designs', cards: [], lessons: [] }] }] })`)
+  return app
+}
+
+test('Recommended flow groups lessons by part and section, like the course side panel', () => {
+  const { sandbox, getElement } = withFlow()
+  evalIn(sandbox, 'renderSdTree()')
+  let html = getElement('nav-sd-tree').innerHTML
+  assert.match(html, /<div class="sd-part">Part 1 · Fundamentals<\/div>/)
+  assert.ok(html.indexOf('Part 1 · Fundamentals') < html.indexOf('Orientation') && html.indexOf('Orientation') < html.indexOf('Introduction'))
+  assert.match(html, /<span class="sd-n">01<\/span>Orientation<\/span><span class="sd-count">2</)
+  assert.match(html, /disabled><span><span class="sd-n">12<\/span>Final Designs/, 'a section without notes stays in the outline, greyed')
+  assert.match(html, /sd-les sd-soon" data-key="api-design"/, 'a lesson without notes is greyed')
+  assert.match(html, /Delivery Framework ✔️/)
+  // Sections start closed; opening one shows its lessons, opening a lesson shows its cards
+  assert.equal((html.match(/aria-expanded="true"/g) || []).length, 0)
+  evalIn(sandbox, "sdSecToggle('sec:orientation')")
+  html = getElement('nav-sd-tree').innerHTML
+  assert.match(html, /aria-expanded="true" data-click="sdSecToggle"/)
+  assert.match(html, /<div class="sd-les" data-key="introduction">/, 'its lessons show')
+  assert.match(html, /<div class="sd-les" data-key="networking-essentials" hidden>/, 'other sections stay closed')
+  evalIn(sandbox, "sdTreeToggle('introduction')")
+  html = getElement('nav-sd-tree').innerHTML
+  assert.match(html, /aria-expanded="true" data-click="sdTreeToggle" data-args="\[&quot;introduction&quot;\]"/)
+  assert.match(html, /class="nav-link sd-card"[^>]*data-args="\[&quot;courses&quot;,&quot;introduction&quot;,&quot;sd-i&quot;\]">What it tests/)
+  assert.match(html, /class="nav-link sd-card" hidden[^>]*&quot;sd-d&quot;/, 'the other lesson stays closed')
+})
+
+test('opening a card in the Recommended flow opens its section and lesson', () => {
+  const { sandbox, getElement } = withFlow()
+  evalIn(sandbox, "sdOpenCard('courses', 'networking-essentials', 'sd-n')")
+  const html = getElement('nav-sd-tree').innerHTML
+  assert.match(html, /<div class="sd-les" data-key="networking-essentials">/)
+  assert.match(html, /class="nav-link sd-card active"[^>]*&quot;sd-n&quot;/)
+})
+
 test('the AWS map opens from Study tools, and visitors never see "course" as a way to browse', () => {
   const hub = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
   const tools = hub.slice(hub.indexOf('id="study-tools-panel"'), hub.indexOf('id="study-tools-toggle"'))

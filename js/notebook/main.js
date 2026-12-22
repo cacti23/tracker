@@ -110,7 +110,7 @@ Actions.register({
   removeSubmission, removeTopicNote, saveAnimationFromMenu, saveNoteFromTextarea, saveSubmissionFromInput, saveSubmissionFromMenu,
   saveTopicNoteFromEditor, scrollToTop, setCompanyFilter, setFreqFilter, setQFilter, showAddSubmission,
   showTopicTab, skipToDailyQuestion, startNewTopicNote, switchHub, toggleAllNotes, toggleNoteOpen,
-  toggleSidebar, toggleTheme, toggleTopicNotePin, sdTreeBy, sdTreeFilter, sdTreeToggle, sdOpenCard, sdAllNotes,
+  toggleSidebar, toggleTheme, toggleTopicNotePin, sdTreeBy, sdTreeFilter, sdTreeToggle, sdSecToggle, sdOpenCard, sdAllNotes,
   'DataSync.account': () => DataSync.account(),
   open: (url, target) => window.open(url, target),
   _rememberAppsOpen, toggleStudyTools, _clearNoteSearchOnEscape, _subInputKey, _openSubMenuAdd,

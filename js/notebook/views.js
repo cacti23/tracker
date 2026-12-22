@@ -138,7 +138,8 @@ function switchHub(m) {
 // current view and a way to open a card. The hub draws that tree in its own sidebar, so there is
 // one map instead of tabs + chips + an index inside the page (Adi, 2026-11-27). Only what the page
 // can't know lives here: which group is open, the filter text, and the card last opened.
-const _sdTree = { open: null, filter: '', active: null }
+// In the Recommended flow, openSec is the course section that is open (Hello Interview's side panel), open its lesson.
+const _sdTree = { open: null, openSec: null, filter: '', active: null }
 function _sdNav() {
   try { return document.getElementById(EMBEDS.sysdesign.frame).contentWindow.SDNAV || null } catch { return null }
 }
@@ -149,16 +150,13 @@ function renderSdTree() {
   if (!nav) { box.innerHTML = ''; return }
   const by = nav.view() === 'courses' ? 'courses' : 'topics'
   const tree = nav.tree()
+  if (by === 'courses' && tree.flow) return _renderSdFlow(box, tree.flow)
   const groups = by === 'courses' ? tree.lessons : tree.topics
   if (_sdTree.active && !groups.some(g => g.key === _sdTree.open)) {
     const g = groups.find(g => g.cards.some(c => c.id === _sdTree.active))
     if (g) _sdTree.open = g.key
   }
-  let html = '<div class="sd-by" role="group" aria-label="Order the lessons">' +
-    [['topics', 'By topic'], ['courses', 'Recommended flow']].map(([k, label]) =>
-      '<button type="button" aria-pressed="' + (k === by) + '" data-click="sdTreeBy" data-args="' + Actions.attrArgs([k]) + '">' + label + '</button>').join('') +
-    '</div>' +
-    '<input type="search" class="form-control form-control-sm sd-filter" placeholder="Filter lessons" aria-label="Filter lessons" autocomplete="off" value="' + escHtml(_sdTree.filter) + '" data-input="sdTreeFilter" data-args=\'["$value"]\'>'
+  let html = _sdTreeHead(by)
   for (const g of groups) {
     const open = g.key === _sdTree.open
     html += '<div class="sd-g" data-key="' + escHtml(g.key) + '">' +
@@ -171,9 +169,114 @@ function renderSdTree() {
   box.innerHTML = html
   _applySdFilter()
 }
+function _sdTreeHead(by) {
+  return '<div class="sd-by" role="group" aria-label="Order the lessons">' +
+    [['topics', 'By topic'], ['courses', 'Recommended flow']].map(([k, label]) =>
+      '<button type="button" aria-pressed="' + (k === by) + '" data-click="sdTreeBy" data-args="' + Actions.attrArgs([k]) + '">' + label + '</button>').join('') +
+    '</div>' +
+    '<input type="search" class="form-control form-control-sm sd-filter" placeholder="Filter lessons" aria-label="Filter lessons" autocomplete="off" value="' + escHtml(_sdTree.filter) + '" data-input="sdTreeFilter" data-args=\'["$value"]\'>'
+}
+function _sdCardRow(by, groupKey, c, hidden) {
+  return '<button type="button" class="nav-link sd-card' + (c.id === _sdTree.active ? ' active' : '') + '"' + (hidden ? ' hidden' : '') +
+    ' data-click="sdOpenCard" data-args="' + Actions.attrArgs([by, groupKey, c.id]) + '">' + escHtml(c.title) + '</button>'
+}
+// Recommended flow, laid out like Hello Interview's course side panel (Adi, 2026-12-22):
+//   PART 1 · FUNDAMENTALS          a label
+//   ▸ 01  Orientation        3     a section: opens to its lessons
+//       ▸ Introduction       1     a lesson: opens to its cards
+//   Sections and lessons without notes yet stay in the outline, greyed, so it reads like the course.
+function _renderSdFlow(box, flow) {
+  const count = s => s.cards.length + s.lessons.reduce((n, l) => n + l.cards.length, 0)
+  // The section of the card you opened (or the lesson that is open) opens with it
+  if (!flow.some(p => p.sections.some(s => s.key === _sdTree.openSec))) {
+    const hit = s => s.cards.some(c => c.id === _sdTree.active) || s.lessons.some(l => l.key === _sdTree.open || l.cards.some(c => c.id === _sdTree.active))
+    const s = flow.flatMap(p => p.sections).find(hit)
+    _sdTree.openSec = s ? s.key : null
+  }
+  let html = _sdTreeHead('courses') + '<div class="sd-flow">'
+  for (const p of flow) {
+    html += '<div class="sd-part">' + escHtml(p.title) + '</div>'
+    for (const s of p.sections) {
+      const n = count(s), open = s.key === _sdTree.openSec
+      const num = s.n ? '<span class="sd-n">' + escHtml(s.n) + '</span>' : '<span class="sd-n"></span>'
+      html += '<div class="sd-g sd-sec' + (n ? '' : ' sd-soon') + '" data-key="' + escHtml(s.key) + '" data-title="' + escHtml(s.title) + '">'
+      if (!n) { html += '<button type="button" class="nav-link sd-group sd-sec-row" disabled><span>' + num + escHtml(s.title) + '</span><span class="sd-count">soon</span></button></div>'; continue }
+      html += '<button type="button" class="nav-link sd-group sd-sec-row" aria-expanded="' + open + '" data-click="sdSecToggle" data-args="' + Actions.attrArgs([s.key]) + '">' +
+        '<span><span class="sd-caret" aria-hidden="true">▸</span>' + num + escHtml(s.title) + '</span><span class="sd-count">' + n + '</span></button>'
+      // A section without lessons listed yet shows its cards straight under it
+      html += s.cards.map(c => _sdCardRow('courses', s.key, c, !open)).join('')
+      for (const l of s.lessons) {
+        const lopen = open && l.key === _sdTree.open
+        const title = escHtml(l.title) + (l.verified ? ' ✔️' : '')
+        html += '<div class="sd-les' + (l.cards.length ? '' : ' sd-soon') + '" data-key="' + escHtml(l.key) + '"' + (open ? '' : ' hidden') + '>'
+        if (!l.cards.length) html += '<button type="button" class="nav-link sd-group sd-les-row" disabled><span>' + title + '</span></button>'
+        else html += '<button type="button" class="nav-link sd-group sd-les-row" aria-expanded="' + lopen + '" data-click="sdTreeToggle" data-args="' + Actions.attrArgs([l.key]) + '">' +
+          '<span><span class="sd-caret" aria-hidden="true">▸</span>' + title + '</span><span class="sd-count">' + l.cards.length + '</span></button>' +
+          l.cards.map(c => _sdCardRow('courses', l.key, c, !lopen)).join('')
+        html += '</div>'
+      }
+      html += '</div>'
+    }
+  }
+  box.innerHTML = html + '</div>'
+  _applySdFilter()
+}
+function sdSecToggle(key) {
+  _sdTree.openSec = _sdTree.openSec === key ? null : key
+  _sdTree.open = null
+  _sdTree.filter = ''
+  renderSdTree()
+}
+// Filter in the Recommended flow: a section, lesson or card matches by its own text; a match keeps
+// its parents on show and opens them, and a matching section or lesson shows all it holds.
+function _applySdFlowFilter(f) {
+  document.querySelectorAll('#nav-sd-tree .sd-sec').forEach(sec => {
+    const secHit = sec.dataset.title.toLowerCase().includes(f)
+    let hits = 0
+    sec.querySelectorAll(':scope > .sd-card').forEach(c => { const hit = secHit || c.textContent.toLowerCase().includes(f); c.hidden = !hit; if (hit) hits++ })
+    sec.querySelectorAll('.sd-les').forEach(les => {
+      const row = les.querySelector('.sd-les-row')
+      const lesHit = secHit || row.textContent.toLowerCase().includes(f)
+      let lh = 0
+      les.querySelectorAll('.sd-card').forEach(c => { const hit = lesHit || c.textContent.toLowerCase().includes(f); c.hidden = !hit; if (hit) lh++ })
+      les.hidden = !(lesHit || lh)
+      if (!les.hidden) hits++
+      if (!row.disabled) row.setAttribute('aria-expanded', String(lh > 0))
+    })
+    sec.hidden = !(secHit || hits)
+    const btn = sec.querySelector('.sd-sec-row')
+    if (!btn.disabled) btn.setAttribute('aria-expanded', String(!sec.hidden))
+  })
+  document.querySelectorAll('#nav-sd-tree .sd-part').forEach(p => {
+    let e = p.nextElementSibling, any = false
+    while (e && !e.matches('.sd-part')) { if (!e.hidden) any = true; e = e.nextElementSibling }
+    p.hidden = !any
+  })
+}
+// No filter: show what is open, as drawn (rows are hidden, not redrawn, so the box keeps focus)
+function _resetSdFlow() {
+  document.querySelectorAll('#nav-sd-tree .sd-part').forEach(p => { p.hidden = false })
+  document.querySelectorAll('#nav-sd-tree .sd-sec').forEach(sec => {
+    const open = sec.dataset.key === _sdTree.openSec
+    sec.hidden = false
+    const btn = sec.querySelector('.sd-sec-row')
+    if (!btn.disabled) btn.setAttribute('aria-expanded', String(open))
+    sec.querySelectorAll(':scope > .sd-card').forEach(c => { c.hidden = !open })
+    sec.querySelectorAll('.sd-les').forEach(les => {
+      const lopen = open && les.dataset.key === _sdTree.open
+      les.hidden = !open
+      const row = les.querySelector('.sd-les-row')
+      if (!row.disabled) row.setAttribute('aria-expanded', String(lopen))
+      les.querySelectorAll('.sd-card').forEach(c => { c.hidden = !lopen })
+    })
+  })
+}
 // Filtering hides rows instead of redrawing, so the box keeps focus while you type.
 function _applySdFilter() {
   const f = _sdTree.filter.trim().toLowerCase()
+  if (document.querySelector('#nav-sd-tree .sd-flow')) {
+    return f ? _applySdFlowFilter(f) : _resetSdFlow()
+  }
   document.querySelectorAll('#nav-sd-tree .sd-g').forEach(g => {
     const open = f ? false : g.dataset.key === _sdTree.open
     let hits = 0
@@ -198,6 +301,7 @@ function sdTreeBy(view) {
   loadEmbed('sysdesign')
   nav.go(view === 'courses' ? 'courses' : 'topics')
   _sdTree.open = null
+  _sdTree.openSec = null
   renderSdTree()
 }
 function sdOpenCard(view, groupKey, cardId) {
