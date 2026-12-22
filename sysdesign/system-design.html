@@ -445,6 +445,32 @@ section.card, section.card h4, section.card h5, h3.lesson { scroll-margin-top: 1
 .vflow .row > .grp { flex: 1 1 0; min-width: 0; }
 .hf > .bx, .hf > .grp { flex: 0 1 auto; min-width: 0; }
 @media (min-width: 700px) { .hf { flex-wrap: nowrap; } }
+/* Kafka cluster diagrams (topics with partitions, brokers with leader/follower chips, API bars).
+   Left to right on wide screens, top-down on phones so the arrows keep pointing the right way */
+.t-a { --c: var(--blue-fg); --bg-c: var(--blue-bg); } .t-b { --c: var(--green-fg); --bg-c: var(--green-bg); }
+.t-c { --c: var(--gray-fg); --bg-c: var(--gray-bg); } .t-bb { --c: var(--amber-fg); --bg-c: var(--amber-bg); }
+.kd .grp > .bx + .bx { margin-top: 5px; }
+.kd .bx.prt { padding: 5px 8px; }
+.hf.kd > .grp { flex: 1 1 auto; }
+.kd .cg { align-self: stretch; justify-content: space-around; }
+.kp { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.kp span { padding: 2px 8px; border-radius: 6px; font-size: var(--t-xs); text-align: left; border: 1.5px solid var(--c); background: var(--card); color: var(--text); white-space: nowrap; }
+.kp span.l { background: var(--bg-c); font-weight: 700; }
+.kp span.f { border-style: dashed; }
+.kp span em { font-style: normal; font-weight: 700; color: var(--c); }
+.hf .api { align-self: stretch; display: flex; align-items: center; justify-content: center; padding: 10px 5px; border-radius: 8px; border: 1.5px solid var(--accent); background: var(--chip); color: var(--text); font-size: var(--t-xs); font-weight: 700; writing-mode: vertical-rl; transform: rotate(180deg); }
+.klg { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 6px; font-size: var(--t-xs); }
+.klg span { padding: 1px 8px; border-radius: 6px; border: 1.5px solid var(--c, var(--line)); background: var(--card); }
+.klg span.l { background: var(--bg-c); font-weight: 700; } .klg span.f { border-style: dashed; }
+@media (max-width: 699px) {
+  .hf.kd { flex-direction: column; align-items: stretch; }
+  .hf.kd > .ha { align-self: center; max-width: none; }
+  .hf.kd > .ha::after { content: "⬇"; }
+  .hf.kd > .col { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .hf.kd > .col > * { flex: 1 1 140px; }
+  .hf.kd .api { writing-mode: horizontal-tb; transform: none; padding: 5px 10px; }
+  .kp span { white-space: normal; }
+}
 .vflow .row.dq + .ar, .vflow .row.dq + .ar + .bx { margin-right: calc(33.33% + 3px); }
 .sq .n { display: inline-grid; place-items: center; min-width: 19px; height: 19px; margin-right: 4px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font: 700 12px/1 var(--font-body); font-style: normal; }
 /* Database Indexing: B-tree nodes, lat/long bands, geohash grids, quadtree, R-tree rows, composite keys, decision tree */
@@ -10417,11 +10443,28 @@ TABLE post_analytics (
 
   <h5>🏀 Fix 3: topics keep sports apart</h5>
   <p class="bridge">Now add basketball. The soccer site shouldn't get basketball events, and the other way round. So we add <b>topics</b>: each event belongs to a topic, and consumers subscribe only to the topics they need.</p>
-  <div class="grid2" role="img" aria-label="Diagram 5: three producers write into a cluster. The Soccer topic has two partitions (Brazil sub and Argentina goal in one, France goal in the other) and feeds the Soccer consumer group with two consumers. The Basketball topic has two partitions (events such as a China substitution, three-pointers by Shan, a Portugal foul and a free throw) and feeds the Basketball consumer group with two consumers.">
-    <div class="k-green"><b>⚽ Soccer Topic</b><div class="star">3 producers can write here</div><div class="chk">🧱 Partition 1: Sub Brazil 83' · Goal Arg. 88'</div><div class="chk">🧱 Partition 2: Goal France 81'</div><div class="chk">➡️ Soccer Consumer Group: Consumer 1 · Consumer 2</div></div>
-    <div class="k-amber"><b>🏀 Basketball Topic</b><div class="star">same producers, different topic</div><div class="chk">🧱 Partition 1: Sub China (2nd half) · 3pt Shan · …</div><div class="chk">🧱 Partition 2: Foul Portugal · Free throw · …</div><div class="chk">➡️ Basketball Consumer Group: Consumer 1 · Consumer 2</div></div>
+  <div class="hf kd" role="img" aria-label="Diagram 5, the final picture of the example: three producers write into one Kafka cluster. Inside it, the Soccer topic has two partitions (partition 1: Brazil substitution 83rd minute and Argentina goal 88th minute; partition 2: France goal 81st minute) and the Basketball topic has two partitions (partition 1: China substitution 2nd half, Shan three-pointer 1st half, Shan three-pointer 2nd half; partition 2: Portugal foul and a free throw, both 1st half). The Soccer consumer group, consumers 1 and 2, reads only the Soccer topic; the Basketball consumer group, consumers 1 and 2, reads only the Basketball topic.">
+    <div class="col"><div class="bx c-svc">📤 Producer</div><div class="bx c-svc">📤 Producer</div><div class="bx c-svc">📤 Producer</div></div>
+    <div class="ha">publish</div>
+    <div class="grp c-q"><b class="glab">🏢 Kafka cluster</b>
+      <div class="col">
+        <div class="grp t-b"><b class="glab">⚽ Soccer Topic</b>
+          <div class="bx prt"><b class="t">🧱 Partition 1</b><div class="items"><span>🔄 Sub Brazil 83' (Vini off, Endrick on)</span><span>⚽ Goal Arg. 88'</span></div></div>
+          <div class="bx prt"><b class="t">🧱 Partition 2</b><div class="items"><span>⚽ Goal France 81'</span></div></div>
+        </div>
+        <div class="grp t-bb"><b class="glab">🏀 Basketball Topic</b>
+          <div class="bx prt"><b class="t">🧱 Partition 1</b><div class="items"><span>🔄 Sub China, 2nd half</span><span>🏀 3pt Shan, 1st half</span><span>🏀 3pt Shan, 2nd half</span></div></div>
+          <div class="bx prt"><b class="t">🧱 Partition 2</b><div class="items"><span>🚫 Foul Portugal, 1st half</span><span>🎯 Free throw, 1st half</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="ha">subscribe</div>
+    <div class="col cg">
+      <div class="grp t-b"><b class="glab">👥 Soccer Consumer Group</b><div class="bx c-svc">📥 Consumer 1</div><div class="bx c-svc">📥 Consumer 2</div></div>
+      <div class="grp t-bb"><b class="glab">👥 Basketball Consumer Group</b><div class="bx c-svc">📥 Consumer 1</div><div class="bx c-svc">📥 Consumer 2</div></div>
+    </div>
   </div>
-  <p class="figcap">🖼️ Each topic has its own partitions, and each consumer group subscribes to one topic only.</p>
+  <p class="figcap">🖼️ The whole example in one picture: 3 producers, 2 topics, each topic split into 2 <b>partitions</b> (the rows), and one consumer group per topic. The green group only ever sees soccer; the amber group only basketball.</p>
   <div class="tscroll"><table class="cidr-t ver-t wrap" role="img" aria-label="Recap of the example: each problem and the Kafka concept that fixes it.">
     <thead><tr><th>Problem</th><th>Kafka concept that fixes it</th></tr></thead>
     <tbody>
@@ -10435,6 +10478,43 @@ TABLE post_analytics (
   <p class="ana">🚉 A railway parcel office. Too many parcels for one counter → open more counters (partitions). Parcels for the same address always go to the same counter, so they leave in order (key). Each courier firm sends a team, one staff member per counter (consumer group). Domestic and international parcels use separate halls (topics).</p>
 
   <h4>📚 Basic Terminology and Architecture</h4>
+  <h5>🧠 First, the mental model: one example, all the pieces</h5>
+  <p class="bridge"><b>💻 Example.</b> A food-delivery app. Each time someone places an order, the <b>Order service</b> sends an "order placed" event to a topic called <code>orders</code>, with the <b>order ID as the key</b>. Two teams need these events: <b>Email</b> (send a receipt) and <b>Analytics</b> (count orders per minute).</p>
+  <div class="vflow kd" role="img" aria-label="How the Kafka pieces connect. The Order service, a producer, sends events with key orderId to the orders topic. Hashing the key picks a partition. The topic has two partitions on two brokers: partition 0 on broker 1 holds offsets 0 to 3, partition 1 on broker 2 holds offsets 0 to 2, and new messages are appended at the end. Two consumer groups pull from the topic: the Email group has consumer 1 reading partition 0 and consumer 2 reading partition 1; the Analytics group has one consumer reading both partitions. Each group keeps its own offsets.">
+    <div class="bx c-svc">📤 Producer: Order service <small>sends to topic <code>orders</code>, key = order ID</small></div>
+    <div class="ar"><span>🔑 hash(key) picks the partition</span></div>
+    <div class="grp c-q"><b class="glab">🏢 Kafka cluster · 🏷️ topic <code>orders</code></b>
+      <div class="row">
+        <div class="bx c-q"><b class="t">🖥️ Broker 1 · 🧱 Partition 0</b><div class="items"><span>0</span><span>1</span><span>2</span><span>3</span><span>➕ next</span></div></div>
+        <div class="bx c-q"><b class="t">🖥️ Broker 2 · 🧱 Partition 1</b><div class="items"><span>0</span><span>1</span><span>2</span><span>➕ next</span></div></div>
+      </div>
+    </div>
+    <div class="ar"><span>📥 each group pulls from its own last offset</span></div>
+    <div class="row">
+      <div class="grp c-svc"><b class="glab">👥 Email group</b><div class="bx c-svc">Consumer 1 ← P0</div><div class="bx c-svc">Consumer 2 ← P1</div></div>
+      <div class="grp c-svc"><b class="glab">👥 Analytics group</b><div class="bx c-svc">Consumer 1 ← P0 + P1</div></div>
+    </div>
+  </div>
+  <p class="figcap">🖼️ The numbers inside each partition are <b>offsets</b>. Both groups read the same messages, and each keeps its own bookmark.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">1️⃣ The producer sends a message to a topic, with a key</b>The topic is just a name: <code>orders</code>.</li>
+    <li><b class="hd">2️⃣ The key picks one partition of that topic</b>Same order ID → same partition → that order's events stay in order.</li>
+    <li><b class="hd">3️⃣ That partition lives on a broker, which appends the message at the end</b>The message gets the next <b>offset</b> (0, 1, 2…). Copies sit on other brokers (card ②).</li>
+    <li><b class="hd">4️⃣ Each consumer group splits the partitions among its consumers</b>One partition → one consumer per group. Different groups don't affect each other.</li>
+    <li><b class="hd">5️⃣ Consumers pull from their offset and commit their progress</b>The commit says "this group has processed up to here". Reading deletes nothing.</li>
+  </ul>
+  <div class="info"><b>➕ SDE2/SDE3 extra: consumer lag</b> <b>Lag</b> = the newest offset in a partition minus the group's committed offset: how many messages that group still has to read. Rising lag means consumers can't keep up. Teams watch and alert on it, and it's what the back-pressure idea in <a href="#sd-kafka-scale">card ③</a> checks.</div>
+
+  <h5>📦 vs 📜 A normal queue deletes on read; a Kafka partition doesn't</h5>
+  <div class="grid2" role="img" aria-label="Traditional queue versus Kafka partition. A traditional queue such as SQS or RabbitMQ deletes a message once a consumer acknowledges it, gives each message to one consumer, and another app cannot read it later. A Kafka partition is an ordered, immutable log: producers only append, consumers read by offset, reading deletes nothing, each group keeps its own offset so many apps read the same data, and messages leave only when retention ends.">
+    <div class="k-red"><b>📦 Traditional queue</b><div class="star">Read = take it out</div><div class="chk">A consumer gets a message, acks it, and the queue deletes it</div><div class="chk">Each message goes to one consumer</div><div class="chk">Another app can't read it later; it needs its own copy</div><div class="chk">e.g. SQS, RabbitMQ</div></div>
+    <div class="k-green"><b>📜 Kafka partition (a log)</b><div class="star">Read = move your bookmark</div><div class="chk">An ordered, immutable sequence: producers only <b>append</b></div><div class="chk">Consumers read by <b>offset</b>; reading deletes nothing</div><div class="chk">Each group has its own offset, so many apps read the same data</div><div class="chk">Messages leave only when <b>retention</b> ends (default 7 days, <a href="#sd-kafka-reliability">card ④</a>)</div></div>
+  </div>
+  <div class="flow" role="img" aria-label="Queue: M1, M2 and M3 wait in the queue; a consumer reads and acks M1; M1 is deleted and only M2 and M3 remain."><span>📦 [M1, M2, M3]</span><i class="a">→</i><span>📥 consumer reads M1, acks</span><i class="a">→</i><span class="c-bad">📦 [M2, M3] · M1 deleted 🗑️</span></div>
+  <div class="flow" role="img" aria-label="Kafka log: offsets 0 to 2 hold M1 to M3. The Email group reads offset 0 and commits 1. The log still holds all three, and the Analytics group can still read from offset 0."><span>📜 0:M1 · 1:M2 · 2:M3</span><i class="a">→</i><span>📥 Email group reads 0, commits 1</span><i class="a">→</i><span class="c-ok">📜 still 0:M1 · 1:M2 · 2:M3 · Analytics can start at 0 ✅</span></div>
+  <p class="figcap">🖼️ Same three messages. The queue forgets M1; the log keeps it and only remembers where each group is.</p>
+  <p class="ana">💬 A normal queue is a bank token counter: once your token is called, it's torn up. A Kafka partition is a WhatsApp group chat: messages stay, new ones go at the bottom, and each person has their own "read up to here" line.</p>
+  <p class="bridge">Now the official names for each piece 👇</p>
   <ul class="lines roomy heads">
     <li><b class="hd">🖥️ Broker: one server in the Kafka cluster</b>Physical or virtual. Each broker stores data and serves clients. A cluster is many brokers: more brokers, more data stored and more clients served.</li>
     <li><b class="hd">🧱 Partition: an ordered, immutable sequence of messages, only ever appended to</b>Think of it like a log file. Each broker holds a number of partitions. Partitions are how Kafka scales, because different partitions can be consumed in parallel.</li>
@@ -10447,14 +10527,39 @@ TABLE post_analytics (
   </div>
   <p class="figcap">🖼️ "What's the difference between a topic and a partition?" Topics organize, partitions scale.</p>
 
-  <h5>📬 Message queue or stream? Same Kafka, different reading pattern</h5>
-  <p class="bridge">The difference is "frankly minor". In both modes consumers track their progress with <b>offset commits</b> (card ②). What changes is how messages are consumed:</p>
-  <div class="grid2" role="img" aria-label="Message queue versus stream. Queue: each message is processed by one consumer of a group and is then effectively consumed. Stream: the log is retained and can be replayed, several consumer groups read the same data independently, and consumers process data continuously as it arrives.">
-    <div class="k-amber"><b>📬 Message queue</b><div class="star">One consumer per message, then done</div><div class="chk">Each message is processed by one consumer in the group</div><div class="chk">After that it's effectively "consumed" (Kafka still keeps it until retention ends)</div></div>
-    <div class="k-green"><b>🌊 Stream</b><div class="star">A log many readers can replay</div><div class="chk">The log is kept and can be replayed from any point</div><div class="chk">Many consumer groups read the same data independently</div><div class="chk">Consumers process data continuously as it arrives</div></div>
+  <h5>📬 Kafka as a queue vs Kafka for stream processing</h5>
+  <p class="bridge">Same Kafka, same topic, same storage. The lesson calls the difference "frankly minor": in both, consumers track progress with <b>offset commits</b> (card ②). What changes is <b>how many groups read</b> the data and <b>whether anyone goes back</b>.</p>
+  <div class="grid2" role="img" aria-label="Kafka as a queue: one consumer group shares the topic's partitions, so each message is handled by one worker as offsets move forward; crashes can cause at-least-once delivery, so workers must be idempotent. Kafka for event streaming: several consumer groups read and replay the same retained log independently, and stream processors can do live transformations such as windows and joins.">
+    <div class="k-amber"><b>📬 Kafka as a queue</b><div class="star">One group shares the work</div><div class="chk">👥 One consumer group shares the topic's partitions, so each message is handled by <b>one worker</b></div><div class="chk">➡️ Offsets move forward; nobody goes back</div><div class="chk">💥 Crashes can cause <b>at-least-once</b> delivery, so workers must be <b>idempotent</b></div><div class="chk">📦 Kafka still keeps the message until retention ends; it's just never read again</div></div>
+    <div class="k-green"><b>🌊 Kafka for event streaming</b><div class="star">Many groups share the data</div><div class="chk">👥👥 <b>Multiple consumer groups</b> read the same retained log, each independently</div><div class="chk">⏪ Any group can <b>replay</b> from an older offset</div><div class="chk">⚡ Data is processed continuously as it arrives</div><div class="chk">🧮 Stream processors do live transformations such as <b>windows</b> (orders per minute) and <b>joins</b> (orders + payments)</div></div>
   </div>
-  <p class="figcap">🖼️ Same topic, same storage: one group reading it is a queue; several groups reading and replaying it is a stream.</p>
-  <p class="ana">📰 A newspaper archive: a queue is one reader per page who ticks it off; a stream is the archive itself, where every department reads the same pages at its own pace and can go back to last week.</p>
+  <p class="figcap">🖼️ Queue = split the work. Stream = share the data.</p>
+
+  <p class="bridge"><b>💻 Practical example.</b> The same <code>orders</code> topic (3 partitions, kept 7 days) used both ways at once:</p>
+  <div class="vflow" role="img" aria-label="The orders topic with partitions 0, 1 and 2 feeds three consumer groups at once, each with its own offsets. Receipt emails group, used as a queue: three workers, one per partition, each order emailed once, and a worker skips an order ID it already emailed. Live dashboard group, used as a stream: counts orders per city in one-minute windows as they arrive. New search index group, added a month later: replays the last 7 days that Kafka still keeps, then keeps reading new orders.">
+    <div class="bx c-svc">📤 Order service → 🏷️ topic <code>orders</code> <small>🧱 P0 · 🧱 P1 · 🧱 P2 · kept 7 days</small></div>
+    <div class="ar"><span>three groups, three separate sets of offsets</span></div>
+    <div class="row">
+      <div class="bx" style="--c:var(--amber-fg);--bg-c:var(--amber-bg)"><b class="t">📧 Receipt emails</b>queue<small>3 workers, one per partition. Each order is emailed once; a worker skips an order ID it already emailed</small></div>
+      <div class="bx c-ok"><b class="t">📊 Live dashboard</b>stream<small>orders per city in 1-minute windows, as they arrive</small></div>
+      <div class="bx c-cli"><b class="t">🔎 New search index</b>replay<small>added a month later: re-reads the 7 days Kafka still has, then keeps up</small></div>
+    </div>
+  </div>
+  <p class="figcap">🖼️ Adding the third group changed nothing for the other two: it simply started with its own offset at the oldest kept message. With a normal queue those orders would already be gone.</p>
+  <div class="tscroll"><table class="cidr-t ver-t wrap" role="img" aria-label="Queue versus stream compared. Who reads a message: one consumer of one group, versus one consumer in every subscribed group. Consumption: processed once then effectively consumed, versus processed continuously by every group. Retention: kept until retention ends but not read again, versus the kept log being what allows replay. Offsets: one forward-moving offset per partition for the group, versus separate offsets per group. Replay: rarely used, versus resetting a group's offset to an older point or time. After a crash: at-least-once in both. Lesson examples: YouTube transcoding and Ticketmaster waiting queue, versus Ad Click Aggregator and FB Live Comments.">
+    <thead><tr><th></th><th>📬 As a queue</th><th>🌊 As a stream</th></tr></thead>
+    <tbody>
+      <tr><td>👥 Who reads a message</td><td>One consumer of one group</td><td>One consumer in <b>every</b> group that subscribes</td></tr>
+      <tr><td>✅ Consumption</td><td>Processed once, then effectively "consumed"</td><td>Processed continuously, by every group</td></tr>
+      <tr><td>🗓️ Retention</td><td>Kept until retention ends, but nobody reads it again</td><td>The kept log is the point: it's what makes replay possible</td></tr>
+      <tr><td>🔖 Offsets</td><td>The group's offset per partition moves forward</td><td>Each group has its own offsets, moving independently</td></tr>
+      <tr><td>⏪ Replay</td><td>Rarely used</td><td>Reset a group's offset to an older point (or a time) and re-read</td></tr>
+      <tr><td>💥 After a crash</td><td>At-least-once: make workers idempotent</td><td>At-least-once too; processors like Kafka Streams or Flink can give exactly-once inside their pipeline</td></tr>
+      <tr><td>🎯 Lesson's examples</td><td>YouTube transcoding, Ticketmaster waiting queue</td><td>Ad Click Aggregator, FB Live Comments</td></tr>
+    </tbody>
+  </table></div>
+  <div class="info"><b>➕ SDE2/SDE3 extra: "real" queues in Kafka 4</b> With classic consumer groups you can't have more busy workers than partitions. Kafka 4.0 added <b>share groups</b> (KIP-932, "Queues for Kafka") as early access: many consumers share one partition and acknowledge messages one by one, like a normal queue. It's new, so in an interview the classic consumer-group answer is the safe one.</div>
+  <p class="ana">📺 A queue is a plate of biryani: one person eats each plate. A stream is a cricket match on TV: every house watches the same ball, and anyone with a recording can rewind.</p>
   <p class="bridge">🔚 Kafka = topics split into partitions on brokers, a key for order, consumer groups for parallel work. Next card: what happens to one message, step by step.</p>
 </section>
 
@@ -10469,7 +10574,7 @@ TABLE post_analytics (
     <div class="k-purple"><b>🏷️ Headers</b><div class="star">Metadata</div><div class="chk">Key-value pairs, like HTTP headers</div></div>
     <div class="k-blue"><b>🔑 Key</b><div class="star">Picks the partition</div><div class="chk">Same key → same partition → in order</div></div>
     <div class="k-green"><b>📦 Value</b><div class="star">The payload</div><div class="chk">Your actual data; Kafka doesn't look inside</div></div>
-    <div class="k-amber"><b>🕒 Timestamp</b><div class="star">When created or ingested</div><div class="chk">⚠️ Order inside a partition comes from <b>offsets</b>, not timestamps</div></div>
+    <div class="k-amber"><b>🕒 Timestamp</b><div class="star">When created or ingested</div><div class="chk">⚠️ Order inside a partition comes from <b>offsets</b>, not timestamps (more below in "Offset vs timestamp")</div></div>
   </div>
   <p class="figcap">🖼️ Message / record structure: headers, key, value, timestamp.</p>
   <div class="rem"><b>💡 Tip</b> The key isn't required, but it decides the partition. With no key, Kafka uses a default strategy: modern clients use a <b>"sticky" partitioner</b>, which batches messages to one partition for efficiency, then rotates. In big interview designs, <b>use keys</b> so related messages land on the same partition and stay in order. Which key you pick matters a lot (<a href="#sd-kafka-scale">card ③</a>).</div>
@@ -10548,6 +10653,44 @@ const run = async () =&gt; {
   <div class="info"><b>🧠 Live Insight: what exactly-once really covers</b> The lesson gives exactly-once just one line. The fuller picture:<br>1️⃣ The <b>idempotent producer</b> stops duplicates caused by producer retries.<br>2️⃣ <b>Transactions</b> let a "read from Kafka → process → write to Kafka" step commit its output and its consumer offsets together.<br>That's exactly-once <b>inside Kafka</b>. Once a consumer touches the outside world (charges a card, writes a database row), you still need an <b>idempotent consumer</b>: dedupe by an event ID or use an upsert.</div>
   <p class="ana">📒 A register at a parcel counter: every parcel gets the next line number. The courier writes "picked up to line 4" in their own diary. If they faint after delivering parcel 4 but before writing it down, they redeliver parcel 4 tomorrow.</p>
 
+  <h5>🕒 Offset vs timestamp: position vs time</h5>
+  <p class="bridge">Every record has both, and they answer different questions. The <b>offset</b> says <b>where</b> the record sits in its partition. The <b>timestamp</b> says <b>when</b>: when the event was created, or when Kafka received it.</p>
+  <div class="grid2" role="img" aria-label="Offset versus timestamp. Offset: a unique, sequential position inside one partition, given by the broker when it appends, only ever goes up, defines the order, and consumers commit it to track progress and resume after a restart. Timestamp: when the event was created or when Kafka received it, can go backwards inside a partition when it is the creation time, and is used for time-based processing, retention and jumping to a point in time.">
+    <div class="k-blue"><b>🔖 Offset</b><div class="star">Where it is</div><div class="chk">Unique, sequential position <b>inside one partition</b> (P0's offset 5 and P1's offset 5 are different records)</div><div class="chk">Given by the broker on append; only goes up</div><div class="chk">Defines the order inside a partition</div><div class="chk">Consumers commit it to track progress and resume after a restart</div></div>
+    <div class="k-amber"><b>🕒 Timestamp</b><div class="star">When it happened</div><div class="chk">When the event was created (producer) or received (broker)</div><div class="chk">With creation time, it can go <b>backwards</b> inside a partition</div><div class="chk">Never used for order or for resuming</div><div class="chk">Used for time: windows, retention, "start from 9 AM"</div></div>
+  </div>
+  <p class="figcap">🖼️ Offset = your seat number on the train. Timestamp = when you bought the ticket. Seats are always in order; ticket times needn't be.</p>
+  <p class="bridge"><b>💻 Example.</b> Partition 0 of <code>orders</code>. One customer's phone was offline for a few seconds, so their order reached Kafka late, and two app servers have slightly different clocks:</p>
+  <div class="tscroll"><table class="cidr-t ver-t wrap" role="img" aria-label="Five records in partition 0 of orders. Offsets go 0, 1, 2, 3, 4. Timestamps are 10:00:01, 10:00:03, 09:59:58 for an order from a phone that was offline, 10:00:05 and 10:00:04 from a server whose clock is slightly behind. Offsets stay sequential while timestamps jump around.">
+    <thead><tr><th>🔖 Offset</th><th>🕒 Timestamp</th><th>📦 Value</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>10:00:01</td><td>order #501</td></tr>
+      <tr><td>1</td><td>10:00:03</td><td>order #502</td></tr>
+      <tr><td>2</td><td>⚠️ 09:59:58</td><td>order #499 (phone was offline)</td></tr>
+      <tr><td>3</td><td>10:00:05</td><td>order #503</td></tr>
+      <tr><td>4</td><td>⚠️ 10:00:04</td><td>order #504 (server clock a bit behind)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="figcap">🖼️ Offsets go 0, 1, 2, 3, 4 with no surprises. Timestamps go up, back, up, back. Kafka keeps <b>arrival order</b> (offsets) and never re-sorts by time.</p>
+  <div class="flow" role="img" aria-label="Resuming after a restart: the consumer finishes offsets 0 to 2 and commits 3, meaning the next record to read is 3. It crashes. On restart it asks Kafka for the group's committed offset, gets 3, and continues with offsets 3 and 4. Timestamps play no part."><span>⚙️ Done 0–2, commits <b>3</b></span><i class="a">→</i><span class="c-bad">💥 Crash</span><i class="a">→</i><span>🔄 Restart: "where was I?" → <b>3</b></span><i class="a">→</i><span class="c-ok">📖 Reads 3, 4…</span></div>
+  <p class="figcap">🖼️ The committed offset means "the next one to read". Resuming uses offsets only: a time like 10:00:03 can't tell you which record comes next.</p>
+  <ul class="lines roomy heads">
+    <li><b class="hd">🪟 Time-based processing: group events by when they happened</b>"Orders per minute" should count order #499 in the 09:59 minute, even though it arrived later. That's <b>event time</b>; stream processors handle late events with watermarks (<a href="#sd-adclick-query">Ad Click Aggregator ②</a>).</li>
+    <li><b class="hd">🔀 Event ordering: Kafka orders by offset, not by time</b>If you truly need time order, sort in the consumer or stream processor (hold events briefly, then sort by timestamp).</li>
+    <li><b class="hd">🗓️ Retention: old data is deleted by age</b><code>retention.ms</code> (default 7 days) is checked against timestamps, not offsets.</li>
+    <li><b class="hd">🔍 Querying: jump to a point in time</b>"Replay everything since yesterday 9 AM": Kafka finds the first offset whose timestamp is at or after that time, and the consumer seeks there. Then it reads by offset as usual.</li>
+  </ul>
+  <div class="info"><b>➕ SDE2/SDE3 extra: the Kafka settings behind this</b> 1️⃣ Two timestamp types, set per topic with <code>message.timestamp.type</code>: <b>CreateTime</b> (default, the producer's clock) or <b>LogAppendTime</b> (the broker's clock at append, so it follows arrival order).<br>2️⃣ Retention deletes whole <b>log segments</b> (the files a partition is stored in) once the newest timestamp in a segment is older than <code>retention.ms</code>.<br>3️⃣ Seek by time with the CLI (<code>kafka-consumer-groups --reset-offsets --to-datetime …</code>) or in kafkajs:</div>
+<pre>// First offset at or after yesterday 9 AM IST, for each partition
+const ts = new Date('2026-12-21T09:00:00+05:30').getTime()
+const offsets = await admin.fetchTopicOffsetsByTimestamp('orders', ts)
+// → [{ partition: 0, offset: '1204' }, { partition: 1, offset: '988' }, …]
+
+// After consumer.run(): move this group's position to those offsets
+offsets.forEach(({ partition, offset }) =&gt;
+  consumer.seek({ topic: 'orders', partition, offset }))</pre>
+  <div class="rem"><b>🎤 Say it</b> "Consumers resume from their committed offset, never from a time. Timestamps are for time windows, retention and 'replay from 9 AM', and for that Kafka first maps the time to an offset."</div>
+
   <h5>🔁 Replication: leader and followers</h5>
   <p class="bridge">Once the message is in its partition, Kafka copies it to other brokers for durability and availability, using a <b>leader-follower</b> model:</p>
   <div class="vflow" role="img" aria-label="Replication: the producer writes to the partition's leader replica on broker 1. Follower replicas on broker 2 and broker 3 copy from the leader. If the leader fails, the controller promotes a fully synced follower.">
@@ -10613,7 +10756,27 @@ const run = async () =&gt; {
 }</pre>
 
   <h4>🧩 Tying it all together</h4>
-  <div class="hf" role="img" aria-label="Diagram 8, the full picture: producers 1 to 3 go through the Producer API into a Kafka cluster of two brokers, then through the Consumer API to consumer group 1 subscribed to topic A and consumer group 2 subscribed to topic B."><div class="col"><div class="bx c-svc">📤 Producer 1</div><div class="bx c-svc">📤 Producer 2</div><div class="bx c-svc">📤 Producer 3</div></div><div class="ha">Producer API</div><div class="grp c-q"><b class="glab">🏢 Kafka Cluster</b><div class="col"><div class="bx c-q">🖥️ Broker 1</div><div class="bx c-q">🖥️ Broker 2</div></div></div><div class="ha">Consumer API</div><div class="col"><div class="grp c-svc"><b class="glab">👥 Group 1 · Topic A</b><div class="bx c-svc">📥 Consumer 1, 2</div></div><div class="grp c-svc"><b class="glab">👥 Group 2 · Topic B</b><div class="bx c-svc">📥 Consumer 3, 4</div></div></div></div>
+  <div class="hf kd" role="img" aria-label="Diagram 8, tying it all together: producers 1, 2 and 3 send through the Producer API into a Kafka cluster of two brokers. Broker 1 holds Topic A partition 1 as leader, Topic B partition 2 as follower, Topic C partition 1 as follower, Topic C partition 2 as follower, Topic B partition 3 as leader and Topic C partition 3 as follower. Broker 2 holds Topic C partition 2 as leader, Topic B partition 2 as leader, Topic A partition 1 as follower, Topic C partition 3 as leader, Topic A partition 2 as leader and Topic B partition 3 as follower. The Consumer API feeds consumer group 1, subscribed to topic A, with consumers 1 and 2, and consumer group 2, subscribed to topic B, with consumers 3 and 4.">
+    <div class="col"><div class="bx c-svc">📤 Producer 1</div><div class="bx c-svc">📤 Producer 2</div><div class="bx c-svc">📤 Producer 3</div></div>
+    <div class="ha"></div>
+    <div class="api">Producer API</div>
+    <div class="ha"></div>
+    <div class="grp c-q"><b class="glab">🏢 Kafka Cluster</b>
+      <div class="col">
+        <div class="bx c-q"><b class="t">🖥️ Broker 1</b><div class="kp"><span class="t-a l">👑 Topic A · Partition 1 <em>leader</em></span><span class="t-b f">📄 Topic B · Partition 2 <em>follower</em></span><span class="t-c f">📄 Topic C · Partition 1 <em>follower</em></span><span class="t-c f">📄 Topic C · Partition 2 <em>follower</em></span><span class="t-b l">👑 Topic B · Partition 3 <em>leader</em></span><span class="t-c f">📄 Topic C · Partition 3 <em>follower</em></span></div></div>
+        <div class="bx c-q"><b class="t">🖥️ Broker 2</b><div class="kp"><span class="t-c l">👑 Topic C · Partition 2 <em>leader</em></span><span class="t-b l">👑 Topic B · Partition 2 <em>leader</em></span><span class="t-a f">📄 Topic A · Partition 1 <em>follower</em></span><span class="t-c l">👑 Topic C · Partition 3 <em>leader</em></span><span class="t-a l">👑 Topic A · Partition 2 <em>leader</em></span><span class="t-b f">📄 Topic B · Partition 3 <em>follower</em></span></div></div>
+      </div>
+    </div>
+    <div class="ha"></div>
+    <div class="api">Consumer API</div>
+    <div class="ha"></div>
+    <div class="col cg">
+      <div class="grp t-a"><b class="glab">👥 Consumer Group 1 · subscribed to Topic A</b><div class="bx c-svc">📥 Consumer 1</div><div class="bx c-svc">📥 Consumer 2</div></div>
+      <div class="grp t-b"><b class="glab">👥 Consumer Group 2 · subscribed to Topic B</b><div class="bx c-svc">📥 Consumer 3</div><div class="bx c-svc">📥 Consumer 4</div></div>
+    </div>
+  </div>
+  <div class="klg" role="img" aria-label="Legend: blue is Topic A, green is Topic B, grey is Topic C; a solid filled chip with a crown is a leader replica, a dashed chip is a follower replica."><span class="t-a l">🔵 Topic A</span><span class="t-b l">🟢 Topic B</span><span class="t-c l">⚫ Topic C</span><span class="t-c l">👑 solid = leader</span><span class="t-c f">📄 dashed = follower</span></div>
+  <p class="figcap">🖼️ Producers write through the Producer API to the <b>leader</b> of each partition; followers on the other broker keep a copy; consumer groups read through the Consumer API, each only from its own topic. Colours match the lesson: Topic A blue, Topic B green, Topic C black/grey.</p>
   <div class="tscroll"><table class="cidr-t ver-t wrap" role="img" aria-label="Where each partition replica lives in the two-broker cluster. Topic A partition 1: leader on broker 1, follower on broker 2. Topic A partition 2: leader on broker 2. Topic B partition 2: follower on broker 1, leader on broker 2. Topic B partition 3: leader on broker 1, follower on broker 2. Topic C partition 1: follower on broker 1. Topic C partition 2: follower on broker 1, leader on broker 2. Topic C partition 3: follower on broker 1, leader on broker 2.">
     <thead><tr><th>Partition</th><th>🖥️ Broker 1</th><th>🖥️ Broker 2</th></tr></thead>
     <tbody>
