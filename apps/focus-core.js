@@ -145,7 +145,8 @@ var FocusCore = (function () {
       // The break that ends a cycle is never a walk: the next pomodoro starts a fresh cycle sitting.
       next = { mode: mode, round: round, walk: !cycleEnd && began && walkEvery > 0 && round % walkEvery === 0 }
     } else {
-      if (s.walk) rows.push({ id: 'w' + t, type: 'walk', d: LocalDate.key(new Date(t)), at: hhmm(t), done: !!complete })
+      // The walk is a reminder, not something the timer tracks (Adi, 2026-12-23): a walk break writes
+      // no log row. Walk rows saved before this stay in the log as they are.
       var ended = s.mode === 'long' || (s.round > 0 && s.round % set.longEvery === 0)
       next = { mode: 'focus', round: ended ? 0 : s.round, stand: !!(s.walk && set.standAfterWalk) }
     }
