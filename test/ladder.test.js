@@ -40,10 +40,44 @@ test('every list problem is either a tracker question or a LeetCode link, never 
     assert.ok(here !== !!extras[n], n + (here ? ' is in the tracker and also in RUNG_EXTRAS' : ' is missing from both'))
   })
   Object.keys(extras).forEach(n => assert.ok(ev(`RUNG_NEETCODE_250`).includes(Number(n)), n + ' in RUNG_EXTRAS is on no list'))
-  assert.equal(ev(`rungKeys('b75').size`) + ev(`rungExtras('b75').length`), 75)
-  assert.equal(ev(`rungKeys('nc150').size`) + ev(`rungExtras('nc150').length`), 150)
-  assert.equal(ev(`rungKeys('nc250').size`) + ev(`rungExtras('nc250').length`), 249)
+  // A 🔁 stand-in counts on the rung in its list problem's place, so the rung plus the unmatched links is the whole list.
+  const unmatched = r => ev(`rungExtras('${r}').filter(x => !x.standIn).length`)
+  assert.equal(ev(`rungKeys('b75').size`) + unmatched('b75'), 75)
+  assert.equal(ev(`rungKeys('nc150').size`) + unmatched('nc150'), 150)
+  assert.equal(ev(`rungKeys('nc250').size`) + unmatched('nc250'), 249)
   ev(`rungExtras('nc250')`).forEach(x => assert.match(x.link, /^https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/$/))
+})
+
+test('🔁 stand-ins: each replaces a missing list problem, is a tracker question on no list, and stands in once', () => {
+  const { ev } = app()
+  const inTracker = new Set(ev(`[...rungKeys('all')]`))
+  const extras = ev(`RUNG_EXTRAS`)
+  const onAList = new Set(ev(`RUNG_NEETCODE_250`).map(n => 'LC_' + n))
+  const standIns = ev(`RUNG_STANDINS`)
+  const used = Object.values(standIns)
+  assert.equal(new Set(used).size, used.length, 'no tracker question stands in twice')
+  Object.entries(standIns).forEach(([n, k]) => {
+    assert.ok(extras[n], n + ' has a stand-in but is not a missing list problem')
+    assert.ok(inTracker.has(k), k + ' (for ' + n + ') is not a tracker question')
+    assert.ok(!onAList.has(k), k + ' (for ' + n + ') is already on a list, so it would fill no gap')
+  })
+})
+
+test('a stand-in counts on the rung where its list problem first appears and every rung above', () => {
+  const { ev } = app(revise({ LC_448: solid }))
+  // 73 Set Matrix Zeroes is on Blind 75; 448 stands in for it.
+  ;['b75', 'nc150', 'nc250'].forEach(r => assert.ok(ev(`rungKeys('${r}').has('LC_448')`), 'LC_448 missing from ' + r))
+  assert.equal(ev(`rungKeys('b75').has('LC_73')`), false)
+  assert.deepEqual(ev(`rungStandInFor('LC_448', 'b75')`), { num: 73, title: 'Set Matrix Zeroes' })
+  assert.equal(ev(`rungStandInFor('LC_1', 'b75')`), null)
+  assert.equal(ev(`rungProgress('b75').solid`), 1, 'its own ✓ grade moves the rung')
+  // 36 Valid Sudoku joins at NeetCode 150, so its stand-in is not on Blind 75.
+  assert.equal(ev(`rungKeys('b75').has('LC_37')`), false)
+  assert.ok(ev(`rungKeys('nc150').has('LC_37')`))
+  // The replaced problem keeps its LeetCode link, now naming the stand-in.
+  const x = ev(`rungExtras('b75').find(e => e.num === 73)`)
+  assert.equal(x.standIn, 'LC_448')
+  assert.match(x.link, /set-matrix-zeroes/)
 })
 
 test('progress comes from the grades: ✓ solid, ~/✗ (or queued to re-code) weak, never graded todo', () => {
@@ -101,11 +135,18 @@ test('the dashboard draws the ladder with the current rung marked, and Practice 
   assert.match(html, /Revision ladder/)
   assert.match(html, /Blind 75[^<]*<span class="ladder-here">you are here/)
   assert.match(html, /list problems aren't in the tracker yet/)
+  assert.match(html, /Set Matrix Zeroes<\/a> <span class="ladder-standin">🔁 448\. Find All Numbers Disappeared/, 'a replaced problem names its stand-in')
+  const unmatched = ctx.ev(`rungExtras('b75').filter(x => !x.standIn).length`)
+  assert.match(html, new RegExp('Blind 75[\\s\\S]*?\\+' + unmatched + ' on LeetCode'), 'the rung counts only the links with no stand-in')
   ctx.ev(`_dashPracticeRung('b75')`)
   assert.equal(ctx.ev(`_qpRung`), 'b75')
   assert.ok(ctx.ev(`_qpResults.length`) > 0)
   const b75 = new Set(ctx.ev(`[...rungKeys('b75')]`))
   ctx.ev(`_qpResults.map(([k]) => k)`).forEach(k => assert.ok(b75.has(k)))
+  ctx.ev(`_qpCount = 75; _qpGenerate()`)
+  const rows = ctx.getElement('qp-results').innerHTML
+  assert.ok(ctx.ev(`_qpResults.some(([k]) => k === 'LC_448')`), 'a full Blind 75 set holds the stand-in')
+  assert.match(rows, /class="ladder-standin[^"]*" title="Stand-in for 73\. Set Matrix Zeroes/)
   ctx.ev(`_dashPracticeRung('all')`)
   assert.ok(ctx.ev(`_qpResults.length`) > 0, 'the last rung picks every topic, so it can generate')
 })
