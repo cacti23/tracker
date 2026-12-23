@@ -314,3 +314,11 @@ test('bold may run across a code span or hold italics', () => {
   assert.equal(MQ.md('**e `/api/*` f** and `x*y`'), '<p><strong>e <code>/api/*</code> f</strong> and <code>x*y</code></p>')
   assert.equal(MQ.md('**stop *any* future feature**'), '<p><strong>stop <em>any</em> future feature</strong></p>')
 })
+
+// Adi, 2026-12-23: a stuck question can wait without a fake grade; the grade keys show on the buttons.
+test('skipAt moves one question to the back; gradeRow can show its 1/2/3 keys', () => {
+  assert.deepEqual(MQ.skipAt(['a', 'b', 'c', 'd'], 1), ['a', 'c', 'd', 'b'])
+  assert.deepEqual(MQ.skipAt(['a', 'b'], 1), ['a', 'b'], 'the last question stays put')
+  assert.doesNotMatch(MQ.gradeRow('X', ''), /<kbd>/)
+  assert.match(MQ.gradeRow('X', '', true), /<kbd>1<\/kbd>✅ Got it.*<kbd>2<\/kbd>⚠️ Partly.*<kbd>3<\/kbd>❌ Missed/)
+})

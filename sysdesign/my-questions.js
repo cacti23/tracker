@@ -458,10 +458,17 @@
     return a.slice(0, n)
   }
 
-  function gradeRow(id, cur) {
-    return '<div class="grade-row" data-id="' + esc(id) + '"><span>How did it go?</span>' + GRADES.map(function (g) {
-      return '<button type="button" data-grade="' + g[0] + '" aria-pressed="' + (cur === g[0]) + '">' + g[1] + '</button>'
+  // keys: show the 1/2/3 shortcut on each button (in a test, where the keys work).
+  function gradeRow(id, cur, keys) {
+    return '<div class="grade-row" data-id="' + esc(id) + '"><span>How did it go?</span>' + GRADES.map(function (g, i) {
+      return '<button type="button" data-grade="' + g[0] + '" aria-pressed="' + (cur === g[0]) + '">' + (keys ? '<kbd>' + (i + 1) + '</kbd>' : '') + g[1] + '</button>'
     }).join('') + '</div>'
+  }
+  // ⏭ Skip in a test: the question goes to the back of the set, ungraded, so a stuck one waits
+  // until the rest are done instead of costing a fake grade.
+  function skipAt(list, i) {
+    var a = list.slice()
+    return i < a.length - 1 ? a.concat(a.splice(i, 1)) : a
   }
 
   // Sources, fact-checks and SDE3 extras are true but slow to read, so they fold into "📘 More":
@@ -501,7 +508,7 @@
   }
 
   root.MyQuestions = { OWNER: OWNER, REPO: REPO, PKEY: PKEY, md: md, splitAnswer: splitAnswer, answerHtml: answerHtml, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc,
-    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, typeOf: typeOf, ladder: ladder, lessonOrder: lessonOrder, migrateDrill100: migrateDrill100, smartPick: smartPick, applyGrades: applyGrades, saveGrades: saveGrades }
+    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, typeOf: typeOf, ladder: ladder, lessonOrder: lessonOrder, migrateDrill100: migrateDrill100, smartPick: smartPick, skipAt: skipAt, gradeRow: gradeRow, applyGrades: applyGrades, saveGrades: saveGrades }
   if (typeof module !== 'undefined' && module.exports) module.exports = root.MyQuestions
 
 
@@ -540,9 +547,9 @@
   }
   function topicCard(t, items) {
     var s = topicStats(items, f.now)
-    return '<article class="topic" data-sec="' + esc(t.section) + '">' +
-      '<div class="t-head"><span class="t-tag">' + esc(t.tag || '•') + '</span><h2>' + esc(t.name) + '</h2></div>' +
-      '<div class="ring" style="--p:' + s.pct + '"><b>' + s.pct + '%</b><small>mastered</small></div>' +
+    return '<article class="topic' + (t.mix ? ' mix' : '') + '" data-sec="' + esc(t.section || 'all') + '">' +
+      '<div class="t-head"><span class="t-tag">' + esc(t.tag || '•') + '</span><h2>' + esc(t.name) + '</h2>' +
+      '<div class="ring" style="--p:' + s.pct + '"><b>' + s.pct + '%</b><small>mastered</small></div></div>' +
       '<div class="t-nums"><span><b>' + s.n + '</b> questions</span><span>✅ <b>' + s.ok + '</b></span><span>🔁 <b>' + s.redo + '</b> redo</span>' +
       '<span>⭐ <b>' + s.core + '</b> core</span><span>📅 <b>' + s.due + '</b> due</span>' + (s.fresh ? '<span>🆕 <b>' + s.fresh + '</b> new</span>' : '') + '</div>' +
       '<p class="t-last">Last practised ' + esc(s.last || 'never') + '</p>' +
@@ -559,8 +566,9 @@
       if (t.sec !== sec) { sec = t.sec; if (sec) h += '<h3 class="t-sec">' + esc(sec) + '</h3>' }
       return h + topicCard(t, all.filter(function (x) { return x.section === t.section }))
     })
-    var mix = { section: '', tag: '∑', name: 'All topics, mixed' }
-    $('mq-topic-grid').innerHTML = cards.join('') + topicCard(mix, all).replace('data-sec=""', 'data-sec="all"')
+    // The mixed card goes first: one press drills what is due across every topic (it sat below all 28).
+    var mix = { section: 'all', tag: '∑', name: 'All topics, mixed', mix: true }
+    $('mq-topic-grid').innerHTML = topicCard(mix, all) + cards.join('')
   }
   function renderList() {
     var list = filtered()
@@ -582,7 +590,7 @@
     var verdict = sess.revealed && sess.picked && key ? '<p class="verdict ' + (sess.picked === key ? 'ok' : 'no') + '">' +
       (sess.picked === key ? '✅ Your pick ' + sess.picked + ' matches the answer.' : '❌ You picked ' + sess.picked + ', the answer is ' + key + '.') + '</p>' : ''
     $('mq-session').innerHTML =
-      '<div class="s-top"><span><b>Question ' + (sess.i + 1) + ' of ' + sess.list.length + '</b> · ' + esc(it.id) + ' · ' + esc(it.section) + '</span>' +
+      '<div class="s-top"><span><b>Question ' + (sess.i + 1) + ' of ' + sess.list.length + '</b> · ' + esc(LESSONS[it.section] ? LESSONS[it.section].name : it.section) + ' · ' + esc(it.id) + '</span>' +
       '<button type="button" data-s="end">✕ End</button></div>' +
       '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
       '<article class="q s-card"><div class="q-head">' + (it.grade ? '<span class="grade">Last: ' + esc(it.grade) + '</span>' : '') +
@@ -590,9 +598,11 @@
       '<span class="q-meta">' + esc([it.round, it.last].filter(Boolean).join(' · ')) + '</span></div>' +
       '<div class="q-body">' + md(po.stem) + '</div>' + (opts ? '<div class="opts">' + opts + '</div>' : '') +
       (sess.revealed
-        ? verdict + '<div class="a-body s-ans">' + (it.answer ? answerHtml(it.answer) : '<p class="none">No saved answer yet.</p>') + '</div>' + gradeRow(it.id, '')
+        ? verdict + '<div class="a-body s-ans">' + (it.answer ? answerHtml(it.answer) : '<p class="none">No saved answer yet.</p>') + '</div>' + gradeRow(it.id, '', true)
         : '<div class="s-act"><button type="button" class="primary" data-s="reveal">👁 Reveal answer</button>' +
-          '<span class="hint">' + (opts ? 'Pick A–' + po.options[po.options.length - 1].k + ', then ' : 'Say your answer out loud, then ') + 'press Space</span></div>') +
+          (sess.i < sess.list.length - 1 ? '<button type="button" data-s="skip">⏭ Skip for now</button>' : '') +
+          '<span class="hint">' + (opts ? 'Pick A–' + po.options[po.options.length - 1].k + ', then ' : 'Say your answer out loud, then ') + 'press Space' +
+          (sess.i < sess.list.length - 1 ? ' · S skips' : '') + '</span></div>') +
       '</article>'
     paintCode($('mq-session'))
     $('mq-session').querySelector('.s-card').focus({ preventScroll: true })
@@ -654,6 +664,7 @@
   }
   function act(a) {
     if (a === 'reveal') { sess.revealed = true; renderQ() }
+    else if (a === 'skip') { if (sess.i < sess.list.length - 1) { sess.list = skipAt(sess.list, sess.i); sess.picked = ''; renderQ(); window.scrollTo(0, 0) } }
     else if (a === 'end') { view = sess && sess.from || 'topics'; sess = null; refresh(); show(); saveNow() }
     else if (a === 'again') { var ids = sess.results.filter(function (x) { return x.g !== '✅' }).map(function (x) { return x.id }); start(all.filter(function (x) { return ids.indexOf(x.id) >= 0 })) }
     else if (a === 'new') start(smartPick(sess.pool, size, f.now))
@@ -765,12 +776,13 @@
     }
     act(t.getAttribute('data-s'))
   })
-  // Keys in a session: A–F pick, Space reveals, 1/2/3 grade, Esc ends.
+  // Keys in a session: A–F pick, Space reveals, S skips, 1/2/3 grade, Esc ends.
   document.addEventListener('keydown', function (e) {
     if (view !== 'session' || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return
     var k = e.key, it = sess.list[sess.i]
     if (k === 'Escape') return act('end')
     if (!sess.revealed && k === ' ') { e.preventDefault(); return act('reveal') }
+    if (!sess.revealed && (k === 's' || k === 'S')) return act('skip')
     if (!sess.revealed && /^[a-f]$/i.test(k) && parseOptions(it.question).options.some(function (o) { return o.k === k.toUpperCase() })) { sess.picked = k.toUpperCase(); return renderQ() }
     if (sess.revealed && /^[123]$/.test(k)) { var b = $('mq-session').querySelector('[data-grade="' + GRADES[+k - 1][0] + '"]'); if (b) b.click() }
   })
