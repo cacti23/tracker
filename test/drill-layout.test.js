@@ -124,3 +124,46 @@ test('the mixed card comes first; ⏭ Skip sends the question to the back of the
   assert.deepEqual(errors, [])
   await ctx.close()
 })
+
+// Adi, 2026-12-23: "when I reload it or hard reload it ... it should not be removed".
+test('a reload keeps the test on the same question, and the list with its filters', async (t) => {
+  if (skipReason) return t.skip(skipReason)
+  const { ctx, page, errors } = await open(1280, 'dark')
+  await page.locator('.topic[data-sec="kafka"] [data-t="smart"]').click()
+  await page.waitForSelector('.s-card')
+  await page.locator('[data-s="reveal"]').click()
+  await page.keyboard.press('1')   // question 1 graded, on to question 2
+  await page.locator('[data-s="reveal"]').click()
+  const q2 = await page.locator('.s-card .q-body').innerText()
+  const back = async (label) => {
+    await page.waitForSelector('.s-card')
+    assert.match(await page.locator('.s-top').innerText(), /Question 2 of 10 · Kafka/, label)
+    assert.equal(await page.locator('.s-card .q-body').innerText(), q2, label)
+    assert.equal(await page.locator('.grade-row').count(), 1, label + ': the answer stays revealed')
+  }
+  await page.reload(); await back('reload')
+  // A hard reload, or a new tab, has no cached copy of the questions: the page loads them again first.
+  await page.evaluate(() => sessionStorage.clear())
+  await page.reload(); await back('reload without the tab cache')
+  // Finish the test and the summary survives a reload too.
+  for (let i = 1; i < 10; i++) {
+    if (i > 1) await page.locator('[data-s="reveal"]').click()
+    await page.keyboard.press('3')
+  }
+  await page.waitForSelector('.summary')
+  await page.reload(); await page.waitForSelector('.summary')
+  assert.match(await page.locator('.summary .big').innerText(), /1 \/ 10 got it/)
+  // The list: section, pile and search come back (⭐ core is fixed in the files, so the count is too).
+  await page.locator('[data-s="end"]').click()
+  await page.locator('.topic[data-sec="kafka"] [data-t="browse"]').click()
+  await page.locator('#mq-pile [data-v="core"]').click()
+  await page.fill('#mq-search', 'kafka 1')
+  const count = await page.locator('#mq-count').innerText()
+  await page.reload(); await page.waitForSelector('#mq-list .q')
+  assert.equal(await page.locator('#mq-tools').isVisible(), true, 'still on the list')
+  assert.equal(await page.inputValue('#mq-search'), 'kafka 1')
+  assert.equal(await page.locator('#mq-pile [aria-pressed="true"]').getAttribute('data-v'), 'core')
+  assert.equal(await page.locator('#mq-count').innerText(), count)
+  assert.deepEqual(errors, [])
+  await ctx.close()
+})

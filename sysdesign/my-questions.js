@@ -507,8 +507,44 @@
       '</article>'
   }
 
+  // ─── Where Adi was: kept through a reload or hard reload (Adi, 2026-12-23) ──────
+  // 'sd-drill-place-v1' (this device only, not synced) holds the view, the list's filters and set size,
+  // and a running test as question keys (section|id) with its place: never question text.
+  var PLACE = 'sd-drill-place-v1'
+  var VIEWS = ['topics', 'browse', 'session', 'summary']
+  function keyOf(it) { return it.section + '|' + it.id }
+  function placeSnapshot(view, f, size, sess, scroll) {
+    var o = { v: 1, view: view, f: { section: f.section, pile: f.pile, kind: f.kind, type: f.type, grade: f.grade, q: f.q }, size: size, scroll: Math.round(scroll || 0) }
+    if (sess && (view === 'session' || view === 'summary')) {
+      o.sess = { list: sess.list.map(keyOf), pool: (sess.pool || []).map(keyOf), i: sess.i, picked: sess.picked || '', revealed: !!sess.revealed,
+        results: sess.results || [], from: sess.from === 'browse' ? 'browse' : 'topics' }
+    }
+    return o
+  }
+  // A snapshot back into page state, against the bank as it is now: a question that has gone since
+  // drops out of the test, and the place moves with it. Returns { view, f, size, scroll, sess } or null.
+  function placeRestore(o, items) {
+    if (!o || o.v !== 1 || VIEWS.indexOf(o.view) < 0) return null
+    var by = {}
+    items.forEach(function (it) { by[keyOf(it)] = it })
+    var out = { view: o.view, f: o.f || {}, size: o.size, scroll: o.scroll || 0, sess: null }
+    var s = o.sess
+    if (s && Array.isArray(s.list)) {
+      var i = Math.max(0, +s.i || 0), cur = s.list[i]
+      var list = s.list.filter(function (k) { return by[k] }).map(function (k) { return by[k] })
+      var at = s.list.slice(0, i).filter(function (k) { return by[k] }).length
+      var still = !!by[cur]
+      out.sess = { list: list, pool: (s.pool || []).filter(function (k) { return by[k] }).map(function (k) { return by[k] }), i: at,
+        picked: still ? s.picked || '' : '', revealed: still && !!s.revealed, results: Array.isArray(s.results) ? s.results : [], from: s.from === 'browse' ? 'browse' : 'topics' }
+      if (!out.sess.pool.length) out.sess.pool = list
+      if (out.view === 'session' && at >= list.length) out.view = out.sess.results.length ? 'summary' : out.sess.from
+    }
+    if ((out.view === 'session' || out.view === 'summary') && !out.sess) out.view = 'topics'
+    return out
+  }
+
   root.MyQuestions = { OWNER: OWNER, REPO: REPO, PKEY: PKEY, md: md, splitAnswer: splitAnswer, answerHtml: answerHtml, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc,
-    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, typeOf: typeOf, ladder: ladder, lessonOrder: lessonOrder, migrateDrill100: migrateDrill100, smartPick: smartPick, skipAt: skipAt, gradeRow: gradeRow, applyGrades: applyGrades, saveGrades: saveGrades }
+    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, typeOf: typeOf, ladder: ladder, lessonOrder: lessonOrder, migrateDrill100: migrateDrill100, smartPick: smartPick, skipAt: skipAt, PLACE: PLACE, placeSnapshot: placeSnapshot, placeRestore: placeRestore, gradeRow: gradeRow, applyGrades: applyGrades, saveGrades: saveGrades }
   if (typeof module !== 'undefined' && module.exports) module.exports = root.MyQuestions
 
 
@@ -544,6 +580,23 @@
     $('mq-list').hidden = view !== 'browse'
     $('mq-session').hidden = view !== 'session' && view !== 'summary'
     if (view === 'topics') renderTopics(); else if (view === 'browse') renderList(); else if (view === 'session') renderQ(); else renderSummary()
+    persist()
+  }
+  // Nothing is written until the saved place has been read back, so the loading screen can't wipe it.
+  var restored = false
+  function persist() {
+    if (!restored) return
+    try { LS.setItem(PLACE, JSON.stringify(placeSnapshot(view, f, size, sess, window.scrollY))) } catch (e) {}
+  }
+  function restorePlace() {
+    var o; try { o = JSON.parse(LS.getItem(PLACE) || 'null') } catch (e) { o = null }
+    var r = placeRestore(o, all)
+    if (!r) return null
+    ;['section', 'pile', 'kind', 'type', 'grade', 'q'].forEach(function (k) { if (typeof r.f[k] === 'string') f[k] = r.f[k] })
+    if (r.size > 0) size = r.size
+    view = r.view; sess = r.sess
+    $('mq-search').value = f.q
+    return r
   }
   function topicCard(t, items) {
     var s = topicStats(items, f.now)
@@ -578,6 +631,7 @@
     $('mq-start').disabled = !list.length
     $('mq-list').innerHTML = list.length ? list.map(cardHtml).join('') : '<p class="none">Nothing matches these filters.</p>'
     paintCode($('mq-list'))
+    persist()
   }
   function renderQ() {
     var it = sess.list[sess.i], po = parseOptions(it.question), key = answerKey(it.answer)
@@ -606,6 +660,7 @@
       '</article>'
     paintCode($('mq-session'))
     $('mq-session').querySelector('.s-card').focus({ preventScroll: true })
+    persist()
   }
   function renderSummary() {
     var r = sess.results, c = function (g) { return r.filter(function (x) { return x.g === g }).length }
@@ -721,6 +776,9 @@
       topics.push({ section: file.section, tag: tn.tag, name: tn.name, part: tn.part || '', sec: tn.sec || '' })
     })
     refresh()
+    // First load in this tab: go back to where the last visit was (topic list, a filtered list, or a test).
+    var back = restored ? null : restorePlace()
+    restored = true
     chips('mq-sec', 'section', [['all', 'All sections']].concat(topics.map(function (x) { return [x.section, (x.tag ? x.tag + ' · ' : '') + x.name] })))
     chips('mq-pile', 'pile', [['all', 'All'], ['redo', '🔁 Redo'], ['core', '⭐ Core'], ['due', '📅 Due']])
     chips('mq-kind', 'type', [['all', 'All types']].concat(TYPES))
@@ -730,8 +788,11 @@
     showSave()
     chips('mq-tsize', '', [[5, '5'], [10, '10'], [20, '20'], [50, '50'], [100, '100']])
     // A session in progress keeps its own copy of the questions; only the lists redraw under it.
-    if (view !== 'session' && view !== 'summary') show()
+    if (back || (view !== 'session' && view !== 'summary')) show()
+    if (back && back.scroll) window.scrollTo(0, back.scroll)
   }
+  var scrollTimer = null
+  window.addEventListener('scroll', function () { clearTimeout(scrollTimer); scrollTimer = setTimeout(persist, 250) }, { passive: true })
   $('mq-search').addEventListener('input', function (e) { f.q = e.target.value.trim(); renderList() })
   $('mq-start').addEventListener('click', function () { var l = filtered(); start(smartPick(l, size, f.now), l) })
   $('mq-nav').addEventListener('click', function (e) {
