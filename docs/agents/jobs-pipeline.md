@@ -26,7 +26,7 @@ Analogy 🎣: the **watchlist** is the list of ponds, the **fetcher** is the net
 | 4 | **Fetch** | Read every watched board, normalise, filter by role, level and location, rank, cap. | Watchlist → `feed.json` + `feed.xml` (RSS) | `scripts/fetch-jobs.js`, `.github/workflows/jobs-feed.yml` |
 | 5 | **Feed** | Browse all kept roles with where/role/freshness filters; 🆕 marks roles new since the last visit. | `feed.json` → table | `jobs/feed.html` + `feed.js` |
 | 6 | **Today** | Daily start: new India roles (last 3 days), follow-ups due, saved-not-applied. | Feed + applications → 3 lists | `jobs/today.html` + `today.js` |
-| 7 | **Save / Apply / Follow up** | ＋ Save copies a role into the tracker; status moves 🔖 Saved → applied → interview → offer/rejected. | Role → application record | `jobs/applications.html` + `applications.js`, key `jobs-applications-v1` (synced) |
+| 7 | **Save / Refer / Apply / Follow up** | ＋ Save copies a role into the tracker; 🤝 Refer (`jobs/referral.js`, on Feed, Today and Applications) opens a LinkedIn people search for the company in India, copies a referral note with the job link and sets status 🤝 Referral asked with a follow-up 3 days later; status moves 🔖 Saved → referral asked → applied → interview → offer/rejected. | Role → application record | `jobs/applications.html` + `applications.js`, key `jobs-applications-v1` (synced) |
 
 Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites by tier), `jobs/tools.html` (search builder, link checker, 📍 location reader), `jobs/companies.html` (company directory + 💰 funding signals), `jobs/apply.html` / `toolkit.html`, `jobs/inventory.html` (saved company URLs).
 
