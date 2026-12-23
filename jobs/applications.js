@@ -2,7 +2,7 @@
 (function () {
   'use strict'
   const KEY='jobs-applications-v1'
-  const STATUSES=['🔖 Saved','📨 Applied','🗣 Interviewing','🎉 Offer','❌ Rejected','🚩 Skipped']
+  const STATUSES=['🔖 Saved','🤝 Referral asked','📨 Applied','🗣 Interviewing','🎉 Offer','❌ Rejected','🚩 Skipped']
   const TERMINAL=['🎉 Offer','❌ Rejected','🚩 Skipped']
   const CHECKS=['On the company careers page','Posted in the last 30 days','Location really fits','Real recruiter','No ghost-job reviews','Pay checks out']
   const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
@@ -14,7 +14,7 @@
   function speed(j){const d=daysToApply(j);if(d===null)return '<span class="note">-</span>';return '<span class="note">'+(d<=0?'same day':d+(d===1?' day':' days'))+'</span>'}
   function dateLabel(value){if(!value)return '—';const d=new Date(value+'T00:00');return Number.isNaN(d.getTime())?esc(value):d.toLocaleDateString()}
   function detailRows(j){
-    const fields=[['Next action',j.nextAction],['Recruiter / contact',j.recruiter],['Salary range',j.salary],['Resume version',j.resume],['Interview rounds',j.rounds],['Notes',j.notes]]
+    const fields=[['Referral asked',j.referralAsked],['Next action',j.nextAction],['Recruiter / contact',j.recruiter],['Salary range',j.salary],['Resume version',j.resume],['Interview rounds',j.rounds],['Notes',j.notes]]
     const content=fields.filter(([,v])=>String(v||'').trim()).map(([k,v])=>'<p><b>'+k+':</b> '+esc(v)+'</p>').join('')+(j.resumeLink&&/^https:\/\//i.test(j.resumeLink)?'<p><b>Resume file:</b> <a href="'+esc(j.resumeLink)+'" target="_blank" rel="noopener noreferrer">Open linked resume ↗</a></p>':'')
     const history=Array.isArray(j.history)?j.history:[]
     const timeline=history.length?'<p><b>Status timeline</b></p><ul>'+history.map(x=>'<li>'+esc(x.status)+' · '+esc(x.at?new Date(x.at).toLocaleString():'date unknown')+'</li>').join('')+'</ul>':'<p class="note">No status changes recorded yet.</p>'
@@ -46,7 +46,7 @@
         '<td>'+esc(j.role)+'</td><td>'+(JOB_WHERE[j.where]||'')+'</td><td>'+esc(j.found)+'</td>'+
         '<td>'+speed(j)+'</td><td>'+(Array.isArray(j.checks)?j.checks.length:0)+'/6</td><td>'+follow+'</td>'+
         '<td><details class="app-details"><summary>Details</summary>'+detailRows(j)+'</details></td>'+
-        '<td><select data-id="'+esc(id)+'" aria-label="Status of '+esc(j.company)+'">'+STATUSES.map(s=>'<option'+(s===j.status?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select><button type="button" class="btn quiet" data-edit="'+esc(id)+'">Edit</button></td>'+
+        '<td><select data-id="'+esc(id)+'" aria-label="Status of '+esc(j.company)+'">'+STATUSES.map(s=>'<option'+(s===j.status?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select><button type="button" class="btn quiet" data-edit="'+esc(id)+'">Edit</button>'+(TERMINAL.includes(j.status)?'':JobReferral.button('data-id="'+esc(id)+'"'))+'</td>'+
         '<td><button type="button" class="btn quiet" data-del="'+esc(id)+'" aria-label="Delete '+esc(j.company)+'">✕</button></td></tr>'
     }).join(''):'<tr><td colspan="10" class="note">No matching applications. Save a role from the feed or add one above.</td></tr>'
   }
@@ -117,6 +117,8 @@
     render()
   })
   document.getElementById('rows').addEventListener('click',e=>{
+    const refer=e.target.closest('button.refer-job')
+    if(refer){const j=load()[refer.dataset.id];if(j){JobReferral.ask({company:j.company,role:j.role,url:j.url},refer.dataset.id);render()}return}
     const editButton=e.target.closest('button[data-edit]');if(editButton){edit(editButton.dataset.edit);return}
     const b=e.target.closest('button[data-del]');if(!b)return
     if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Delete?';return}
