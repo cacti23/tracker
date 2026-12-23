@@ -31,6 +31,11 @@ function file(sec, n) {
     L.push('📊 Grade: ' + g + ' · Times asked: ' + (g === '–' ? 0 : 2) + ' · Last practised: 2026-12-10')
     L.push('❓ **Made-up question ' + sec + ' ' + i + '?**', '', '<details><summary>✅ Answer</summary>', '', 'Made-up answer.', '', '</details>', '', '---')
   }
+  // Kafka also has two chains (3 steps, then 2), the same number reused as in the merged 100 Drill.
+  if (sec === 'kafka') [[101, 1], [102, 2], [103, 3], [111, 1], [112, 2]].forEach(([id, step]) => {
+    L.push('### XX-Q' + id, '📅 First asked: 2026-12-01 · Drill 0 · Chain 1·' + step + ' · concept –', '📊 Grade: – · Times asked: 0 · Last practised: 2026-12-01',
+      '❓ **Made-up chain ' + id + ' step ' + step + (step === 1 ? ': the scene ' + id : '') + '**', '', '<details><summary>✅ Answer</summary>', '', 'Made-up answer.', '', '</details>', '', '---')
+  })
   return L.join('\n')
 }
 
@@ -164,6 +169,55 @@ test('a reload keeps the test on the same question, and the list with its filter
   assert.equal(await page.inputValue('#mq-search'), 'kafka 1')
   assert.equal(await page.locator('#mq-pile [aria-pressed="true"]').getAttribute('data-v'), 'core')
   assert.equal(await page.locator('#mq-count').innerText(), count)
+  assert.deepEqual(errors, [])
+  await ctx.close()
+})
+
+// Adi, 2026-12-23: chain questions lean on the steps around them, so a set never serves one alone and
+// 🔗 Chains runs a whole chain in order, with step 1's scene one tap away.
+test('a set of 20 has no chain step; 🔗 Chains runs one chain in order, then the next', async (t) => {
+  if (skipReason) return t.skip(skipReason)
+  const { ctx, page, errors } = await open(1280, 'dark')
+  await page.locator('#mq-tsize [data-v="20"]').click()
+  await page.locator('.topic[data-sec="kafka"] [data-t="smart"]').click()
+  await page.waitForSelector('.s-card')
+  assert.match(await page.locator('.s-top').innerText(), /Question 1 of 12 · Kafka/, 'all 12 plain questions, none of the 5 chain steps')
+  for (let i = 0; i < 12; i++) {
+    assert.doesNotMatch(await page.locator('.s-card .q-body').innerText(), /chain/)
+    await page.locator('[data-s="reveal"]').click(); await page.keyboard.press('1')
+  }
+  await page.waitForSelector('.summary')
+  await page.locator('[data-s="end"]').click()
+  const btn = page.locator('.topic[data-sec="kafka"] [data-t="chain"]')
+  assert.equal(await btn.innerText(), '🔗 Chains 2')
+  await btn.click()
+  await page.waitForSelector('.s-card')
+  const steps = []
+  for (let i = 1; i <= 3; i++) {
+    assert.match(await page.locator('.s-top').innerText(), new RegExp('🔗 Chain 1 · Step ' + i + ' of 3 · Kafka'))
+    steps.push(await page.locator('.s-card > .q-body').innerText())
+    assert.equal(await page.locator('[data-s="skip"]').count(), 0, 'a chain keeps its order')
+    assert.equal(await page.locator('.setup').count(), i > 1 ? 1 : 0)
+    if (i === 2) {
+      await page.locator('.setup summary').click()
+      assert.match(await page.locator('.setup .q-body').innerText(), /the scene 101/)
+      await page.reload(); await page.waitForSelector('.s-card')
+      assert.match(await page.locator('.s-top').innerText(), /🔗 Chain 1 · Step 2 of 3/, 'a reload stays in the chain')
+    }
+    await page.locator('[data-s="reveal"]').click(); await page.keyboard.press(i === 2 ? '3' : '1')
+  }
+  assert.deepEqual(steps.map(s => /step (\d)/.exec(s)[1]), ['1', '2', '3'])
+  await page.waitForSelector('.summary')
+  assert.equal(await page.locator('[data-s="again"]').innerText(), '🔁 Replay this chain')
+  await page.locator('[data-s="new"]').click()
+  assert.match(await page.locator('.s-top').innerText(), /🔗 Chain 1 · Step 1 of 2/, 'Next chain is the other chain 1')
+  assert.match(await page.locator('.s-card > .q-body').innerText(), /chain 111/)
+  // The list: ▶ Practise counts plain questions only, 🔗 Practise a chain counts chains.
+  await page.locator('[data-s="end"]').click()
+  await page.locator('.topic[data-sec="kafka"] [data-t="browse"]').click()
+  assert.equal(await page.locator('#mq-chain').innerText(), '🔗 Practise a chain (2)')
+  await page.locator('#mq-size [data-v="50"]').click()
+  assert.equal(await page.locator('#mq-start').innerText(), '▶ Practise 12')
   assert.deepEqual(errors, [])
   await ctx.close()
 })
