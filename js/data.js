@@ -73,9 +73,9 @@ function cheatsheetForDay(dayKey, plan = CHEATSHEET_PLAN) {
 // in the fewest questions. Rungs 1 to 3 are the public Blind 75, NeetCode 150 and NeetCode 250
 // lists, by LeetCode number (each holds all of the one before); rung 4 is every question here. A list
 // problem the tracker doesn't have yet is in RUNG_EXTRAS, so the rung still shows the whole
-// list with a LeetCode link. Progress is read from the recall grades (dsa-revise-v1), so the
-// ladder stores nothing of its own. (Not to be confused with REVISE_LADDER below, the day gaps
-// between recalls of one question.)
+// list with a LeetCode link; about half also have a 🔁 stand-in from the tracker (RUNG_STANDINS).
+// Progress is read from the recall grades (dsa-revise-v1), so the ladder stores nothing of its own.
+// (Not to be confused with REVISE_LADDER below, the day gaps between recalls of one question.)
 const RUNG_BLIND_75 = [
   1, 121, 217, 238, 53, 152, 153, 33, 15, 11,                              // array
   371, 191, 338, 268, 190,                                                 // binary
@@ -169,6 +169,35 @@ const RUNG_EXTRAS = {
   895: ['Maximum Frequency Stack', 'maximum-frequency-stack'],
   2709: ['Greatest Common Divisor Traversal', 'greatest-common-divisor-traversal'],
 }
+// 🔁 Stand-ins: for a list problem the tracker doesn't have, the closest one it does (same pattern and
+// key trick, near the same difficulty), counted on the rung in its place. Each stand-in is on no list
+// itself and stands in once. A list problem with no close match has none and stays a LeetCode link.
+// The original keeps its link either way, so it can still be done on LeetCode.
+const RUNG_STANDINS = {
+  217: 'LC_350',   // Contains Duplicate → Intersection of Two Arrays II: hash count of what was seen
+  73: 'LC_448',    // Set Matrix Zeroes → Find All Numbers Disappeared: mark in place, O(1) extra space
+  242: 'LC_389',   // Valid Anagram → Find the Difference: letter counts of two strings
+  647: 'LC_1745',  // Palindromic Substrings → Palindrome Partitioning IV: the isPal[i][j] table
+  36: 'LC_37',     // Valid Sudoku → Sudoku Solver: row, column and box sets (box = r/3*3 + c/3)
+  695: 'LC_2658',  // Max Area of Island → Max Fish in a Grid: DFS that sums one component
+  286: 'LC_1926',  // Walls and Gates → Nearest Exit from Entrance: grid BFS, level = distance
+  202: 'LC_457',   // Happy Number → Circular Array Loop: fast/slow pointers on a next() function
+  66: 'LC_369',    // Plus One → Plus One Linked List: carry from the last digit
+  1863: 'LC_784',  // Sum of Subset XOR Totals → Letter Case Permutation: take/skip each element
+  953: 'LC_791',   // Verifying an Alien Dictionary → Custom Sort String: rank map from a given order
+  997: 'LC_2924',  // Find the Town Judge → Find Champion II: the one node with in-degree 0
+  67: 'LC_445',    // Add Binary → Add Two Numbers II: add from the back with a carry
+  622: 'LC_362',   // Design Circular Queue → Design Hit Counter: fixed ring buffer, index % size
+  1325: 'LC_1110', // Delete Leaves With a Given Value → Delete Nodes And Return Forest: postorder delete
+  1405: 'LC_358',  // Longest Happy String → Rearrange String k Distance Apart: max-heap, hold back the last pick
+  473: 'LC_2305',  // Matchsticks to Square → Fair Distribution of Cookies: k-bucket backtracking
+  2707: 'LC_472',  // Extra Characters in a String → Concatenated Words: word-break DP over a word set
+  918: 'LC_1423',  // Max Sum Circular Subarray → Max Points from Cards: wrap-around = total − middle
+  1871: 'LC_1696', // Jump Game VII → Jump Game VI: reach from a sliding window of earlier indices
+  649: 'LC_1823',  // Dota2 Senate → Find the Winner of a Circular Game: queue round-robin
+  895: 'LC_432',   // Maximum Frequency Stack → All O`one Data Structure: buckets keyed by frequency
+  2709: 'LC_3629', // GCD Traversal → Min Jumps via Prime Teleportation: link indices by shared prime factor
+}
 function rungByKey(key) { return RUNGS.find(r => r.key === key) || null }
 // The tracker questions on a rung, as a Set of keys ('LC_<number>'). The last rung is all of them.
 function rungKeys(rungKey) {
@@ -176,14 +205,20 @@ function rungKeys(rungKey) {
   const all = new Set()
   Object.values(TOPIC_MODULES).forEach(mod => Object.keys(mod.questions).forEach(k => all.add(k)))
   if (!rung || !rung.nums) return all
-  return new Set(rung.nums.map(n => 'LC_' + n).filter(k => all.has(k)))
+  return new Set(rung.nums.map(n => RUNG_STANDINS[n] || 'LC_' + n).filter(k => all.has(k)))
 }
-// The rung's list problems that the tracker doesn't have, for links out: [{ num, title, link }].
+// The rung's list problems that the tracker doesn't have, for links out: [{ num, title, link, standIn }].
+// standIn is the tracker key counted in its place, or null when nothing here is close enough.
 function rungExtras(rungKey) {
   const rung = rungByKey(rungKey)
   if (!rung || !rung.nums) return []
   return rung.nums.filter(n => RUNG_EXTRAS[n])
-    .map(n => ({ num: n, title: RUNG_EXTRAS[n][0], link: 'https://leetcode.com/problems/' + RUNG_EXTRAS[n][1] + '/' }))
+    .map(n => ({ num: n, title: RUNG_EXTRAS[n][0], link: 'https://leetcode.com/problems/' + RUNG_EXTRAS[n][1] + '/', standIn: RUNG_STANDINS[n] || null }))
+}
+// The list problem a tracker question stands in for on a rung, as { num, title }, or null.
+function rungStandInFor(lcKey, rungKey) {
+  const x = rungExtras(rungKey).find(e => e.standIn === lcKey)
+  return x ? { num: x.num, title: x.title } : null
 }
 // Where one question stands on the ladder: 'solid' (last recall ✓ and not queued to re-code),
 // 'weak' (last recall ~ or ✗, or queued to re-code after a ✗), or 'todo' (never graded).

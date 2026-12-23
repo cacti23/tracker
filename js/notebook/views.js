@@ -647,7 +647,7 @@ function _renderLadder() {
   const pct = (n, of) => of ? (n / of * 100).toFixed(1) : 0
   const rows = RUNGS.map((r, i) => {
     const p = rungProgress(r.key)
-    const extras = rungExtras(r.key).length
+    const extras = rungExtras(r.key).filter(x => !x.standIn).length   // 🔁 stand-ins already count in p.total
     const climbed = p.total > 0 && p.solid === p.total
     const isHere = r.key === here && !climbed
     const name = r.key === 'all' ? 'All ' + p.total : escHtml(r.label)
@@ -661,17 +661,22 @@ function _renderLadder() {
       '<button type="button" class="dash-btn' + (isHere ? ' dash-btn-primary' : '') + ' ladder-go" data-click="_dashPracticeRung" data-args="' + Actions.attrArgs([r.key]) + '">Practice</button>' +
     '</li>'
   }).join('')
-  // Grouped by the rung that first adds them, so each list's gaps read on their own.
+  // Grouped by the rung that first adds them, so each list's gaps read on their own. A problem with a
+  // 🔁 stand-in names the tracker question counted in its place.
   const seen = new Set()
+  const standInTitle = k => { const q = _questionForKey(k); return q ? q.leetcode + '. ' + q.title : k }
   const groups = RUNGS.map(r => {
     const fresh = rungExtras(r.key).filter(x => !seen.has(x.num) && seen.add(x.num))
     return fresh.length ? '<p><strong>' + r.icon + ' ' + escHtml(r.label) + ':</strong> ' + fresh.map(x =>
-      '<a href="' + escHtml(x.link) + '" target="_blank" rel="noopener noreferrer">' + x.num + '. ' + escHtml(x.title) + '</a>').join(', ') + '</p>' : ''
+      '<a href="' + escHtml(x.link) + '" target="_blank" rel="noopener noreferrer">' + x.num + '. ' + escHtml(x.title) + '</a>' +
+      (x.standIn ? ' <span class="ladder-standin">🔁 ' + escHtml(standInTitle(x.standIn)) + '</span>' : '')).join(', ') + '</p>' : ''
   }).join('')
+  const standIns = [...seen].filter(n => RUNG_STANDINS[n]).length
   el.innerHTML = '<section class="dash-sheet dash-ladder mt-4" aria-label="Revision ladder">' +
     '<div class="dash-topics-head mt-0"><h2>🪜 Revision ladder</h2><span>Get every question on a rung to ✓ solid, then climb to the next.</span></div>' +
     '<ol class="ladder-rungs">' + rows + '</ol>' +
-    (groups ? '<details class="dash-hint ladder-extras mb-0"><summary>' + seen.size + ' list problems aren\'t in the tracker yet</summary><p>Practice these on LeetCode:</p>' + groups + '</details>' : '') +
+    (groups ? '<details class="dash-hint ladder-extras mb-0"><summary>' + seen.size + ' list problems aren\'t in the tracker yet</summary>' +
+      '<p>Practice these on LeetCode. ' + standIns + ' of them have a 🔁 stand-in: the closest tracker question, same pattern and trick, counted on the rung in their place.</p>' + groups + '</details>' : '') +
   '</section>'
 }
 

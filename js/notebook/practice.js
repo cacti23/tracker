@@ -264,6 +264,9 @@ function _buildPracticeItem([lcKey, q], i, showTopic) {
   const jumpBtn = showTopic ? '' : _jumpBtn(lcKey)
   // Saved-solution link — same 🔗 to your last submission that Graded/By Pattern rows have.
   const subLink = _subLink(lcKey)
+  // 🔁 On a dashboard ladder-rung set, a stand-in names the list problem it is counted for.
+  const stood = showTopic && _qpRung !== 'all' ? rungStandInFor(lcKey, _qpRung) : null
+  const standIn = stood ? '<span class="ladder-standin flex-shrink-0" title="' + escHtml('Stand-in for ' + stood.num + '. ' + stood.title + ', which isn\'t in the tracker') + '">🔁 ' + stood.num + '</span>' : ''
   // Solve-list rows also get the same ✓/~/✗ grade buttons Graded/By Pattern have. ✓ is the ONLY
   // way to mark a question Solved here now (see _practiceGrade / _psCreditCleanSolve).
   const chosen = g => (rv && rv.grade === g) ? ' rev-chosen' : ''
@@ -279,6 +282,7 @@ function _buildPracticeItem([lcKey, q], i, showTopic) {
     dueDot +
     topicIcon +
     '<span class="ps-q-title" title="' + escHtml(q.title) + '">' + escHtml(q.title) + '</span>' +
+    standIn +
     (q.freq ? freqBadge(q, ' flex-shrink-0') : '') +
     gradeBtns +
     jumpBtn +
