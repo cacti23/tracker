@@ -78,79 +78,12 @@ const API = {
 }
 const SR_MAX_PAGES = 10
 
-// 🚀 YC startups (Adi, 2026-12-23: "add Y Combinator careers page ... till last 2 months").
-// YC's public job pages (robots.txt allows /jobs and /companies/<slug>/jobs) carry their jobs as JSON in
-// a data-page attribute. Signed-out pages show about 30 roles each, so the fetcher reads the India and
-// remote engineering lists, then each company on them for its other roles. Work at a Startup needs a
-// login and is never read. a16z, Peak XV and Lightspeed boards run on Consider, whose terms rule out a
-// second public board, and Getro's API (Accel) disallows bots in robots.txt, so they stay links only.
-const YC_ROOT = 'https://www.ycombinator.com'
-const YC_LISTS = ['/jobs/location/india', '/jobs/role/software-engineer/india', '/jobs/role/software-engineer/remote']
-const YC_MAX_COMPANIES = 40
-const MAX_AGE_DAYS = 60
-// Not a hiring system in watchlist.json: a board that lists many companies, read on every run.
-const STARTUP_BOARDS = [{ name: 'Y Combinator', ats: 'yc', token: 'jobs' }]
-
-// Every data-page JSON blob on a YC page that holds job postings.
-function ycPostings(html) {
-  const out = []
-  for (const m of String(html || '').matchAll(/data-page="([^"]*)"/g)) {
-    const text = m[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
-    try {
-      const page = JSON.parse(text)
-      if (page && page.props && Array.isArray(page.props.jobPostings)) out.push(...page.props.jobPostings)
-    } catch {}
-  }
-  return out
-}
-
-// YC says "7 days", "about 2 months", "less than a minute". Day-rounded so the feed doesn't change every run.
-const UNIT_DAYS = { minute: 0, hour: 0, day: 1, week: 7, month: 30, year: 365 }
-function ycPosted(createdAt, now) {
-  const m = /(\d+|an?|less than a)?\s*(minute|hour|day|week|month|year)s?/i.exec(String(createdAt || ''))
-  if (!m) return ''
-  const n = /^\d+$/.test(m[1] || '') ? Number(m[1]) : 1
-  const day = new Date(now)
-  day.setUTCHours(0, 0, 0, 0)
-  return new Date(day.getTime() - n * UNIT_DAYS[m[2].toLowerCase()] * 86400000).toISOString()
-}
-
-// "India / Remote (US)" means an India office or a US remote seat: the India part is the one for Adi,
-// so a Remote (other country) part is dropped once India is named. YC writes India as "IN".
-function ycLocation(location) {
-  const parts = String(location || '').split(/\s+\/\s+/).map(p => p.trim()).filter(Boolean)
-    .map(p => p.replace(/^IN$/, 'India').replace(/^Remote \(IN\)$/, 'Remote India').replace(/, IN$/, ', India'))
-  const india = parts.some(p => /\bIndia\b/.test(p))
-  return parts.filter(p => !(india && /^Remote \((?!IN\))[A-Z]{2}\)$/.test(p))).join(' · ')
-}
-
-async function fetchYC(fetchImpl, init) {
-  const get = async path => {
-    // A fresh timeout per page: the shared one would run out partway through about 40 pages.
-    const res = await fetchImpl(YC_ROOT + path, Object.assign({}, init, { signal: AbortSignal.timeout(20000) }))
-    if (!res.ok) throw new Error('HTTP ' + res.status)
-    return ycPostings(await res.text())
-  }
-  const postings = []
-  for (const path of YC_LISTS) postings.push(...await get(path))
-  if (!postings.length) return { error: 'no jobs on page' }
-  const companies = [...new Set(postings.map(p => p.companyUrl).filter(u => /^\/companies\/[\w-]+$/.test(u || '')))]
-  // One company page at a time: a polite crawl of about 40 pages per run.
-  for (const url of companies.slice(0, YC_MAX_COMPANIES)) {
-    try { postings.push(...await get(url + '/jobs')) } catch {}
-  }
-  return { data: { jobPostings: postings } }
-}
-
 // One company's raw board data. Greenhouse, Lever and Ashby send every job in one answer;
 // SmartRecruiters pages, so its pages are joined into one { content: [...] }.
 // country (SmartRecruiters only, from the watchlist): read only that country's postings. Global
 // boards such as Bosch post thousands of roles, more than SR_MAX_PAGES pages, so India roles past
 // the first 1,000 would be lost; with country "in" they all fit.
 async function fetchBoard(fetchImpl, ats, token, init, country) {
-  if (ats === 'yc') {
-    try { return await fetchYC(fetchImpl, init) } catch (e) { if (/^HTTP /.test(e.message)) return { error: e.message }; throw e }
-  }
   if (ats !== 'smartrecruiters') {
     const res = await fetchImpl(API[ats](token), init)
     if (!res.ok) return { error: 'HTTP ' + res.status }
@@ -168,29 +101,8 @@ async function fetchBoard(fetchImpl, ats, token, init, country) {
   return { data: { content } }
 }
 
-// Each system's job → { title, location, url, posted (ISO or '') }. A board of many companies (YC) also
-// gives each job its company, and `via` names the board so a failed run can keep its jobs.
-function normalize(ats, data, now = new Date().toISOString()) {
-  if (ats === 'yc') {
-    const byUrl = new Map()
-    const today = new Date(now)
-    today.setUTCHours(0, 0, 0, 0)
-    for (const p of (data && data.jobPostings) || []) {
-      if (!p || !p.url || byUrl.has(p.url)) continue
-      const posted = ycPosted(p.createdAt, now)
-      // Adi asked for about the last 2 months; older YC posts are often filled but still listed.
-      if (posted && today.getTime() - Date.parse(posted) > MAX_AGE_DAYS * 86400000) continue
-      byUrl.set(p.url, {
-        company: String(p.companyName || 'YC startup').trim() + (p.companyBatchName ? ' (YC ' + p.companyBatchName + ')' : ' (YC)'),
-        via: 'Y Combinator',
-        title: String(p.title || '').trim(),
-        location: ycLocation(p.location),
-        url: YC_ROOT + p.url,
-        posted
-      })
-    }
-    return [...byUrl.values()]
-  }
+// Each system's job → { title, location, url, posted (ISO or '') }.
+function normalize(ats, data) {
   // Some companies (Cloudflare) put only "Hybrid" in location.name and the city in a metadata field.
   if (ats === 'greenhouse') return (data && data.jobs || []).map(j => {
     const meta = (j.metadata || []).filter(m => /location/i.test(m.name || '') && m.value).map(m => [].concat(m.value).join(' · '))
@@ -275,7 +187,7 @@ function build(companies, results, previous, now) {
       let staleJobs = 0
       if (transient) {
         for (const old of ((previous && previous.jobs) || [])) {
-          if ((old.via || old.company) !== c.name || !old.url || old.sourceStale || jobUrls.has(old.url)) continue
+          if (old.company !== c.name || !old.url || old.sourceStale || jobUrls.has(old.url)) continue
           jobUrls.add(old.url)
           jobs.push(Object.assign({}, old, { sourceStale: true, sourceError: r.error }))
           staleJobs++
@@ -284,7 +196,7 @@ function build(companies, results, previous, now) {
       status.push({ company: c.name, ok: false, error: r.error, staleJobs })
       return
     }
-    const normalized = normalize(c.ats, r.data, now)
+    const normalized = normalize(c.ats, r.data)
     const roles = normalized.filter(j => roleFit(j.title))
     const target = roles.filter(j => levelFit(j.title))
     const notTarget = normalized.length - roles.length
@@ -335,7 +247,7 @@ ${feed.jobs.slice(0, 100).map(j => '<item><title>' + x(j.company + ': ' + j.titl
 }
 
 async function main() {
-  const companies = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8')).concat(STARTUP_BOARDS)
+  const companies = JSON.parse(fs.readFileSync(path.join(ROOT, 'jobs', 'watchlist.json'), 'utf8'))
   const prevPath = path.join(ROOT, 'jobs', 'feed.json')
   let previous = null
   try { previous = JSON.parse(fs.readFileSync(prevPath, 'utf8')) } catch {}
@@ -354,10 +266,8 @@ async function main() {
   // Refresh the check timestamp only when meaningful job or source-health data is written.
   fs.writeFileSync(prevPath, JSON.stringify(feed, null, 1) + '\n')
   fs.writeFileSync(path.join(ROOT, 'jobs', 'feed.xml'), rss(feed, 'https://tracker-roan-nine.vercel.app/'))
-  const yc = feed.sources.find(s => s.company === 'Y Combinator')
-  console.log(feed.jobs.length + ' jobs from ' + feed.sources.filter(s => s.ok).length + '/' + companies.length + ' sources; feed changed' +
-    (yc ? '; Y Combinator ' + (yc.ok ? yc.kept + ' kept of ' + yc.total + ' recent' : yc.error) : ''))
+  console.log(feed.jobs.length + ' jobs from ' + feed.sources.filter(s => s.ok).length + '/' + companies.length + ' companies; feed changed')
 }
 
-module.exports = { MAX_JOBS, WW_SLOTS, MAX_AGE_DAYS, STARTUP_BOARDS, API, fetchBoard, normalize, ycPostings, ycPosted, ycLocation, roleFit, levelFit, globalOnly, keep, build, rss }
+module.exports = { MAX_JOBS, WW_SLOTS, API, fetchBoard, normalize, roleFit, levelFit, globalOnly, keep, build, rss }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1) })
