@@ -842,10 +842,23 @@ function mount(root) {
     if (e.key === 'ArrowLeft') { stop(); go(i - 1); e.preventDefault() }
   })
   // Follow the packet by default only where the whole map would be too small to read
+  // Size the map to fit under the bar in one screen, so scrolling the bar to the top shows everything.
+  // Measured once (and on resize), not per step: a longer caption would make the map jump.
+  // The page zooms .wrap on wide screens, so measure in screen pixels and convert back.
+  const bar = $('.am-bar')
+  const zoomOf = el => { if (el.currentCSSZoom) return el.currentCSSZoom; let z = 1; for (let e = el; e; e = e.parentElement) z *= parseFloat(getComputedStyle(e).zoom) || 1; return z }
+  function fitHeight() {
+    const z = zoomOf(vp), gap = 22 * z // the map's top margin plus a little room below it
+    const css = Math.round((innerHeight - bar.getBoundingClientRect().height - gap) / z)
+    root.style.setProperty('--am-fit', Math.max(300, css) + 'px')
+  }
+  fitHeight()
+  let lastH = vp.clientHeight
+  addEventListener('resize', () => { fitHeight(); if (vp.clientWidth && Math.abs(vp.clientHeight - lastH) > 2) { lastH = vp.clientHeight; follow.checked ? go(i) : fit(false) } })
   follow.checked = fitS() < 0.6
   let lastW = vp.clientWidth
   new ResizeObserver(() => { if (vp.clientWidth && Math.abs(vp.clientWidth - lastW) > 2) { lastW = vp.clientWidth; follow.checked ? go(i) : fit(false) } }).observe(vp)
-  pick(TRACES[0].id); fit(false)
+  pick(TRACES[0].id); fitHeight(); fit(false) // again now the steps row is filled in
   // 🧭 Concept index: one chip per idea, grouped; a chip is a data-am link, handled by the section listener below
   const idx = (root.closest('section') || root).querySelector('.am-idx')
   if (idx) idx.innerHTML = CONCEPTS.map(([g, cs]) => `<div class="am-ig"><b>${g}</b><div>` +
