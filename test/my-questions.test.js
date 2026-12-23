@@ -322,3 +322,24 @@ test('skipAt moves one question to the back; gradeRow can show its 1/2/3 keys', 
   assert.doesNotMatch(MQ.gradeRow('X', ''), /<kbd>/)
   assert.match(MQ.gradeRow('X', '', true), /<kbd>1<\/kbd>✅ Got it.*<kbd>2<\/kbd>⚠️ Partly.*<kbd>3<\/kbd>❌ Missed/)
 })
+
+// Adi, 2026-12-23: a reload or hard reload keeps him where he was, in a test or in the list.
+test('place: a snapshot holds keys, not text, and comes back against the current bank', () => {
+  const items = ['A', 'B', 'C', 'D'].map((x) => ({ id: 'XX-Q00' + x, section: 'kafka', question: 'secret ' + x }))
+  const f = { section: 'kafka', pile: 'redo', kind: 'all', type: 'all', grade: 'all', q: 'lag', now: '2026-12-23' }
+  const sess = { list: [items[0], items[1], items[2]], pool: items, i: 1, picked: 'B', revealed: true, results: [{ id: 'XX-Q00A', g: '✅' }], from: 'topics' }
+  const snap = MQ.placeSnapshot('session', f, 20, sess, 340)
+  assert.doesNotMatch(JSON.stringify(snap), /secret/, 'no question text is stored')
+  assert.deepEqual(snap.sess.list, ['kafka|XX-Q00A', 'kafka|XX-Q00B', 'kafka|XX-Q00C'])
+  const back = MQ.placeRestore(JSON.parse(JSON.stringify(snap)), items)
+  assert.equal(back.view, 'session'); assert.equal(back.size, 20); assert.equal(back.scroll, 340); assert.equal(back.f.q, 'lag')
+  assert.equal(back.sess.list[back.sess.i].id, 'XX-Q00B'); assert.equal(back.sess.picked, 'B'); assert.equal(back.sess.revealed, true)
+  // The question on screen was deleted from the bank: the next one shows, not answered yet.
+  const gone = MQ.placeRestore(snap, items.filter((x) => x.id !== 'XX-Q00B'))
+  assert.equal(gone.sess.list[gone.sess.i].id, 'XX-Q00C'); assert.equal(gone.sess.revealed, false)
+  // Nothing left to ask: the summary if anything was graded.
+  assert.equal(MQ.placeRestore(snap, [items[0]]).view, 'summary')
+  assert.equal(MQ.placeRestore({ v: 1, view: 'session' }, items).view, 'topics', 'a test with no saved set opens the topics')
+  assert.equal(MQ.placeRestore({ v: 1, view: 'nope' }, items), null)
+  assert.equal(MQ.placeSnapshot('browse', f, 10, sess, 0).sess, undefined, 'the list view keeps no test')
+})
