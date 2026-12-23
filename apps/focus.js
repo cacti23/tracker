@@ -61,9 +61,15 @@ function modeClick() {
 function tick() { tone(1800, 0, 0.03, 'square', set().volume / 100 * 0.15) }
 
 // ─── Notifications ──────────────────────────────────────────────────────────
+// The pop-up stays on screen (requireInteraction) so a block's end isn't missed while you look away,
+// but Adi didn't want to close it by hand every time (2026-12-23), so it closes itself after a minute.
+const NOTIFY_CLOSE_MS = 60000
 function notify(title, body) {
   if (!set().notify || !('Notification' in window) || Notification.permission !== 'granted') return
-  try { new Notification(title, { body, icon: '../icons/icon-192.png', tag: 'focus-timer', renotify: true, requireInteraction: true }) } catch (e) {}
+  try {
+    const n = new Notification(title, { body, icon: '../icons/icon-192.png', tag: 'focus-timer', renotify: true, requireInteraction: true })
+    setTimeout(() => n.close(), NOTIFY_CLOSE_MS)
+  } catch (e) {}
 }
 // Start is a click, so Chrome lets it ask for pop-up permission once (the box is ticked by default, so ticking never asked).
 function askNotify() {
