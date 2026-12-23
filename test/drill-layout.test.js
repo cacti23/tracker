@@ -1,0 +1,126 @@
+'use strict'
+// 💯 Drill in a real browser (Adi, 2026-12-23: the % ring overlapped topic cards in places). The page
+// loads made-up question files through a stubbed GitHub API, never real questions. Checks that the ring
+// touches nothing else on any card, at phone, tablet and desktop widths in both themes, with short and
+// long topic names; that the mixed card comes first; and that ⏭ Skip moves a question to the back.
+// Skipped (not failed) when Playwright isn't installed.
+//
+// Run with: node --test test/drill-layout.test.js
+
+const { test, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('fs')
+const http = require('http')
+const path = require('path')
+
+const ROOT = path.join(__dirname, '..')
+
+let chromium = null
+try { chromium = require('playwright').chromium } catch (e) {}
+
+let server, base, browser, skipReason = null
+
+// Short (Kafka, Caching) and long (Common Patterns & Review: Bitly) lesson names from the page's flow.
+const SECS = ['net-request', 'caching', 'hashing-cap', 'bitly-patterns', 'ad-click-aggregator', 'kafka']
+function file(sec, n) {
+  const L = ['# 🗃️ Question bank · XX · `sd-' + sec + '`', '', '## 🟢 Recall']
+  for (let i = 1; i <= n; i++) {
+    const g = ['✅', '⚠️', '🔧', '–'][i % 4]
+    L.push('### XX-Q' + String(i).padStart(3, '0') + (g === '⚠️' || g === '🔧' ? ' · 🔁 redo' : '') + (i % 5 ? '' : ' · ⭐ core'))
+    L.push('📅 First asked: 2026-12-01 · Drill 1 · Recall ' + i + ' · concept XX-C01')
+    L.push('📊 Grade: ' + g + ' · Times asked: ' + (g === '–' ? 0 : 2) + ' · Last practised: 2026-12-10')
+    L.push('❓ **Made-up question ' + sec + ' ' + i + '?**', '', '<details><summary>✅ Answer</summary>', '', 'Made-up answer.', '', '</details>', '', '---')
+  }
+  return L.join('\n')
+}
+
+before(async () => {
+  if (!chromium) { skipReason = 'playwright not installed'; return }
+  try { browser = await chromium.launch() } catch (e) { skipReason = 'chromium unavailable: ' + e.message.split('\n')[0]; return }
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' }
+  server = http.createServer((req, res) => {
+    const f = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname))
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end() }
+    res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' })
+    fs.createReadStream(f).pipe(res)
+  })
+  await new Promise(r => server.listen(0, '127.0.0.1', r))
+  base = `http://127.0.0.1:${server.address().port}`
+})
+
+after(async () => {
+  if (browser) await browser.close()
+  if (server) await new Promise(r => server.close(r))
+})
+
+async function open(width, theme) {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height: 900 } })
+  await ctx.route(url => !url.href.startsWith(base), (r) => {
+    const u = r.request().url()
+    if (/\/contents\/drills\/questions$/.test(u)) return r.fulfill({ json: SECS.map(s => ({ type: 'file', name: s + '.md' })) })
+    const m = /\/questions\/([\w-]+)\.md$/.exec(u)
+    if (m && r.request().method() === 'GET') return r.fulfill({ body: file(m[1], 12) })
+    return r.abort()
+  })
+  const page = await ctx.newPage()
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(t => {
+    localStorage.setItem('tracker-sync-token', 'ghu_test'); localStorage.setItem('tracker-sync-login', 'cacti23'); localStorage.setItem('dsa-theme', t)
+  }, theme)
+  await page.goto(base + '/sysdesign/my-questions.html')
+  await page.waitForSelector('.topic')
+  if (process.env.DRILL_SHOTS) await page.screenshot({ path: path.join(process.env.DRILL_SHOTS, `cards-${width}-${theme}.png`) })
+  return { ctx, page, errors }
+}
+
+test('the mastery ring never overlaps the title, numbers or buttons on any topic card', async (t) => {
+  if (skipReason) return t.skip(skipReason)
+  for (const width of [390, 820, 1280]) {
+    for (const theme of ['dark', 'light']) {
+      const { ctx, page, errors } = await open(width, theme)
+      const res = await page.evaluate(() => {
+        const box = e => e.getBoundingClientRect()
+        const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
+        const bad = [], cards = [...document.querySelectorAll('.topic')]
+        cards.forEach(c => {
+          const ring = box(c.querySelector('.ring')), card = box(c)
+          if (ring.right > card.right || ring.top < card.top) bad.push(c.dataset.sec + ': ring outside card')
+          c.querySelectorAll('.t-tag, h2, .t-nums span, .t-last, .t-act button').forEach(e => { if (hit(ring, box(e))) bad.push(c.dataset.sec + ': ' + e.textContent.trim()) })
+        })
+        return { bad, n: cards.length }
+      })
+      assert.equal(res.n, SECS.length + 1, 'one card per topic plus the mixed card')
+      assert.deepEqual(res.bad, [], `overlaps at ${width}px ${theme}`)
+      assert.deepEqual(errors, [])
+      await ctx.close()
+    }
+  }
+})
+
+test('the mixed card comes first; ⏭ Skip sends the question to the back of the set ungraded', async (t) => {
+  if (skipReason) return t.skip(skipReason)
+  const { ctx, page, errors } = await open(1280, 'dark')
+  assert.equal(await page.locator('.topic').first().getAttribute('data-sec'), 'all')
+  await page.locator('.topic[data-sec="kafka"] [data-t="smart"]').click()
+  await page.waitForSelector('.s-card')
+  const first = await page.locator('.s-card .q-body').innerText()
+  assert.match(await page.locator('.s-top').innerText(), /Question 1 of 10 · Kafka · XX-Q/)
+  await page.keyboard.press('s')
+  assert.notEqual(await page.locator('.s-card .q-body').innerText(), first, 'S shows the next question')
+  assert.match(await page.locator('.s-top').innerText(), /Question 1 of 10/, 'a skip is not an answer')
+  await page.locator('[data-s="reveal"]').click()
+  assert.equal(await page.locator('.grade-row kbd').count(), 3, 'grade buttons show their 1/2/3 keys')
+  if (process.env.DRILL_SHOTS) await page.screenshot({ path: path.join(process.env.DRILL_SHOTS, 'test-answer.png') })
+  // Answer the rest: the skipped question is the last one asked.
+  for (let i = 0; i < 9; i++) {
+    if (i) await page.locator('[data-s="reveal"]').click()
+    await page.keyboard.press('1')
+  }
+  assert.equal(await page.locator('.s-card .q-body').innerText(), first)
+  assert.equal(await page.locator('[data-s="skip"]').count(), 0, 'no skip on the last question')
+  const graded = JSON.parse(await page.evaluate(() => localStorage.getItem('sd-quiz-practice-v1')))
+  assert.equal(Object.keys(graded).length, 9, 'the skipped question has no grade yet')
+  assert.deepEqual(errors, [])
+  await ctx.close()
+})
