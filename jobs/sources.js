@@ -24,6 +24,7 @@ const JOB_SOURCES = [
   { t: 1, k: 'vc', n: 'Index Ventures', f: ['ww', 'on'], w: '15k+ startup jobs.', v: 'Has a "remote jobs only" switch.', u: 'https://www.indexventures.com/startup-jobs' },
   { t: 1, k: 'vc', n: 'Nexus portfolio', f: ['in', 'on'], w: 'India + US VC. About 590 roles.', u: 'https://jobs.nexusvp.com' },
   { t: 1, k: 'vc', n: 'Blume portfolio', f: ['in', 'on'], w: 'Early-stage India VC.', u: 'https://jobs.blume.vc' },
+  { t: 1, k: 'vc', n: 'hire.run', f: ['ww', 'in', 'on'], w: '21k startups from 27 accelerators and VCs (YC, Techstars, a16z, Sequoia) with their open jobs. Has Bengaluru roles. Browse by hand: its terms ban scraping.', v: 'Reads Greenhouse, Lever, Ashby, SmartRecruiters and Workday directly. Updated daily.', u: 'https://hire.run/accelerators' },
   { t: 1, k: 'vc', n: 'Indian Startup Jobs', f: ['in', 'on'], w: 'One search over Peak XV, Accel, Lightspeed, Nexus, Blume and more.', v: 'Pulls from public VC portfolio boards.', u: 'https://indianstartups.work/' },
   { t: 1, k: 'board', n: 'HiringCafe', f: ['on', 'ww'], w: 'Free search engine, any location: set it to India.', v: 'Reads company career pages directly.', u: 'https://hiring.cafe/' },
   { t: 1, k: 'board', n: 'Remote Desi', f: ['ww', 'in'], w: 'Remote jobs open to India.', v: 'Keeps only posts naming India or worldwide. Re-checks every 72 h.', u: 'https://remotedesi.com/' },
