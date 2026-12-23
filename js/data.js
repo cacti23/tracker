@@ -68,10 +68,10 @@ function cheatsheetForDay(dayKey, plan = CHEATSHEET_PLAN) {
   return { key: plan.order[slot], day: diff % plan.daysEach + 1, of: plan.daysEach, upcoming: false }
 }
 
-// 🪜 Revision ladder: three rungs, each revised until every question on it is graded ✓ solid,
+// 🪜 Revision ladder: four rungs, each revised until every question on it is graded ✓ solid,
 // then on to the next. The core lists come first because they cover the most-asked patterns
-// in the fewest questions. Rungs 1 and 2 are the public Blind 75 and NeetCode 150 lists, by
-// LeetCode number (NeetCode 150 holds all of Blind 75); rung 3 is every question here. A list
+// in the fewest questions. Rungs 1 to 3 are the public Blind 75, NeetCode 150 and NeetCode 250
+// lists, by LeetCode number (each holds all of the one before); rung 4 is every question here. A list
 // problem the tracker doesn't have yet is in RUNG_EXTRAS, so the rung still shows the whole
 // list with a LeetCode link. Progress is read from the recall grades (dsa-revise-v1), so the
 // ladder stores nothing of its own. (Not to be confused with REVISE_LADDER below, the day gaps
@@ -102,9 +102,21 @@ const RUNG_NEETCODE_150 = [
   45, 134, 846, 1899, 763, 678, 1851,                                      // greedy, intervals
   202, 66, 50, 43, 2013, 136, 7,                                           // math, bits
 ]
+// NeetCode 250 = all of NeetCode 150 plus these 99, as listed on neetcode.io (Dec 2026). NeetCode's
+// page counts 250; one of them has no LeetCode number in the copy this was checked against, so 249 here.
+const RUNG_NEETCODE_250 = [
+  ...RUNG_NEETCODE_150,
+  1929, 14, 27, 169, 705, 706, 344, 680, 1768, 88, 26, 219, 682, 225, 232, 35, 374, 69,             // easy
+  94, 144, 145, 1863, 463, 953, 997, 1137, 860, 168, 1071, 867, 13, 67,
+  912, 75, 304, 122, 229, 560, 18, 189, 881, 209, 658, 735, 901, 71, 394, 1011, 81, 92,          // medium
+  622, 701, 450, 427, 337, 1325, 1834, 767, 1405, 1094, 77, 47, 473, 698, 2707, 752, 1462,
+  721, 399, 310, 1631, 377, 279, 343, 63, 64, 1049, 877, 1140, 918, 978, 1871, 649, 2807, 201,
+  41, 895, 410, 1095, 460, 502, 52, 140, 1489, 2392, 2709, 1406, 135, 2402,                      // hard
+]
 const RUNGS = [
   { key: 'b75',   icon: '🥉', label: 'Blind 75',     nums: RUNG_BLIND_75 },
   { key: 'nc150', icon: '🥈', label: 'NeetCode 150', nums: RUNG_NEETCODE_150 },
+  { key: 'nc250', icon: '🏅', label: 'NeetCode 250', nums: RUNG_NEETCODE_250 },
   { key: 'all',   icon: '🥇', label: 'Every question', nums: null },
 ]
 // List problems not in the tracker yet: number → [title, LeetCode slug].
@@ -128,6 +140,34 @@ const RUNG_EXTRAS = {
   43: ['Multiply Strings', 'multiply-strings'],
   2013: ['Detect Squares', 'detect-squares'],
   7: ['Reverse Integer', 'reverse-integer'],
+  1929: ['Concatenation of Array', 'concatenation-of-array'],
+  705: ['Design HashSet', 'design-hashset'],
+  225: ['Implement Stack using Queues', 'implement-stack-using-queues'],
+  1863: ['Sum of All Subset XOR Totals', 'sum-of-all-subset-xor-totals'],
+  463: ['Island Perimeter', 'island-perimeter'],
+  953: ['Verifying an Alien Dictionary', 'verifying-an-alien-dictionary'],
+  997: ['Find the Town Judge', 'find-the-town-judge'],
+  860: ['Lemonade Change', 'lemonade-change'],
+  168: ['Excel Sheet Column Title', 'excel-sheet-column-title'],
+  1071: ['Greatest Common Divisor of Strings', 'greatest-common-divisor-of-strings'],
+  867: ['Transpose Matrix', 'transpose-matrix'],
+  13: ['Roman to Integer', 'roman-to-integer'],
+  67: ['Add Binary', 'add-binary'],
+  304: ['Range Sum Query 2D - Immutable', 'range-sum-query-2d-immutable'],
+  229: ['Majority Element II', 'majority-element-ii'],
+  622: ['Design Circular Queue', 'design-circular-queue'],
+  1325: ['Delete Leaves With a Given Value', 'delete-leaves-with-a-given-value'],
+  1405: ['Longest Happy String', 'longest-happy-string'],
+  473: ['Matchsticks to Square', 'matchsticks-to-square'],
+  2707: ['Extra Characters in a String', 'extra-characters-in-a-string'],
+  343: ['Integer Break', 'integer-break'],
+  918: ['Maximum Sum Circular Subarray', 'maximum-sum-circular-subarray'],
+  978: ['Longest Turbulent Subarray', 'longest-turbulent-subarray'],
+  1871: ['Jump Game VII', 'jump-game-vii'],
+  649: ['Dota2 Senate', 'dota2-senate'],
+  2807: ['Insert Greatest Common Divisors in Linked List', 'insert-greatest-common-divisors-in-linked-list'],
+  895: ['Maximum Frequency Stack', 'maximum-frequency-stack'],
+  2709: ['Greatest Common Divisor Traversal', 'greatest-common-divisor-traversal'],
 }
 function rungByKey(key) { return RUNGS.find(r => r.key === key) || null }
 // The tracker questions on a rung, as a Set of keys ('LC_<number>'). The last rung is all of them.
