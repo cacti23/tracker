@@ -173,15 +173,17 @@ function draw() {
   $('msg-text').textContent = text
   const banner = $('walk-banner')
   banner.hidden = !s.walk
-  if (s.walk) banner.textContent = '🚶 You sat for ' + cfg.walkEvery + ' focus blocks. Walk for this break' + (cfg.standAfterWalk ? ', then stand for the next one.' : '.')
+  if (s.walk) banner.textContent = '🚶 You sat for ' + cfg.walkEvery + ' focus blocks. A good break to walk' + (cfg.standAfterWalk ? ', then stand for the next one' : '') + '. Just a reminder: the break runs like any other.'
 
   // Where we are in the cycle: done, now, still to come.
   const pos = s.mode === 'focus' ? s.round + 1 : s.round
   $('cycle').innerHTML = C.cycle(cfg).map(c => {
     if (c.kind === 'walk') {
-      // The walk is done once the block after it has begun (round === after, back in focus).
-      const cls = s.walk && s.round === c.after ? 'now' : s.round > c.after || (s.round === c.after && s.mode === 'focus') ? 'done' : ''
-      return '<span class="' + cls + '" title="Walk break">' + CYCLE_ICON.walk + '</span>'
+      // The walk is a reminder only (Adi, 2026-12-23): it rings while its break is on, but is never
+      // ticked, since the timer can't know whether you walked. It used to get a ✓ as soon as the next
+      // focus block began, which read as the timer marking a walk you hadn't taken.
+      const cls = s.walk && s.round === c.after ? 'now' : ''
+      return '<span class="' + cls + '" title="Walk reminder">' + CYCLE_ICON.walk + '</span>'
     }
     const cls = c.n < pos || (c.n === pos && s.mode !== 'focus') ? 'done' : c.n === pos ? 'now' : ''
     return '<span class="' + cls + '" title="Focus block ' + c.n + (c.kind === 'stand' ? ', standing' : ', sitting') + '">' + CYCLE_ICON[c.kind] + '</span>'

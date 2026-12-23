@@ -138,11 +138,14 @@ test('a skipped pomodoro logs the whole minutes it ran; one never started logs n
   assert.equal(C.advance(C.state(), set, now, false).rows.length, 0)
 })
 
-test('walk breaks log whether you walked or skipped it', () => {
+test('a walk break is a reminder only: it writes nothing to the log, finished or skipped', () => {
   const set = C.settings(), now = Date.now()
   const walk = C.state({ mode: 'short', walk: true, round: 3 })
-  assert.equal(C.advance(C.start(walk, set, now), set, now + 5 * MIN, true).rows[0].done, true)
-  assert.equal(C.advance(walk, set, now, false).rows[0].done, false)
+  const done = C.advance(C.start(walk, set, now), set, now + 5 * MIN, true)
+  assert.deepEqual(plain(done.rows), [])
+  assert.deepEqual(plain(C.advance(walk, set, now, false).rows), [])
+  assert.deepEqual([done.state.mode, done.state.status], ['focus', 'idle'], 'the timer ends the break like any other, nothing starts by itself')
+  // Walk rows saved before this still read as they did.
   const day = C.day([{ type: 'focus', d: 'x', min: 25, stand: true, done: true }, { type: 'walk', d: 'x', done: true }, { type: 'focus', d: 'y', min: 25, done: true }], 'x')
   assert.deepEqual(plain(day), { focusMin: 25, sessions: 1, standMin: 25, walks: 1, walksSkipped: 0 })
 })
@@ -324,9 +327,10 @@ test('a count saved past the cycle folds back into one cycle', () => {
   assert.equal(C.state({ mode: 'focus', round: 2 }, set).round, 2)
 })
 
-test('the walk icon counts as done once the standing block after it has begun', () => {
+test('the walk icon is a reminder: it rings during its break and is never ticked', () => {
   const js = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
-  assert.match(js, /s\.round === c\.after && s\.mode === 'focus'\) \? 'done'/)
+  assert.match(js, /const cls = s\.walk && s\.round === c\.after \? 'now' : ''\n/)
+  assert.doesNotMatch(js, /s\.round === c\.after && s\.mode === 'focus'\) \? 'done'/)
 })
 
 test('a new day starts a fresh cycle, unless a block is still running', () => {
