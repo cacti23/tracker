@@ -36,7 +36,8 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 2. **Level** (`levelFit`): Staff, Principal, Distinguished, Fellow, Architect, Head of, VP, new grad, graduate, apprentice, trainee are dropped. Senior, Lead, MTS and plain titles stay.
 3. **Location** (`readLocation` in `jobs/tools.js`, about 40 Indian cities and states): India + remote → `in`; India place → `on`; another country/region named → dropped. Lever's country code `IN` and Ashby's address country India count as India too (only India is added, so a worldwide lead never turns country-locked). A title ending in " - City, Country" counts as the place (`placeInTitle`: one Speechify role per city, all "Remote"). A worldwide lead (`ww`) must name **no place at all**, only global words (Remote, Global, Worldwide, Anywhere, APAC) — `globalOnly`.
 4. **Rank + cap**: India remote, then India office, then worldwide; newest first inside each; 1,000 max with up to 100 slots kept for worldwide leads (500 until 2026-12-17, when it cut 126 India roles).
-5. A transient ATS failure (timeout, 429, 5xx) keeps that company's last-known jobs for one cycle, marked ⚠.
+5. **🚀 Y Combinator** (since 2026-12-23): besides the watchlist, each run reads YC's public job pages (India list, India and remote engineering lists, then up to 40 company pages from them; `fetchYC`). Only roles posted in the last 60 days are kept (`MAX_AGE_DAYS`), each under its own company, as "Acme (YC W24)". YC writes India as `IN`, and in "India / Remote (US)" the US remote part is dropped (`ycLocation`). Work at a Startup needs a login and is never read. a16z, Peak XV and Lightspeed (Consider boards: their terms rule out a second public board) and Accel (Getro API: robots.txt disallows bots) stay links on the Job sites page.
+6. A transient ATS failure (timeout, 429, 5xx) keeps that company's last-known jobs for one cycle, marked ⚠.
 
 ### Schedules (GitHub free tier)
 
@@ -69,6 +70,7 @@ Side pages (reference, not part of the daily loop): `jobs/jobs.html` (job sites 
 | India given only in Lever's `country` or Ashby's address was read as a bare "Remote" | ✅ fixed 2026-12-17 |
 | Cities like Coimbatore, Indore, Chandigarh, Trivandrum and state-only places ("Remote - Karnataka") were not read as India | ✅ fixed 2026-12-17 |
 | No weekly outcome number (saved / applied / replies) | candidate: a small counter on Today from `jobs-applications-v1` |
+| Startup boards (YC, a16z, Indian VCs) were links only | 🟡 2026-12-23: YC read into the feed (last 60 days). a16z, Peak XV, Lightspeed (Consider terms) and Accel (Getro robots.txt) left out; Blume and Nexus boards didn't answer |
 | 9 jobs pages; the daily loop uses 3 (Today, Feed, Applications) | candidate: fold side pages behind one "Reference" link |
 
 SmartRecruiters note: its API answers HTTP 200 even for a company that doesn't exist, with zero postings, so the verify step only adds a board when it shows an India target role. Run verify for one system with the `ats` input (for example `smartrecruiters`).
