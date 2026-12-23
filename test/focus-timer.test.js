@@ -435,3 +435,25 @@ test('the lost 7 Dec block is added once, to the 7 Dec task', () => {
   assert.equal(full.tasks[0].act, 4, 'the task is not counted again')
   assert.match(fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8'), /id: 'fix-7dec-2'/)
 })
+
+test('the end-of-block pop-up closes itself after a minute (Adi, 2026-12-23)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
+  const fn = src.match(/const NOTIFY_CLOSE_MS = \d+\nfunction notify\([\s\S]*?\n\}/)
+  assert.ok(fn, 'notify() is where the pop-up is made')
+  const made = [], timers = []
+  class FakeNotification {
+    constructor(title, opts) { this.title = title; this.opts = opts; this.closed = false; made.push(this) }
+    close() { this.closed = true }
+  }
+  FakeNotification.permission = 'granted'
+  const sb = { window: {}, Notification: FakeNotification, set: () => ({ notify: true }), setTimeout: (f, ms) => timers.push({ f, ms }) }
+  sb.window.Notification = FakeNotification
+  vm.createContext(sb)
+  vm.runInContext(fn[0] + '\nnotify("☕ Short break", "Look away from the screen.")', sb)
+  assert.equal(made.length, 1, 'the pop-up still shows')
+  assert.equal(timers.length, 1)
+  assert.equal(timers[0].ms, 60000, 'it closes after one minute')
+  assert.equal(made[0].closed, false, 'it stays until the minute is up')
+  timers[0].f()
+  assert.equal(made[0].closed, true, 'then it closes by itself')
+})
