@@ -661,14 +661,17 @@ function _renderLadder() {
       '<button type="button" class="dash-btn' + (isHere ? ' dash-btn-primary' : '') + ' ladder-go" data-click="_dashPracticeRung" data-args="' + Actions.attrArgs([r.key]) + '">Practice</button>' +
     '</li>'
   }).join('')
-  const extras = RUNGS.flatMap(r => rungExtras(r.key))
+  // Grouped by the rung that first adds them, so each list's gaps read on their own.
   const seen = new Set()
-  const links = extras.filter(x => !seen.has(x.num) && seen.add(x.num))
-    .map(x => '<a href="' + escHtml(x.link) + '" target="_blank" rel="noopener noreferrer">' + x.num + '. ' + escHtml(x.title) + '</a>').join(', ')
+  const groups = RUNGS.map(r => {
+    const fresh = rungExtras(r.key).filter(x => !seen.has(x.num) && seen.add(x.num))
+    return fresh.length ? '<p><strong>' + r.icon + ' ' + escHtml(r.label) + ':</strong> ' + fresh.map(x =>
+      '<a href="' + escHtml(x.link) + '" target="_blank" rel="noopener noreferrer">' + x.num + '. ' + escHtml(x.title) + '</a>').join(', ') + '</p>' : ''
+  }).join('')
   el.innerHTML = '<section class="dash-sheet dash-ladder mt-4" aria-label="Revision ladder">' +
     '<div class="dash-topics-head mt-0"><h2>🪜 Revision ladder</h2><span>Get every question on a rung to ✓ solid, then climb to the next.</span></div>' +
     '<ol class="ladder-rungs">' + rows + '</ol>' +
-    (links ? '<details class="dash-hint ladder-extras mb-0"><summary>' + seen.size + ' list problems aren\'t in the tracker yet</summary><p>Practice these on LeetCode: ' + links + '.</p></details>' : '') +
+    (groups ? '<details class="dash-hint ladder-extras mb-0"><summary>' + seen.size + ' list problems aren\'t in the tracker yet</summary><p>Practice these on LeetCode:</p>' + groups + '</details>' : '') +
   '</section>'
 }
 

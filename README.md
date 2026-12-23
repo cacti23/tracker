@@ -12,7 +12,7 @@ No account, no server, no tracking. Your progress stays in your browser. Sign in
 
 | | |
 |---|---|
-| 🧩 **DSA** | 610 hand-picked problems in 16 topics, each grouped by the pattern that solves it. Mark a problem solved, then grade how well you remembered it (✓ solid, ~ shaky, ✗ forgot) and it comes back on the day it is due. 🪜 Revision ladder: get Blind 75 solid, then NeetCode 150, then everything. Dashboard, question of the day, 🕘 Recently solved, notes, pins and search. |
+| 🧩 **DSA** | 610 hand-picked problems in 16 topics, each grouped by the pattern that solves it. Mark a problem solved, then grade how well you remembered it (✓ solid, ~ shaky, ✗ forgot) and it comes back on the day it is due. 🪜 Revision ladder: get Blind 75 solid, then NeetCode 150, then NeetCode 250, then everything. Dashboard, question of the day, 🕘 Recently solved, notes, pins and search. |
 | 🏛️ **System Design** | Lesson notes with diagrams and step-by-step animations, an AWS map, a glossary and practice questions. Inspired by [Hello Interview's](https://www.hellointerview.com/learn/system-design/in-a-hurry/introduction) system design lessons. |
 | 💼 **Interview experiences** | Real Google L3/L4 interview experiences, matched to LeetCode and rebuilt in code. More companies to come. |
 | 🧰 **Study tools** | DSA Thoughts, JS built-ins, DSA visuals, Paper Club, production postmortems and a list of the best study sites. |

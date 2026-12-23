@@ -1,5 +1,5 @@
 'use strict'
-// 🪜 Revision ladder: Blind 75 → NeetCode 150 → every question. The lists, the progress read from
+// 🪜 Revision ladder: Blind 75 → NeetCode 150 → NeetCode 250 → every question. The lists, the progress read from
 // the recall grades, and the dashboard sets drawn from one rung.
 process.env.TZ = 'Asia/Kolkata'
 
@@ -25,20 +25,25 @@ test('the lists: 75 and 150 distinct problems, and NeetCode 150 holds all of Bli
   assert.equal(new Set(nc).size, 150)
   assert.equal(nc.length, 150, 'no number twice')
   b75.forEach(n => assert.ok(nc.includes(n), n + ' is on Blind 75 but not NeetCode 150'))
+  const nc250 = ev(`RUNG_NEETCODE_250`)
+  assert.equal(nc250.length, 249, 'NeetCode 250 has 249 LeetCode problems (see the note in data.js)')
+  assert.equal(new Set(nc250).size, 249, 'no number twice')
+  nc.forEach(n => assert.ok(nc250.includes(n), n + ' is on NeetCode 150 but not NeetCode 250'))
 })
 
 test('every list problem is either a tracker question or a LeetCode link, never both', () => {
   const { ev } = app()
   const inTracker = new Set(ev(`[...rungKeys('all')]`))
   const extras = ev(`RUNG_EXTRAS`)
-  ev(`RUNG_NEETCODE_150`).forEach(n => {
+  ev(`RUNG_NEETCODE_250`).forEach(n => {
     const here = inTracker.has('LC_' + n)
     assert.ok(here !== !!extras[n], n + (here ? ' is in the tracker and also in RUNG_EXTRAS' : ' is missing from both'))
   })
-  Object.keys(extras).forEach(n => assert.ok(ev(`RUNG_NEETCODE_150`).includes(Number(n)), n + ' in RUNG_EXTRAS is on no list'))
+  Object.keys(extras).forEach(n => assert.ok(ev(`RUNG_NEETCODE_250`).includes(Number(n)), n + ' in RUNG_EXTRAS is on no list'))
   assert.equal(ev(`rungKeys('b75').size`) + ev(`rungExtras('b75').length`), 75)
   assert.equal(ev(`rungKeys('nc150').size`) + ev(`rungExtras('nc150').length`), 150)
-  ev(`rungExtras('nc150')`).forEach(x => assert.match(x.link, /^https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/$/))
+  assert.equal(ev(`rungKeys('nc250').size`) + ev(`rungExtras('nc250').length`), 249)
+  ev(`rungExtras('nc250')`).forEach(x => assert.match(x.link, /^https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/$/))
 })
 
 test('progress comes from the grades: ✓ solid, ~/✗ (or queued to re-code) weak, never graded todo', () => {
