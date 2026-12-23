@@ -77,6 +77,7 @@ const EMBEDS = {
   sites:      { view: 'view-page',    frame: 'page-frame',    title: '🔖 Study Sites',  src: 'dsa/study-sites.html' },
   privacy:    { view: 'view-page',    frame: 'page-frame',    title: '🔒 Privacy & data', src: 'dsa/privacy.html' },
   postmortems: { view: 'view-page',  frame: 'page-frame',    title: '🔥 Postmortems', src: 'papers/postmortems.html' },
+  cheatsheets: { view: 'view-page',  frame: 'page-frame',    title: '🖼 Cheat sheets', src: 'sysdesign/cheat-sheets.html', hub: 'sd' },
   // Owner only: the page reads the questions from the private repo cacti23/sd-quiz-private.
   myquestions: { view: 'view-page',  frame: 'page-frame',    title: '💯 Drill',        src: 'sysdesign/my-questions.html' },
   howto:      { view: 'view-page',    frame: 'page-frame',    title: '📖 How to use Interview Prep Hub', src: 'dsa/how-to-use.html' },
