@@ -136,8 +136,7 @@ test('the dashboard draws the ladder with the current rung marked, and Practice 
   assert.match(html, /Blind 75[^<]*<span class="ladder-here">you are here/)
   assert.match(html, /list problems aren't in the tracker yet/)
   assert.match(html, /Set Matrix Zeroes<\/a> <span class="ladder-standin">🔁 448\. Find All Numbers Disappeared/, 'a replaced problem names its stand-in')
-  const unmatched = ctx.ev(`rungExtras('b75').filter(x => !x.standIn).length`)
-  assert.match(html, new RegExp('Blind 75[\\s\\S]*?\\+' + unmatched + ' on LeetCode'), 'the rung counts only the links with no stand-in')
+  assert.doesNotMatch(html, /on LeetCode<\/span>/, 'every list problem is in the tracker or has a stand-in, so no rung counts links')
   ctx.ev(`_dashPracticeRung('b75')`)
   assert.equal(ctx.ev(`_qpRung`), 'b75')
   assert.ok(ctx.ev(`_qpResults.length`) > 0)
@@ -149,4 +148,40 @@ test('the dashboard draws the ladder with the current rung marked, and Practice 
   assert.match(rows, /class="ladder-standin[^"]*" title="Stand-in for 73\. Set Matrix Zeroes/)
   ctx.ev(`_dashPracticeRung('all')`)
   assert.ok(ctx.ev(`_qpResults.length`) > 0, 'the last rung picks every topic, so it can generate')
+})
+
+test('every rung can be finished here: each list problem is a tracker question or has a 🔁 stand-in', () => {
+  const { ev } = app()
+  assert.equal(ev(`rungKeys('b75').size`), 75)
+  assert.equal(ev(`rungKeys('nc150').size`), 150)
+  assert.equal(ev(`rungKeys('nc250').size`), 249)
+  assert.deepEqual(ev(`rungExtras('nc250').filter(x => !x.standIn)`), [])
+  // The problems that had no close match are real questions now, each in one pattern of its topic.
+  ;[54, 48, 271, 134, 7, 2013, 304, 1071].forEach(n => {
+    const where = ev(`Object.entries(TOPIC_MODULES).filter(([t, m]) => m.questions['LC_${n}']).map(([t, m]) => m.patterns.filter(p => p.questionIds.includes('LC_${n}')).length)`)
+    assert.deepEqual(where, [1], 'LC_' + n + ' is in one topic and one pattern')
+  })
+})
+
+test('📋 the sidebar lists Blind 75, NeetCode 150 and NeetCode 250 with Solved counts', () => {
+  const ctx = app({ 'dsa-progress-v1': JSON.stringify({ LC_1: { status: 'Solved' }, LC_448: { status: 'Solved' } }) })
+  ctx.ev(`_buildListNav()`)
+  const html = ctx.getElement('nav-lists').innerHTML
+  ;['b75', 'nc150', 'nc250'].forEach(k => assert.match(html, new RegExp('id="nav-list-' + k + '"')))
+  assert.doesNotMatch(html, /nav-list-all/, 'the last rung is every question, which the topics already cover')
+  assert.deepEqual(ctx.ev(`_listNavCounts('b75')`), { solved: 2, total: 75 }, 'LC_448 counts as the stand-in for Set Matrix Zeroes')
+  assert.match(html, /id="nav-badge-list-b75"[^>]*>2\/75</)
+})
+
+test('📋 a list page shows every problem grouped by topic, with stand-ins naming the original', () => {
+  const ctx = app(revise({ LC_1: solid, LC_121: shaky }))
+  ctx.ev(`loadList('b75')`)
+  const html = ctx.getElement('view-list').innerHTML
+  assert.equal((html.match(/class="ps-q-row recent-row"/g) || []).length, 75)
+  assert.match(html, /75 problems · <span class="rg-solid">✓ 1<\/span> · 1 ~\/✗ to fix · 73 not graded yet/)
+  assert.match(html, /Find All Numbers Disappeared in an Array<\/span><a href="https:\/\/leetcode\.com\/problems\/set-matrix-zeroes\/"[^>]*>🔁 73\. Set Matrix Zeroes<\/a>/)
+  assert.match(html, /Spiral Matrix/, 'a problem added for the list is there as itself')
+  assert.equal(ctx.ev(`localStorage.getItem(CURRENT_VIEW_KEY)`), 'list:b75')
+  ctx.ev(`loadList('gone')`)
+  assert.equal(ctx.ev(`localStorage.getItem(CURRENT_VIEW_KEY)`), 'dashboard', 'an unknown list falls back to the dashboard')
 })

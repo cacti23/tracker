@@ -21,6 +21,7 @@ function _saveCurrentView(v) {
 function _openView(saved, fallback = loadDashboard) {
   if (saved === 'google') loadGoogle()
   else if (saved === 'recent') loadRecent()
+  else if (saved && saved.startsWith('list:') && rungByKey(saved.slice(5))) loadList(saved.slice(5))
   else if (saved && Object.prototype.hasOwnProperty.call(EMBEDS, saved)) loadEmbed(saved)
   else if (saved && saved !== 'dashboard' && TOPICS.some(t => t.key === saved)) loadTopic(saved)
   else fallback()
@@ -512,6 +513,55 @@ function loadRecent() {
       '</div>'
   }
   view.innerHTML = html + '</div>'
+}
+
+// 📋 A public list (Blind 75, NeetCode 150, NeetCode 250) as its own page: every problem on it, grouped
+// by tracker topic, with your latest grade. A 🔁 stand-in shows in its list problem's place and names
+// it, with a link to the original on LeetCode. A row opens the question in its topic.
+function loadList(key) {
+  const rung = rungByKey(key)
+  if (!rung || !rung.nums) return loadDashboard()
+  setHubMode('dsa')
+  showView('view-list')
+  psTimer.stop()
+  qpTimer.stop()
+  document.getElementById('page-title').textContent = rung.icon + ' ' + rung.label
+  document.getElementById('header-tabs').innerHTML = ''
+  setActiveNav('list-' + key)
+  currentTopicKey = null
+  _saveCurrentView('list:' + key)
+  const originals = {}
+  rungExtras(key).forEach(x => { if (x.standIn) originals[x.standIn] = x })
+  const byTopic = new Map(TOPICS.map(t => [t.key, []]))
+  rungKeys(key).forEach(k => {
+    const t = TOPICS.find(t => TOPIC_MODULES[t.key] && TOPIC_MODULES[t.key].questions[k])
+    if (t) byTopic.get(t.key).push(k)
+  })
+  const p = rungProgress(key)
+  let html = '<p class="recent-sum">' + p.total + ' problems · <span class="rg-solid">✓ ' + p.solid + '</span> · ' + p.weak + ' ~/✗ to fix · ' + p.todo + ' not graded yet</p>'
+  let n = 0
+  TOPICS.forEach(t => {
+    const keys = byTopic.get(t.key)
+    if (!keys.length) return
+    const mod = TOPIC_MODULES[t.key]
+    html += '<h3 class="recent-day">' + escHtml(t.icon + ' ' + t.label) + ' · ' + keys.length + '</h3><div class="recent-list">'
+    keys.sort((a, b) => (mod.questions[a].leetcode || 0) - (mod.questions[b].leetcode || 0)).forEach(k => {
+      const q = mod.questions[k]
+      const r = getRevise(k)
+      const badge = r ? RECENT_GRADE_BADGE[r.grade] || ['rg-none', ''] : ['rg-none', '·']
+      const orig = originals[k]
+      html += '<div class="ps-q-row recent-row" data-click="goToQuestion" data-args="' + Actions.attrArgs([t.key, k]) + '" title="Open in ' + escHtml(t.label) + '">' +
+        '<span class="ps-q-num">' + (++n) + '</span>' +
+        '<span class="revise-grade-badge ' + badge[0] + '">' + badge[1] + '</span>' +
+        '<span class="ps-q-title">' + escHtml(q.title) + '</span>' +
+        (orig ? '<a href="' + escHtml(orig.link) + '" target="_blank" rel="noopener noreferrer" class="ladder-standin flex-shrink-0" title="Stand-in for ' + escHtml(orig.num + '. ' + orig.title) + ', which isn\'t in the tracker: open the original on LeetCode" data-click="stop" data-stop>🔁 ' + orig.num + '. ' + escHtml(orig.title) + '</a>' : '') +
+        _diffBadge(q) +
+        _lcLink(q) +
+        '</div>'
+    })
+    html += '</div>'
+  })
+  document.getElementById('view-list').innerHTML = html
 }
 
 function loadDashboard() {

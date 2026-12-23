@@ -22,7 +22,38 @@ function _navBadgeCls(solved, total) {
 }
 
 // ─── BUILD NAV ────────────────────────────────────────────────────────────────
+// 📋 Lists (Blind 75, NeetCode 150, NeetCode 250): one entry per ladder rung that is a public list.
+// The badge counts Solved like a topic's does, with a 🔁 stand-in counted in its list problem's place.
+function _listNavCounts(rungKey) {
+  const keys = [...rungKeys(rungKey)]
+  return { solved: keys.filter(k => getStatus(k) === 'Solved').length, total: keys.length }
+}
+function _refreshListBadges() {
+  RUNGS.filter(r => r.nums).forEach(r => {
+    const el = document.getElementById('nav-badge-list-' + r.key)
+    if (!el) return
+    const c = _listNavCounts(r.key)
+    el.textContent = c.solved + '/' + c.total
+    el.className = 'badge rounded-pill text-xxs ' + _navBadgeCls(c.solved, c.total)
+  })
+}
+function _buildListNav() {
+  const el = document.getElementById('nav-lists')
+  if (!el) return
+  el.innerHTML = RUNGS.filter(r => r.nums).map(r => {
+    const c = _listNavCounts(r.key)
+    return `
+      <button type="button" id="nav-list-${r.key}" data-click="loadList" data-args="${Actions.attrArgs([r.key])}" class="nav-link" title="${escHtml(r.label)}: every problem on the list, grouped by topic">
+        <span class="nav-topic-icon" aria-hidden="true">${r.icon}</span>
+        <span class="nav-topic-label">${escHtml(r.label)}</span>
+        <span id="nav-badge-list-${r.key}" class="badge ${_navBadgeCls(c.solved, c.total)} rounded-pill text-xxs">${c.solved}/${c.total}</span>
+      </button>
+    `
+  }).join('')
+}
+
 function buildNav() {
+  _buildListNav()
   const container = document.getElementById('nav-topics')
   container.innerHTML = TOPICS.map(t => {
     const mod = TOPIC_MODULES[t.key]
