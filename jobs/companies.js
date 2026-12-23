@@ -120,6 +120,15 @@ const JOB_COMPANIES = [
     if (meta) meta.textContent = 'Curated companies shown; automated watchlist could not be loaded.'
   })
   render()
+  // 🚀 Adi, 2026-12-23: startup job boards in their own section, apart from employers. Drawn from the
+  // "Funded startups" sources in sources.js so the Job sites page and this list never drift apart.
+  const boardBox = document.getElementById('startup-board-list')
+  if (boardBox && typeof JOB_SOURCES !== 'undefined') boardBox.innerHTML = JOB_SOURCES.filter(s => s.k === 'vc').map(s =>
+    '<a class="src" href="' + esc(s.u) + '" target="_blank" rel="noopener noreferrer"><h3>' + esc(s.n) + ' ↗</h3><p>' + esc(s.w) + '</p>' +
+    (s.v ? '<p class="vf">✅ ' + esc(s.v) + '</p>' : '') +
+    '<div class="tags">' + s.f.map(x => '<span class="tag">' + esc(JOB_WHERE[x]) + '</span>').join('') +
+    (s.paid ? '<span class="tag paid">💳 ' + esc(s.paid) + '</span>' : '') + '</div></a>'
+  ).join('')
   const fundingBox = document.getElementById('funding-leads')
   const fundingHealth = document.getElementById('funding-source-health')
   if (fundingBox) fetch('funding-leads.json', { cache: 'no-store' }).then(r => {
