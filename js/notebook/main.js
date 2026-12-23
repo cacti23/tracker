@@ -105,7 +105,7 @@ Actions.register({
   _psToggleRevisePattern, _qpAdjCount, _qpClear, _qpGenerate, _qpReviseGrade, _qpSelectAll,
   _qpSetRung, _qpToggleRevised, _qpToggleTopic, _queueNoteSave,
   _saveNoteEditorHeight, _toggleNoteEditorExpand, cancelAddSubmission, cancelNoteEditor, cycleQuestionStatus, editTopicNote,
-  goToQuestion, gradeRevise, handleGlobalSearch, loadDashboard, loadEmbed, loadGoogle, loadRecent,
+  goToQuestion, gradeRevise, handleGlobalSearch, loadDashboard, loadEmbed, loadGoogle, loadList, loadRecent,
   loadTopic, onAnimBtnClick, onPinBtnClick, onSubBtnClick, printTopicNote, removeAnimation,
   removeSubmission, removeTopicNote, saveAnimationFromMenu, saveNoteFromTextarea, saveSubmissionFromInput, saveSubmissionFromMenu,
   saveTopicNoteFromEditor, scrollToTop, setCompanyFilter, setFreqFilter, setQFilter, showAddSubmission,

@@ -281,6 +281,7 @@ function setQuestionStatus(lcKey, status, btnEl) {
     navBadge.textContent = solved + '/' + qKeys.length
     navBadge.className = 'badge rounded-pill text-xxs ' + _navBadgeCls(solved, qKeys.length)
   })
+  _refreshListBadges()
   // If filtered view is active, re-render filtered list to reflect new status
   if (currentQFilter !== 'all' && mod) _renderFilteredQuestions(mod)
 }
