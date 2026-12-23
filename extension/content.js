@@ -21,4 +21,17 @@
   var timer = setInterval(check, 1000)
   window.addEventListener('storage', function (e) { if (e.key === BlockerRules.STATE_KEY) check() })
   check()
+
+  // 🩺 Adi saw "ERR_FILE_NOT_FOUND" instead of the 🍅 page twice (2026-12-22, 2026-12-23). An unpacked
+  // extension runs from its folder on disk, but Chrome keeps the extension and its block rule in its own
+  // profile. So when that folder is deleted, moved or renamed, Chrome still sends listed sites to
+  // blocked.html, and the file isn't there. Nothing in the extension can fix that, so check here that the
+  // 🍅 page can still be read and mark the tracker page; apps/focus.js shows a warning with the fix.
+  function checkFiles() {
+    if (!chrome.runtime || !chrome.runtime.id) return // the extension was reloaded or removed: not ours to judge
+    fetch(chrome.runtime.getURL('blocked.html')).then(function (r) { mark(r.ok) }, function () { mark(false) })
+  }
+  function mark(ok) { document.documentElement.setAttribute('data-site-blocker', ok ? 'ok' : 'missing') }
+  setInterval(checkFiles, 60000) // the folder can go while the tab stays open
+  checkFiles()
 })()

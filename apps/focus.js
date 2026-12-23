@@ -415,6 +415,12 @@ $('blocker-show').addEventListener('change', e => showBlocker(e.target.checked))
 $('btn-blocker-setup').addEventListener('click', () => $('blocker-dialog').showModal())
 $('btn-blocker-steps').addEventListener('click', () => { $('settings').close(); $('blocker-dialog').showModal() })
 drawBlocker()
+// 🩺 The extension's content script marks this page data-site-blocker="missing" when Chrome can no longer
+// read its 🍅 page (its folder was deleted or moved). Chrome keeps blocking anyway, so say it here.
+function drawBlockerHealth() { $('blocker-broken').hidden = document.documentElement.dataset.siteBlocker !== 'missing' }
+new MutationObserver(drawBlockerHealth).observe(document.documentElement, { attributes: true, attributeFilter: ['data-site-blocker'] })
+$('btn-blocker-fix').addEventListener('click', () => $('blocker-dialog').showModal())
+drawBlockerHealth()
 $('btn-test-sound').addEventListener('click', () => { alarm(1); askNotify(); notify('🔔 Test', 'Pop-ups work.') })
 // The hub's corner panel opens settings through the URL hash.
 if (location.hash === '#settings') { fillSettings(); $('settings').showModal() }

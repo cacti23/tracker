@@ -4,9 +4,9 @@ A small Chrome extension. While a **focus block** runs on the Interview Prep Hub
 
 ## Install (unpacked)
 
-1. On the tracker's 🍅 Focus timer page, open **🔒 Block distracting sites** and click **⬇ Download extension**, then unzip it. (Or use this `extension` folder from the repo.)
+1. On the tracker's 🍅 Focus timer page, open **🔒 Block distracting sites** and click **⬇ Download extension**, then unzip it and move the `pomodoro-site-blocker` folder somewhere it stays, like `~/Extensions` (not Downloads). (Or use this `extension` folder from the repo.)
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
-3. Click **Load unpacked** and pick the unzipped `pomodoro-site-blocker` folder.
+3. Click **Load unpacked** and pick that folder.
 4. Pin it from the 🧩 menu, click it and add sites with their tier (`youtube.com` in 🎯 Focus mode, `x.com` in 🚫 Full block, …). Reload any open tracker tab once.
 
 ## How it works
@@ -21,6 +21,15 @@ A small Chrome extension. While a **focus block** runs on the Interview Prep Hub
 
 Permissions: block rules, storage, alarms, and access to all sites. Chrome needs site access to send a listed site to the 🍅 page and to move tabs that were already open. The code reads nothing from any page except the tracker's timer.
 
-To update: download the new zip, replace the old folder with it, then click ↻ on the extension in `chrome://extensions`.
+To update: download the new zip, unzip it and copy its files into the same folder (replace the old ones), then click ↻ on the extension in `chrome://extensions`. Keep the folder's name and place.
+
+## Why blocked sites can show "ERR_FILE_NOT_FOUND"
+
+An unpacked extension runs straight from its folder, but Chrome keeps the extension and its block rule in its own profile. If the folder is deleted, moved or renamed (Downloads gets cleaned out, or an update leaves `pomodoro-site-blocker 2` and the original is deleted), Chrome goes on sending listed sites to `blocked.html`, and the file isn't there any more.
+
+What guards against it:
+- The manifest has a fixed `key`, so the extension's ID is `kpdbnjcpiaboehdippggcllkogkkfohg` wherever the folder lives, instead of a new ID for each folder path. Chrome can't hold two extensions with one ID, so an old copy can't sit beside a new one with its rule still on.
+- `content.js` checks once a minute on the tracker that `blocked.html` can still be read. If not, the focus page shows a red "Site blocker's folder is gone" bar with the fix.
+- `test/site-blocker-extension.test.js` deletes the folder from a running Chromium and checks both: the "file not found" page, and the red bar.
 
 After you change a file here, run `node scripts/build-extension-icons.js` (if the drawing changed) and `node scripts/build-extension-zip.js` so the download matches, click ↻ on the extension in `chrome://extensions` and reload the tracker tab.

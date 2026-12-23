@@ -82,6 +82,51 @@ test('a listed site opens the 🍅 page during a focus block, open tabs move too
   }
 })
 
+// Adi (2026-12-22 and again 2026-12-23): a blocked site showed Chrome's "ERR_FILE_NOT_FOUND" page instead
+// of the 🍅 page. The cause: the unpacked folder Chrome runs the extension from was gone, while Chrome kept
+// the extension and its block rule. This test makes that happen, then checks the tracker says so.
+test('when the extension folder is deleted, listed sites hit "file not found" and the focus page warns', { skip: SKIP, timeout: 90000 }, async () => {
+  const { chromium } = require('playwright')
+  const { server, base } = await startServer()
+  const port = new URL(base).port
+  const ext = extensionCopy(), profile = fs.mkdtempSync(path.join(os.tmpdir(), 'site-blocker-profile-'))
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: 'chromium', headless: true,
+    args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext, '--host-resolver-rules=MAP blocked.test 127.0.0.1'],
+  })
+  try {
+    const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
+    // The manifest's key pins the ID, so it is the same whatever folder the extension is loaded from.
+    assert.equal(new URL(sw.url()).host, 'kpdbnjcpiaboehdippggcllkogkkfohg')
+    await sw.evaluate(() => chrome.storage.local.set({ sites: ['blocked.test'] }))
+    const timer = await context.newPage()
+    const errors = []
+    timer.on('pageerror', e => errors.push(e.message))
+    await timer.goto(base + '/apps/focus.html')
+    await until(() => timer.evaluate(() => document.documentElement.dataset.siteBlocker === 'ok'), 'the health check to pass')
+    assert.ok(await timer.locator('#blocker-broken').isHidden(), 'no warning while the folder is there')
+    await timer.click('#btn-start')
+    await until(async () => (await sw.evaluate(() => chrome.declarativeNetRequest.getDynamicRules())).length === 1, 'the block rule')
+
+    // The folder goes (Downloads cleaned out, or replaced by "pomodoro-site-blocker 2").
+    fs.rmSync(ext, { recursive: true, force: true })
+    const visit = await context.newPage()
+    const failed = await visit.goto('http://blocked.test:' + port + '/index.html').then(() => '', e => e.message)
+    assert.match(failed, /ERR_FILE_NOT_FOUND/, 'Chrome still redirects to the 🍅 page, which is gone')
+
+    // Reloading the tracker runs the check again: the red bar shows, and Fix it opens the setup steps.
+    await timer.reload()
+    await until(() => timer.locator('#blocker-broken').isVisible(), 'the warning')
+    await timer.click('#btn-blocker-fix')
+    assert.ok(await timer.locator('#blocker-dialog').isVisible())
+    assert.match(await timer.textContent('#blocker-dialog'), /Not Downloads/)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close(); server.close()
+    fs.rmSync(ext, { recursive: true, force: true }); fs.rmSync(profile, { recursive: true, force: true })
+  }
+})
+
 // Adi (2026-12-21): during a focus block YouTube should keep only search, search results and the video,
 // and say that focus mode is on. Checked on a page built from YouTube's own element names.
 test('YouTube focus mode keeps search, results, the video and playlists, hides the rest, and shows the label', { skip: SKIP, timeout: 90000 }, async () => {

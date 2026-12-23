@@ -238,6 +238,24 @@ test('the manifest is MV3, its content script runs on the live tracker only, and
   for (const page of ['popup.html', 'blocked.html']) assert.doesNotMatch(read('extension/' + page), /<script>(?!<)/, page)
 })
 
+// Adi (2026-12-23): without a key, Chrome makes the ID from the folder's path, so a new folder became a new
+// extension and an old copy could stay behind with its block rule on. The key keeps one ID everywhere.
+test('the manifest key pins the extension ID, the content script checks its folder, and the focus page warns', () => {
+  const m = JSON.parse(read('extension/manifest.json'))
+  const hex = require('crypto').createHash('sha256').update(Buffer.from(m.key, 'base64')).digest('hex').slice(0, 32)
+  const id = [...hex].map(c => String.fromCharCode(97 + parseInt(c, 16))).join('')
+  assert.equal(id, 'kpdbnjcpiaboehdippggcllkogkkfohg')
+  assert.match(read('extension/README.md'), new RegExp(id))
+  const content = read('extension/content.js')
+  assert.match(content, /fetch\(chrome\.runtime\.getURL\('blocked\.html'\)\)/)
+  assert.match(content, /data-site-blocker/)
+  const html = read('apps/focus.html')
+  assert.match(html, /id="blocker-broken"[^>]*hidden/)
+  assert.match(html, /id="btn-blocker-fix"/)
+  assert.match(html, /Not Downloads/)
+  assert.match(read('apps/focus.js'), /dataset\.siteBlocker !== 'missing'/)
+})
+
 test('the download on the focus page is the current extension folder', () => {
   const { build, OUT } = require('../scripts/build-extension-zip.js')
   assert.ok(build().equals(fs.readFileSync(OUT)), 'apps/pomodoro-site-blocker.zip is out of date: run node scripts/build-extension-zip.js')
