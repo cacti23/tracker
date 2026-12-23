@@ -327,10 +327,10 @@ test('a count saved past the cycle folds back into one cycle', () => {
   assert.equal(C.state({ mode: 'focus', round: 2 }, set).round, 2)
 })
 
-test('the walk icon is a reminder: it rings during its break and is never ticked', () => {
+test('the walk icon is ticked once the standing block after it is started, not while it waits', () => {
   const js = fs.readFileSync(path.join(ROOT, 'apps', 'focus.js'), 'utf8')
-  assert.match(js, /const cls = s\.walk && s\.round === c\.after \? 'now' : ''\n/)
-  assert.doesNotMatch(js, /s\.round === c\.after && s\.mode === 'focus'\) \? 'done'/)
+  assert.match(js, /const begun = s\.mode === 'focus' && s\.status !== 'idle'/)
+  assert.match(js, /s\.round > c\.after \|\| \(s\.round === c\.after && begun\) \? 'done' : ''/)
 })
 
 test('a new day starts a fresh cycle, unless a block is still running', () => {

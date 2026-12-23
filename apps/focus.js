@@ -179,10 +179,11 @@ function draw() {
   const pos = s.mode === 'focus' ? s.round + 1 : s.round
   $('cycle').innerHTML = C.cycle(cfg).map(c => {
     if (c.kind === 'walk') {
-      // The walk is a reminder only (Adi, 2026-12-23): it rings while its break is on, but is never
-      // ticked, since the timer can't know whether you walked. It used to get a ✓ as soon as the next
-      // focus block began, which read as the timer marking a walk you hadn't taken.
-      const cls = s.walk && s.round === c.after ? 'now' : ''
+      // The walk is a reminder (Adi, 2026-12-23): it rings while its break is on and gets its ✓ when
+      // you start the standing block after it, not before (it used to tick as soon as the break ended,
+      // with the next block still idle). It only draws: no log row, no effect on the timer.
+      const begun = s.mode === 'focus' && s.status !== 'idle'
+      const cls = s.walk && s.round === c.after ? 'now' : s.round > c.after || (s.round === c.after && begun) ? 'done' : ''
       return '<span class="' + cls + '" title="Walk reminder">' + CYCLE_ICON.walk + '</span>'
     }
     const cls = c.n < pos || (c.n === pos && s.mode !== 'focus') ? 'done' : c.n === pos ? 'now' : ''
@@ -404,10 +405,12 @@ const BLOCKER_HIDDEN = 'focus-blocker-hidden-v1'
 function drawBlocker() {
   const hidden = load(BLOCKER_HIDDEN, false) === true
   $('blocker-banner').hidden = hidden
+  $('btn-blocker-mini').hidden = !hidden
   $('blocker-show').checked = !hidden
 }
 function showBlocker(show) { save(BLOCKER_HIDDEN, !show); drawBlocker() }
 $('btn-blocker-hide').addEventListener('click', () => showBlocker(false))
+$('btn-blocker-mini').addEventListener('click', () => showBlocker(true))
 $('blocker-show').addEventListener('change', e => showBlocker(e.target.checked))
 $('btn-blocker-setup').addEventListener('click', () => $('blocker-dialog').showModal())
 $('btn-blocker-steps').addEventListener('click', () => { $('settings').close(); $('blocker-dialog').showModal() })

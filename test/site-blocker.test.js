@@ -249,7 +249,7 @@ test('the focus page shows the site blocker banner near the top, with set up and
   const html = read('apps/focus.html'), js = read('apps/focus.js')
   const banner = html.indexOf('id="blocker-banner"')
   assert.ok(banner > 0 && banner < html.indexOf('class="timer-card"'), 'the banner sits above the timer')
-  for (const id of ['btn-blocker-setup', 'btn-blocker-hide', 'blocker-show', 'btn-blocker-steps', 'blocker-dialog']) assert.match(html, new RegExp('id="' + id + '"'), id)
+  for (const id of ['btn-blocker-setup', 'btn-blocker-hide', 'btn-blocker-mini', 'blocker-show', 'btn-blocker-steps', 'blocker-dialog']) assert.match(html, new RegExp('id="' + id + '"'), id)
   assert.match(html, /href="pomodoro-site-blocker\.zip" download/)
   assert.match(html, /Load unpacked/)
   assert.doesNotMatch(html, /<details class="blocker"/, 'the old card at the bottom is gone')
@@ -260,7 +260,7 @@ test('the focus page shows the site blocker banner near the top, with set up and
   assert.match(js, /if \(!el\.name\) return/)
 })
 
-test('in a browser: ✕ hides the banner, it stays hidden after a reload, and Settings brings it back', { skip: SKIP }, async () => {
+test('in a browser: ✕ folds the banner into a 🔒 button that brings it back, it stays folded after a reload, and Settings brings it back too', { skip: SKIP }, async () => {
   const { server, base } = await startServer()
   const { browser, context } = await openBrowser()
   try {
@@ -278,10 +278,17 @@ test('in a browser: ✕ hides the banner, it stays hidden after a reload, and Se
     await page.click('#btn-blocker-setup')
     assert.ok(await page.locator('#blocker-dialog').isVisible())
     await page.locator('#blocker-dialog .ok').click()
+    const mini = page.locator('#btn-blocker-mini')
+    assert.ok(!(await mini.isVisible()), 'no 🔒 button while the banner shows')
     await page.click('#btn-blocker-hide')
     assert.ok(!(await banner.isVisible()))
+    assert.ok(await mini.isVisible(), '✕ folds the banner into the 🔒 button, it never goes away')
+    await mini.click()
+    assert.ok(await banner.isVisible(), 'the 🔒 button brings the banner back')
+    await page.click('#btn-blocker-hide')
     await page.reload()
-    assert.ok(!(await banner.isVisible()), 'stays hidden after a reload')
+    assert.ok(!(await banner.isVisible()), 'stays folded after a reload')
+    assert.ok(await mini.isVisible(), 'the 🔒 button is still there after a reload')
     await page.click('#btn-settings')
     assert.equal(await page.locator('#blocker-show').isChecked(), false)
     await page.locator('#blocker-show').check()
