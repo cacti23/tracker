@@ -21,4 +21,27 @@
   var timer = setInterval(check, 1000)
   window.addEventListener('storage', function (e) { if (e.key === BlockerRules.STATE_KEY) check() })
   check()
+
+  // The blocked list follows Adi to every device: the extension keeps a copy in the tracker's storage
+  // (a synced key), and takes the tracker's copy when that one is newer (see BlockerRules.sitesSync).
+  // A write from here doesn't pass through the tracker's own code, so a storage event tells it
+  // that synced data changed and should be uploaded.
+  function syncSites() {
+    var tracker
+    try { tracker = JSON.parse(localStorage.getItem(BlockerRules.SITES_KEY)) } catch (e) { tracker = null }
+    try {
+      chrome.storage.local.get({ sites: [], sitesUpdated: 0 }, function (ext) {
+        var decision = BlockerRules.sitesSync({ sites: ext.sites, updated: ext.sitesUpdated }, tracker)
+        if (decision === 'pull') chrome.storage.local.set({ sites: tracker.sites, sitesUpdated: Number(tracker.updated) })
+        if (decision !== 'push') return
+        var value = JSON.stringify({ sites: ext.sites, updated: ext.sitesUpdated || 1 })
+        localStorage.setItem(BlockerRules.SITES_KEY, value)
+        window.dispatchEvent(new StorageEvent('storage', { key: BlockerRules.SITES_KEY, newValue: value, storageArea: localStorage }))
+      })
+    } catch (e) { clearInterval(sitesTimer) } // the extension was reloaded: this old copy stops
+  }
+  var sitesTimer = setInterval(syncSites, 5000)
+  window.addEventListener('storage', function (e) { if (e.key === BlockerRules.SITES_KEY) syncSites() })
+  try { chrome.storage.onChanged.addListener(function (c) { if (c.sites) syncSites() }) } catch (e) {}
+  syncSites()
 })()

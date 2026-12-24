@@ -186,3 +186,37 @@ test('the popup adds sites with a tier, offers focus mode only where a site has 
     fs.rmSync(ext, { recursive: true, force: true }); fs.rmSync(profile, { recursive: true, force: true })
   }
 })
+
+// Adi (2026-12-24): a new Chrome should get the blocked list back by itself. The extension keeps a copy
+// in the tracker's synced storage, and the tracker's sync sees it as an edit to upload.
+test('the blocked list goes into the tracker as a synced edit, and a newer tracker copy comes back into the extension', { skip: SKIP, timeout: 90000 }, async () => {
+  const { chromium } = require('playwright')
+  const { server, base } = await startServer()
+  const ext = extensionCopy(), profile = fs.mkdtempSync(path.join(os.tmpdir(), 'site-blocker-profile-'))
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: 'chromium', headless: true, args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext],
+  })
+  try {
+    const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
+    await sw.evaluate(() => chrome.storage.local.set({ sites: [{ d: 'reddit.com', tier: 'full' }], sitesUpdated: 1000 }))
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.goto(base + '/index.html')
+    const tracker = () => page.evaluate(() => JSON.parse(localStorage.getItem('site-blocker-sites-v1') || 'null'))
+    await until(async () => { const t = await tracker(); return t && t.updated === 1000 }, 'the list in the tracker')
+    assert.deepEqual((await tracker()).sites, [{ d: 'reddit.com', tier: 'full' }])
+    const meta = await page.evaluate(() => JSON.parse(localStorage.getItem('dsa-sync-meta') || '{}'))
+    assert.ok(meta.lastEditAt, 'the tracker counted it as an edit to upload')
+
+    // Another device's newer list arrives through the tracker's sync.
+    await page.evaluate(() => localStorage.setItem('site-blocker-sites-v1', JSON.stringify({ sites: [{ d: 'x.com', tier: 'full' }], updated: 5000 })))
+    await page.reload()
+    await until(async () => (await sw.evaluate(() => chrome.storage.local.get({ sitesUpdated: 0 }))).sitesUpdated === 5000, 'the extension to take the newer list')
+    assert.deepEqual((await sw.evaluate(() => chrome.storage.local.get({ sites: [] }))).sites, [{ d: 'x.com', tier: 'full' }])
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close(); server.close()
+    fs.rmSync(ext, { recursive: true, force: true }); fs.rmSync(profile, { recursive: true, force: true })
+  }
+})

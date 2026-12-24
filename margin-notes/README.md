@@ -13,6 +13,10 @@ Highlight text and pin notes on any web page. Open the page again and they're ba
 - Click a highlight → change colour, copy, delete (with Undo), or **📝 Add note** (saves as you type). A plain highlight never becomes a note by itself.
 - Notes show in the **left margin**, level with their line, never on top of the words. Side panel → *Notes beside the text*: the note itself, a small 📝, or hidden.
 - Opening the side panel (or any change of window width) keeps the line you were reading in place.
+- **📌 Pin** (in the bar, or right-click → *📌 Pin a note here*): a note written on the article at that spot, with no highlight.
+- **📄 Page notes** at the top of the side panel: one note for the whole page, your go-to place for that topic.
+- In any note: links show as is; `![label](https://…/pic.png)` or a bare picture link shows the picture with its link under it; `[[words on the page]]` jumps to those words; a block starting with ```` ```diagram ```` (optionally a height, ```` ```diagram 320 ````) and ending with ```` ``` ```` draws HTML/CSS in a sandbox where no script runs.
+- Backups also carry your settings and the 🍅 site blocker's list (blocked sites, Full block or Focus mode). Restoring on a new Chrome hands the list back to the site blocker the next time the tracker is open.
 - Toolbar icon → side panel with this page's highlights (click to jump, ✏️ edit, 🗑️ delete, also for highlights on links), **Copy as Markdown**, **All notes**.
 - **All notes** → search everything, export Markdown, back up / restore JSON.
 - Shortcuts: `Alt+Shift+H` highlight, `Alt+Shift+N` note (change at `chrome://extensions/shortcuts`). Right-click menu works too.

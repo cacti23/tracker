@@ -33,9 +33,9 @@ function render() {
   box.replaceChildren();
 
   for (const page of pages) {
-    const titleHit = (page.title || "").toLowerCase().includes(query) || page.url.toLowerCase().includes(query);
+    const titleHit = (page.title || "").toLowerCase().includes(query) || page.url.toLowerCase().includes(query) || (page.pageNote || "").toLowerCase().includes(query);
     const anns = page.anns.filter((a) => !query || titleHit || (a.exact + " " + (a.note || "")).toLowerCase().includes(query));
-    if (!anns.length) continue;
+    if (!anns.length && !(titleHit && page.pageNote)) continue;
 
     const section = document.createElement("section");
     section.className = "page";
@@ -45,6 +45,13 @@ function render() {
     h2.append(link);
     const url = Object.assign(document.createElement("div"), { className: "url muted", textContent: page.url });
     section.append(h2, url);
+    if (page.pageNote && page.pageNote.trim()) {
+      const note = Object.assign(document.createElement("div"), { className: "ann pagenote" });
+      const body = Object.assign(document.createElement("div"), { className: "note" });
+      body.append(Margin.renderNote(page.pageNote));
+      note.append(Object.assign(document.createElement("div"), { className: "quote", textContent: "📄 Page notes" }), body);
+      section.append(note);
+    }
 
     for (const a of anns.sort((x, y) => x.start - y.start)) {
       const row = document.createElement("div");
@@ -53,12 +60,13 @@ function render() {
       body.className = "body";
       const quote = document.createElement("div");
       quote.className = "quote";
+      if (a.kind === "pin") quote.append("📌 Pinned near: ");
       quote.append(withMarks(a.exact, query));
       body.append(quote);
       if (a.note && a.note.trim()) {
         const note = document.createElement("div");
         note.className = "note";
-        note.append(withMarks(a.note, query));
+        note.append(query ? withMarks(a.note, query) : Margin.renderNote(a.note));
         body.append(note);
       }
       const del = Object.assign(document.createElement("button"), { className: "del", textContent: "🗑️", title: "Delete" });
@@ -87,8 +95,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 document.getElementById("search").addEventListener("input", render);
 document.getElementById("md").onclick = () =>
   download(`margin-notes-${today()}.md`, "# Margin Notes\n\n" + pages.map(Margin.pageToMarkdown).join("\n"), "text/markdown");
-document.getElementById("json").onclick = () => {
-  const { filename, json } = Margin.backupFile(pages);
+document.getElementById("json").onclick = async () => {
+  const { filename, json } = Margin.backupFile(pages, await Margin.backupSettings());
   download(filename.split("/").pop(), json, "application/json");
   Margin.markBackedUp();
 };
@@ -105,6 +113,10 @@ document.getElementById("file").onchange = async (e) => {
     for (const page of data.pages) {
       if (!page || typeof page.url !== "string" || !Array.isArray(page.anns)) continue;
       await Margin.updatePage(page.url, page.title, (p) => {
+        if (typeof page.pageNote === "string" && (page.pageNoteUpdated || 0) > (p.pageNoteUpdated || 0)) {
+          p.pageNote = page.pageNote;
+          p.pageNoteUpdated = page.pageNoteUpdated;
+        }
         const have = new Set(p.anns.map((a) => a.id));
         for (const a of page.anns) {
           if (a && a.id && typeof a.exact === "string" && !have.has(a.id)) {
@@ -114,7 +126,18 @@ document.getElementById("file").onchange = async (e) => {
         }
       });
     }
-    alert(`Restored ${added} highlights.`);
+    let extra = "";
+    const settings = data.settings || {};
+    if (settings.marginNotes && typeof settings.marginNotes === "object") {
+      const margin = Margin.MARGIN_MODES.includes(settings.marginNotes.margin) ? settings.marginNotes.margin : undefined;
+      if (margin) await Margin.setSettings({ margin });
+    }
+    if (settings.siteBlocker && Array.isArray(settings.siteBlocker.sites)) {
+      // The site blocker reads its list from the tracker: it is handed over the next time a tracker tab is open.
+      await chrome.storage.local.set({ pendingBlocker: { sites: settings.siteBlocker.sites } });
+      extra = `\n\n🍅 ${settings.siteBlocker.sites.length} blocked sites will go back into the site blocker the next time you open the tracker.`;
+    }
+    alert(`Restored ${added} highlights.` + extra);
   } catch (err) {
     alert("Couldn't restore: " + err.message);
   }

@@ -14,6 +14,23 @@ var BlockerRules = (function () {
     return end > now ? end : 0
   }
 
+  // The blocked list is also kept in the tracker's storage under SITES_KEY, which the tracker syncs
+  // to your GitHub account, so a new Chrome or a new computer gets the list back by itself
+  // (Adi, 2026-12-24: "I don't have to configure all websites again"). Each copy carries the time
+  // it was last edited, and the newer one wins. `ext` is { sites, updated } from the extension,
+  // `tracker` the tracker's copy (or null). Returns 'pull', 'push' or 'none'.
+  var SITES_KEY = 'site-blocker-sites-v1'
+  function sitesSync(ext, tracker) {
+    var e = Number(ext && ext.updated) || 0
+    var t = tracker && Array.isArray(tracker.sites) ? Number(tracker.updated) || 0 : -1
+    if (t > e) return 'pull'
+    // A list that was never edited since this sync was added (no time yet) still goes up, stamped
+    // with the oldest possible time, so any real edit on another device beats it.
+    var hasList = ext && Array.isArray(ext.sites) && (ext.sites.length > 0 || e > 0)
+    if (hasList && (t < 0 || e > t)) return 'push'
+    return 'none'
+  }
+
   // What you type in the popup becomes a bare domain: "https://www.YouTube.com/watch?v=1" → "youtube.com".
   // Chrome then blocks that domain and every subdomain of it. Returns '' for something that isn't a domain.
   function cleanDomain(text) {
@@ -63,6 +80,6 @@ var BlockerRules = (function () {
     return Number(saved && saved.until) > now && entries(saved).some(function (e) { return e.tier === 'focus' && isYoutube(e.d) })
   }
 
-  return { STATE_KEY: STATE_KEY, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl,
+  return { STATE_KEY: STATE_KEY, SITES_KEY: SITES_KEY, sitesSync: sitesSync, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl,
     isYoutube: isYoutube, hasFocusMode: hasFocusMode, entries: entries, blockedSites: blockedSites, youtubeFocus: youtubeFocus }
 })()

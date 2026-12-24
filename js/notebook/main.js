@@ -148,7 +148,10 @@ const BACKUP_KEYS = [
   'sd-drill100-v1',             // old 💯 100 Drill grades (v792): kept so a device that still has them syncs them until my-questions.js carries them over
   // 🍅 written by apps/focus.html (the corner panel's iframe): the day log, tasks and settings follow Adi
   // to every device. The running timer itself (focus-state-v1) stays per device: a block runs on one screen.
-  'focus-log-v1', 'focus-tasks-v1', 'focus-active-task-v1', 'focus-settings-v1'
+  'focus-log-v1', 'focus-tasks-v1', 'focus-active-task-v1', 'focus-settings-v1',
+  // 🍅 written by the Pomodoro site blocker extension on the tracker's pages: the blocked sites and
+  // their tier, so a new Chrome gets the list back (extension/rules.js sitesSync).
+  'site-blocker-sites-v1'
 ]
 
 // Cloud sync (shared module in sync.js): reuse the BACKUP_KEYS allowlist.
