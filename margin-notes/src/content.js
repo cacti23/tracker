@@ -14,6 +14,7 @@
   let anns = []; // saved highlights for this page
   const live = new Map(); // id -> { range, text } for highlights found on the page
   let lastColor = "yellow";
+  let settings = { margin: "cards" };
 
   const byId = (id) => anns.find((a) => a.id === id);
 
@@ -68,12 +69,18 @@
   }
 
   async function loadPage() {
-    const page = await Margin.loadPage(pageKey);
+    const key = pageKey;
+    const page = await Margin.loadPage(key);
+    if (key !== pageKey) return; // the URL changed again while this was loading
     anns = page ? page.anns : [];
     live.clear();
     anchorAll();
     paint();
+    tellPanel();
   }
+  // The side panel lists this page's notes. Tell it when they load or turn up late, so it
+  // never keeps showing an empty or "not found" list for a page that has notes.
+  const tellPanel = () => chrome.runtime.sendMessage({ type: "anchored" }).catch(() => {});
 
   // ---------- UI (inside a shadow root so page CSS can't touch it) ----------
   const host = document.createElement("margin-notes-ui");
@@ -104,6 +111,9 @@
   const noteBox = el("textarea", { placeholder: "Add a note… (saves as you type)", rows: 4 });
   const status = el("span", { className: "status" });
   const popColors = el("div", { className: "row" });
+  // A plain highlight opens without a note box: the box shows only when the highlight already has
+  // a note or "📝 Add note" is pressed, so highlighting never turns into a note by itself.
+  const addNoteBtn = el("button", { className: "text addnote", textContent: "📝 Add note", type: "button", onclick: () => showNoteBox(true) });
   const pop = el("div", { className: "pop", hidden: true }, [
     el("div", { className: "row top" }, [
       popColors,
@@ -111,9 +121,18 @@
       el("button", { className: "icon", title: "Copy text", textContent: "📋", type: "button", onclick: () => copyOpen() }),
       el("button", { className: "icon", title: "Delete", textContent: "🗑️", type: "button", onclick: () => deleteOpen() }),
     ]),
+    addNoteBtn,
     noteBox,
     status,
   ]);
+  function showNoteBox(on, focus = on) {
+    noteBox.hidden = !on;
+    addNoteBtn.hidden = on;
+    if (focus) noteBox.focus();
+    const entry = openId && live.get(openId);
+    const rect = entry && rectOf(entry.range);
+    if (rect) placeNear(pop, rect, false);
+  }
   COLORS.forEach((c) => popColors.append(colorDot(c, (color) => recolorOpen(color))));
 
   const markers = el("div");
@@ -223,10 +242,8 @@
     noteBox.value = ann.note || "";
     status.textContent = "";
     popColors.querySelectorAll(".dot").forEach((d) => d.classList.toggle("on", d.classList.contains(ann.color)));
-    const rect = rectOf(entry.range);
-    if (rect) placeNear(pop, rect, false);
-    else pop.hidden = false;
-    if (focusNote) noteBox.focus();
+    pop.hidden = false;
+    showNoteBox(focusNote || !!(ann.note && ann.note.trim()), focusNote);
   }
 
   function closePopover() {
@@ -355,21 +372,50 @@
     }
   });
 
-  // ---------- 📝 markers next to highlights that have a note ----------
+  // ---------- notes in the left margin ----------
+  // Each note sits to the LEFT of its paragraph, level with the highlight's first line, so it
+  // never covers a word (the old 📝 sat right after the highlight, on top of the next word).
+  // "cards" shows the note itself when the margin has room, else a 📝 dot; "dots" always the
+  // dot; "off" only the underline. Cards that would overlap are pushed down, like comments
+  // in Google Docs.
+  const CARD_MIN_GUTTER = 150; // narrower than this, a card would be too thin to read
+  function blockLeft(range) {
+    let node = range.startContainer.nodeType === Node.ELEMENT_NODE ? range.startContainer : range.startContainer.parentElement;
+    while (node && node !== document.body) {
+      const display = getComputedStyle(node).display;
+      if (display !== "inline" && display !== "contents") return node.getBoundingClientRect().left;
+      node = node.parentElement;
+    }
+    return range.getBoundingClientRect().left;
+  }
   function placeMarkers() {
     markers.replaceChildren();
+    if (settings.margin === "off") return;
+    const items = [];
     for (const a of anns) {
       const entry = live.get(a.id);
       if (!entry || !a.note || !a.note.trim() || !entry.range.getClientRects) continue;
-      const rects = entry.range.getClientRects();
-      const last = rects[rects.length - 1];
-      if (!last || (!last.width && !last.height)) continue;
-      if (last.bottom < 0 || last.top > innerHeight) continue;
-      const marker = el("button", { className: "marker", type: "button", textContent: "📝", title: a.note });
-      marker.style.left = Math.min(last.right + 2, innerWidth - 24) + "px";
-      marker.style.top = last.top - 10 + "px";
-      marker.addEventListener("click", () => openPopover(a.id, false));
-      markers.append(marker);
+      const first = entry.range.getClientRects()[0];
+      if (!first || (!first.width && !first.height)) continue;
+      if (first.bottom < -200 || first.top > innerHeight + 200) continue;
+      items.push({ a, top: first.top, left: Math.min(blockLeft(entry.range), first.left) });
+    }
+    items.sort((x, y) => x.top - y.top);
+    let bottom = -Infinity;
+    for (const { a, top, left } of items) {
+      const gutter = left - 12;
+      const asCard = settings.margin === "cards" && gutter >= CARD_MIN_GUTTER;
+      const node = asCard
+        ? el("button", { className: "card " + a.color, type: "button", textContent: a.note.trim(), title: "Open this note" })
+        : el("button", { className: "marker", type: "button", textContent: "📝", title: a.note });
+      const width = asCard ? Math.min(240, gutter - 12) : 20;
+      if (asCard) node.style.width = width + "px";
+      node.style.left = Math.max(2, gutter - width) + "px";
+      node.addEventListener("click", () => openPopover(a.id, false));
+      markers.append(node);
+      const y = Math.max(top - (asCard ? 2 : 0), bottom + 6);
+      node.style.top = y + "px";
+      bottom = y + (node.offsetHeight || 20);
     }
   }
 
@@ -388,6 +434,70 @@
   addEventListener("scroll", onViewportChange, { capture: true, passive: true });
   addEventListener("resize", onViewportChange, { passive: true });
 
+  // ---------- keep your place when the window changes width ----------
+  // Opening Chrome's side panel makes the page narrower, the text re-wraps, and the line you
+  // were reading used to jump up or down. Remember the text at the reading line; after a
+  // resize, scroll so that same text is back at the same height (what pdf readers and
+  // Kindle do on re-wrap).
+  let readingSpot = null;
+  function textPointAt(x, y) {
+    let pos = null;
+    if (document.caretPositionFromPoint) pos = document.caretPositionFromPoint(x, y);
+    else if (document.caretRangeFromPoint) {
+      const r = document.caretRangeFromPoint(x, y);
+      pos = r && { offsetNode: r.startContainer, offset: r.startOffset };
+    }
+    if (pos && pos.offsetNode && pos.offsetNode.nodeType === Node.TEXT_NODE && !host.contains(pos.offsetNode)) return pos;
+    return null;
+  }
+  function spotTop(spot) {
+    if (!spot.node.isConnected) return null;
+    const r = document.createRange();
+    const at = Math.min(spot.offset, spot.node.length);
+    r.setStart(spot.node, at);
+    r.setEnd(spot.node, Math.min(at + 1, spot.node.length));
+    const rect = r.getClientRects()[0] || r.getBoundingClientRect();
+    return rect ? rect.top : null;
+  }
+  function rememberSpot() {
+    const y = Math.min(160, innerHeight / 3);
+    for (const x of [innerWidth / 2, innerWidth / 3, (innerWidth * 2) / 3]) {
+      const pos = textPointAt(x, y);
+      if (pos) {
+        readingSpot = { node: pos.offsetNode, offset: pos.offset };
+        readingSpot.top = spotTop(readingSpot);
+        return;
+      }
+    }
+  }
+  function scrollerOf(node) {
+    for (let e = node.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      const oy = getComputedStyle(e).overflowY;
+      if ((oy === "auto" || oy === "scroll") && e.scrollHeight > e.clientHeight) return e;
+    }
+    return null;
+  }
+  let lastWidth = innerWidth;
+  let spotTimer;
+  addEventListener("scroll", () => {
+    clearTimeout(spotTimer);
+    spotTimer = setTimeout(rememberSpot, 150);
+  }, { capture: true, passive: true });
+  addEventListener("resize", () => {
+    if (innerWidth === lastWidth) return; // only a width change re-wraps the text
+    lastWidth = innerWidth;
+    const spot = readingSpot;
+    const now = spot && spot.top !== null ? spotTop(spot) : null;
+    if (now !== null) {
+      const delta = now - spot.top;
+      const box = scrollerOf(spot.node);
+      if (Math.abs(delta) > 1) box ? box.scrollBy(0, delta) : scrollBy(0, delta);
+    }
+    clearTimeout(spotTimer);
+    spotTimer = setTimeout(rememberSpot, 150);
+  }, { passive: true });
+  setTimeout(rememberSpot, 500);
+
   // ---------- keep up with the page ----------
   // Pages that load content late or re-render (React, Next.js) get re-checked.
   let mutationTimer = null;
@@ -401,23 +511,34 @@
       mutationTimer = setTimeout(onPageChanged, wait);
       return placeMarkers();
     }
-    if (anchorAll()) paint();
-    else placeMarkers();
+    if (anchorAll()) {
+      paint();
+      tellPanel();
+    } else placeMarkers();
     if (openId && !live.has(openId)) closePopover();
   }
   new MutationObserver(() => {
     if (!mutationTimer) mutationTimer = setTimeout(onPageChanged, 400);
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  // Single-page apps change the URL without reloading.
-  setInterval(() => {
+  // Single-page apps change the URL without reloading. Going to another lesson and back used
+  // to leave the old page's notes (or none) on screen for up to a second, and a side panel that
+  // asked in that second got the wrong list. Now the URL is checked on every in-page
+  // navigation, before any answer to the panel, and twice a second as a fallback.
+  let loading = Promise.resolve();
+  function checkUrl() {
     const key = Margin.pageKey(location.href);
-    if (key === pageKey) return;
+    if (key === pageKey) return loading;
     closePopover();
     toolbar.hidden = true;
     pageKey = key;
-    loadPage();
-  }, 800);
+    loading = loadPage();
+    return loading;
+  }
+  if (window.navigation) navigation.addEventListener("navigatesuccess", checkUrl);
+  addEventListener("popstate", checkUrl);
+  addEventListener("pageshow", checkUrl);
+  setInterval(checkUrl, 500);
 
   // Changes made from the popup, the library page or another tab.
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -449,11 +570,23 @@
     if (msg.type === "highlight") createFromSelection(lastColor, false);
     if (msg.type === "note") createFromSelection(lastColor, true);
     if (msg.type === "list") {
-      reply({ pageKey, title: document.title, anns: anns.map((a) => ({ ...a, found: live.has(a.id) })) });
+      checkUrl().then(() => reply({ pageKey, title: document.title, anns: anns.map((a) => ({ ...a, found: live.has(a.id) })) }));
+      return true; // answers after the page's notes have loaded
     }
     if (msg.type === "scrollTo") reply({ ok: scrollToAnn(msg.id) });
     if (msg.type === "edit" && scrollToAnn(msg.id)) setTimeout(() => openPopover(msg.id, true), 450); // after the scroll settles
   });
 
-  loadPage();
+  Margin.getSettings().then((s) => {
+    settings = s;
+    placeMarkers();
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.settings) {
+      settings = { margin: "cards", ...(changes.settings.newValue || {}) };
+      placeMarkers();
+    }
+  });
+
+  loading = loadPage();
 })();

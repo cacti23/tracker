@@ -1,7 +1,20 @@
 // Shared helpers used by the content script, the popup and the library page.
 var Margin = globalThis.Margin || (globalThis.Margin = {});
 
-Margin.COLORS = ["yellow", "green", "blue", "pink"];
+Margin.COLORS = ["yellow", "green", "blue", "pink", "orange", "purple", "red", "teal"];
+
+// How notes show beside the text: "cards" (the note in the left margin), "dots" (a small 📝 in
+// the left margin) or "off" (only the underline). Saved per Chrome, changed in the side panel.
+Margin.MARGIN_MODES = ["cards", "dots", "off"];
+Margin.getSettings = async function () {
+  const { settings } = await chrome.storage.local.get("settings");
+  return { margin: "cards", ...(settings || {}) };
+};
+Margin.setSettings = async function (change) {
+  const settings = { ...(await Margin.getSettings()), ...change };
+  await chrome.storage.local.set({ settings });
+  return settings;
+};
 
 // Query params that only track clicks. Dropping them keeps one page = one key.
 const TRACKING_PARAM = /^(utm_.*|fbclid|gclid|mc_cid|mc_eid|ref_src)$/;

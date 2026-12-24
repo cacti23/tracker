@@ -98,4 +98,12 @@ const refresh = () => {
 chrome.tabs.onActivated.addListener(refresh);
 chrome.tabs.onUpdated.addListener((_id, info, tab) => tab.active && (info.status === "complete" || info.url) && refresh());
 chrome.storage.onChanged.addListener(refresh);
+// The page found its notes (they load late on some sites, or after an in-page navigation).
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (msg && msg.type === "anchored" && sender.tab && sender.tab.active) refresh();
+});
+
+const marginSelect = document.getElementById("margin");
+Margin.getSettings().then((s) => (marginSelect.value = s.margin));
+marginSelect.onchange = () => Margin.setSettings({ margin: marginSelect.value });
 load();

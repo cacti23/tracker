@@ -9,9 +9,10 @@ Highlight text and pin notes on any web page. Open the page again and they're ba
 4. Reload any tab that was already open.
 
 ## Use
-- Select text → a small bar appears below it: pick a colour, or **📝 Note**.
-- Click a highlight → change colour, write a note (saves as you type), copy, delete (with Undo).
-- 📝 dots mark highlights that have a note. Hover to preview, click to open.
+- Select text → a small bar appears below it: pick one of 8 colours, or **📝 Note**.
+- Click a highlight → change colour, copy, delete (with Undo), or **📝 Add note** (saves as you type). A plain highlight never becomes a note by itself.
+- Notes show in the **left margin**, level with their line, never on top of the words. Side panel → *Notes beside the text*: the note itself, a small 📝, or hidden.
+- Opening the side panel (or any change of window width) keeps the line you were reading in place.
 - Toolbar icon → side panel with this page's highlights (click to jump, ✏️ edit, 🗑️ delete, also for highlights on links), **Copy as Markdown**, **All notes**.
 - **All notes** → search everything, export Markdown, back up / restore JSON.
 - Shortcuts: `Alt+Shift+H` highlight, `Alt+Shift+N` note (change at `chrome://extensions/shortcuts`). Right-click menu works too.
