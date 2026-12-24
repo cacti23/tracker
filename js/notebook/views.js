@@ -531,8 +531,6 @@ function loadList(key) {
   setActiveNav('list-' + key)
   currentTopicKey = null
   _saveCurrentView('list:' + key)
-  const originals = {}
-  rungExtras(key).forEach(x => { if (x.standIn) originals[x.standIn] = x })
   const byTopic = new Map(TOPICS.map(t => [t.key, []]))
   rungKeys(key).forEach(k => {
     const t = TOPICS.find(t => TOPIC_MODULES[t.key] && TOPIC_MODULES[t.key].questions[k])
@@ -550,13 +548,12 @@ function loadList(key) {
       const q = mod.questions[k]
       const r = getRevise(k)
       const badge = r ? RECENT_GRADE_BADGE[r.grade] || ['rg-none', ''] : ['rg-none', '·']
-      const orig = originals[k]
       html += '<div class="ps-q-row recent-row" data-click="goToQuestion" data-args="' + Actions.attrArgs([t.key, k]) + '" title="Open in ' + escHtml(t.label) + '">' +
         '<span class="ps-q-num">' + (++n) + '</span>' +
         '<span class="revise-grade-badge ' + badge[0] + '">' + badge[1] + '</span>' +
         '<span class="ps-q-title">' + escHtml(q.title) + '</span>' +
-        (orig ? '<a href="' + escHtml(orig.link) + '" target="_blank" rel="noopener noreferrer" class="ladder-standin flex-shrink-0" title="Stand-in for ' + escHtml(orig.num + '. ' + orig.title) + ', which isn\'t in the tracker: open the original on LeetCode" data-click="stop" data-stop>🔁 ' + orig.num + '. ' + escHtml(orig.title) + '</a>' : '') +
         _diffBadge(q) +
+        listTagBadge(k, ' flex-shrink-0') +
         _lcLink(q) +
         '</div>'
     })
@@ -698,7 +695,7 @@ function _renderLadder() {
   const pct = (n, of) => of ? (n / of * 100).toFixed(1) : 0
   const rows = RUNGS.map((r, i) => {
     const p = rungProgress(r.key)
-    const extras = rungExtras(r.key).filter(x => !x.standIn).length   // 🔁 stand-ins already count in p.total
+    const extras = rungExtras(r.key).length
     const climbed = p.total > 0 && p.solid === p.total
     const isHere = r.key === here && !climbed
     const name = r.key === 'all' ? 'All ' + p.total : escHtml(r.label)
@@ -712,22 +709,18 @@ function _renderLadder() {
       '<button type="button" class="dash-btn' + (isHere ? ' dash-btn-primary' : '') + ' ladder-go" data-click="_dashPracticeRung" data-args="' + Actions.attrArgs([r.key]) + '">Practice</button>' +
     '</li>'
   }).join('')
-  // Grouped by the rung that first adds them, so each list's gaps read on their own. A problem with a
-  // 🔁 stand-in names the tracker question counted in its place.
+  // Grouped by the rung that first adds them, so each list's gaps read on their own.
   const seen = new Set()
-  const standInTitle = k => { const q = _questionForKey(k); return q ? q.leetcode + '. ' + q.title : k }
   const groups = RUNGS.map(r => {
     const fresh = rungExtras(r.key).filter(x => !seen.has(x.num) && seen.add(x.num))
     return fresh.length ? '<p><strong>' + r.icon + ' ' + escHtml(r.label) + ':</strong> ' + fresh.map(x =>
-      '<a href="' + escHtml(x.link) + '" target="_blank" rel="noopener noreferrer">' + x.num + '. ' + escHtml(x.title) + '</a>' +
-      (x.standIn ? ' <span class="ladder-standin">🔁 ' + escHtml(standInTitle(x.standIn)) + '</span>' : '')).join(', ') + '</p>' : ''
+      '<a href="' + escHtml(x.link) + '" target="_blank" rel="noopener noreferrer">' + x.num + '. ' + escHtml(x.title) + '</a>').join(', ') + '</p>' : ''
   }).join('')
-  const standIns = [...seen].filter(n => RUNG_STANDINS[n]).length
   el.innerHTML = '<section class="dash-sheet dash-ladder mt-4" aria-label="Revision ladder">' +
     '<div class="dash-topics-head mt-0"><h2>🪜 Revision ladder</h2><span>Get every question on a rung to ✓ solid, then climb to the next.</span></div>' +
     '<ol class="ladder-rungs">' + rows + '</ol>' +
     (groups ? '<details class="dash-hint ladder-extras mb-0"><summary>' + seen.size + ' list problems aren\'t in the tracker yet</summary>' +
-      '<p>Practice these on LeetCode. ' + standIns + ' of them have a 🔁 stand-in: the closest tracker question, same pattern and trick, counted on the rung in their place.</p>' + groups + '</details>' : '') +
+      '<p>Practice these on LeetCode.</p>' + groups + '</details>' : '') +
   '</section>'
 }
 
