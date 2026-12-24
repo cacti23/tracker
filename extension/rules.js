@@ -31,6 +31,18 @@ var BlockerRules = (function () {
     return 'none'
   }
 
+  // A fresh install starts with Adi's list (Adi, 2026-12-24: "I have to add it again and again").
+  // Every site can still be removed. Only a first install gets it: a list that was emptied stays empty,
+  // and a synced list from the tracker replaces it (it is saved with no edit time, so any synced copy wins).
+  var DEFAULT_SITES = [
+    'beastlife.in', 'claude.ai', 'instagram.com', 'linkedin.com', 'mail.google.com', 'netflix.com',
+    'news.google.com', 'propertyguru.com.sg', 'web.whatsapp.com',
+  ].map(function (d) { return { d: d, tier: 'full' } }).concat([{ d: 'youtube.com', tier: 'focus' }])
+  // `stored` is everything in the extension's storage; returns the list to save, or null to leave it.
+  function startingSites(stored) {
+    return stored && Object.prototype.hasOwnProperty.call(stored, 'sites') ? null : DEFAULT_SITES.map(function (e) { return { d: e.d, tier: e.tier } })
+  }
+
   // What you type in the popup becomes a bare domain: "https://www.YouTube.com/watch?v=1" → "youtube.com".
   // Chrome then blocks that domain and every subdomain of it. Returns '' for something that isn't a domain.
   function cleanDomain(text) {
@@ -80,6 +92,6 @@ var BlockerRules = (function () {
     return Number(saved && saved.until) > now && entries(saved).some(function (e) { return e.tier === 'focus' && isYoutube(e.d) })
   }
 
-  return { STATE_KEY: STATE_KEY, SITES_KEY: SITES_KEY, sitesSync: sitesSync, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl,
+  return { STATE_KEY: STATE_KEY, SITES_KEY: SITES_KEY, sitesSync: sitesSync, DEFAULT_SITES: DEFAULT_SITES, startingSites: startingSites, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl,
     isYoutube: isYoutube, hasFocusMode: hasFocusMode, entries: entries, blockedSites: blockedSites, youtubeFocus: youtubeFocus }
 })()

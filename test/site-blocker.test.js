@@ -318,3 +318,16 @@ test('the blocked list syncs through the tracker: the newer copy wins, and nothi
 test('the tracker syncs the blocked list with the rest of the notebook', () => {
   assert.match(read('js/notebook/main.js'), /'site-blocker-sites-v1'/)
 })
+
+// Adi (2026-12-24): a fresh install should already have his blocked sites, which he can still remove.
+test('a first install starts with Adi\'s list, and an existing or emptied list is left alone', () => {
+  const plain = v => JSON.parse(JSON.stringify(v))
+  const first = plain(R.startingSites({}))
+  assert.deepEqual(first.map(e => e.d), ['beastlife.in', 'claude.ai', 'instagram.com', 'linkedin.com', 'mail.google.com', 'netflix.com', 'news.google.com', 'propertyguru.com.sg', 'web.whatsapp.com', 'youtube.com'])
+  assert.deepEqual(first.filter(e => e.tier === 'focus').map(e => e.d), ['youtube.com'])
+  assert.equal(R.startingSites({ sites: [] }), null, 'an emptied list stays empty')
+  assert.equal(R.startingSites({ sites: [{ d: 'x.com', tier: 'full' }] }), null)
+  for (const e of first) assert.equal(R.cleanDomain(e.d), e.d, e.d + ' is a clean domain')
+  // Saved with no edit time, so a synced list from the tracker always replaces it.
+  assert.equal(R.sitesSync({ sites: first, updated: 0 }, { sites: [], updated: 1 }), 'pull')
+})
