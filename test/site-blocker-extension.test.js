@@ -20,6 +20,11 @@ function extensionCopy() {
   return dir
 }
 
+// A fresh install saves the starting list first; wait for it so a test's own list isn't overwritten.
+async function seeded(sw) {
+  await until(() => sw.evaluate(() => chrome.storage.local.get('sites').then(o => Array.isArray(o.sites))), 'the starting list')
+}
+
 async function until(check, what) {
   for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise(r => setTimeout(r, 100)) }
   assert.fail('timed out waiting for ' + what)
@@ -36,6 +41,7 @@ test('a listed site opens the 🍅 page during a focus block, open tabs move too
   })
   try {
     const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
+    await seeded(sw)
     const id = new URL(sw.url()).host
     const blockedPage = 'chrome-extension://' + id + '/blocked.html#'
     const site = 'http://blocked.test:' + port + '/index.html'
@@ -95,6 +101,7 @@ test('YouTube focus mode keeps search, results, the video and playlists, hides t
   })
   try {
     const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
+    await seeded(sw)
     const blockedPage = 'chrome-extension://' + new URL(sw.url()).host + '/blocked.html#'
     // Adi (2026-12-21) put youtube.com on his list and YouTube would not open at all. In the 🎯 tier it opens trimmed.
     await sw.evaluate(() => chrome.storage.local.set({ sites: [{ d: 'youtube.com', tier: 'focus' }] }))
@@ -153,6 +160,7 @@ test('the popup adds sites with a tier, offers focus mode only where a site has 
   })
   try {
     const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
+    await seeded(sw)
     const popup = await context.newPage()
     const errors = []
     popup.on('pageerror', e => errors.push(e.message))
@@ -198,6 +206,10 @@ test('the blocked list goes into the tracker as a synced edit, and a newer track
   })
   try {
     const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
+    await seeded(sw)
+    const start = await sw.evaluate(() => chrome.storage.local.get('sites'))
+    assert.equal(start.sites.length, 10, 'a fresh install starts with the 10 sites')
+    assert.deepEqual(start.sites.find(e => e.d === 'youtube.com'), { d: 'youtube.com', tier: 'focus' })
     await sw.evaluate(() => chrome.storage.local.set({ sites: [{ d: 'reddit.com', tier: 'full' }], sitesUpdated: 1000 }))
     const page = await context.newPage()
     const errors = []

@@ -53,4 +53,11 @@ chrome.alarms.onAlarm.addListener(function (alarm) {
 // Every change, from the tracker or the popup, goes through storage, so this is the one place that acts.
 chrome.storage.onChanged.addListener(apply)
 chrome.runtime.onStartup.addListener(apply)
-chrome.runtime.onInstalled.addListener(apply)
+chrome.runtime.onInstalled.addListener(function (details) {
+  if (details && details.reason !== 'install') return apply()
+  chrome.storage.local.get(null, function (stored) {
+    var sites = BlockerRules.startingSites(stored)
+    if (sites) chrome.storage.local.set({ sites: sites }) // the storage change runs apply()
+    else apply()
+  })
+})
