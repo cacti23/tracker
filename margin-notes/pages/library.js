@@ -1,9 +1,41 @@
 // Library: every page with highlights, search, export and restore.
-let pages = [];
+let pages = []; // pages with something to show
+let everything = []; // also pages that only remember deletions, for backups
+
+// ☁️ Notes save to the tracker by themselves whenever a tracker tab is open (see content.js).
+function showSync(lastSync, problem) {
+  const box = document.getElementById("syncState");
+  const ago = lastSync ? Math.round((Date.now() - lastSync) / 60000) : null;
+  if (problem) {
+    box.className = "warn";
+    box.textContent = "⚠️ Couldn't save to the tracker last time: " + problem;
+  } else if (ago === null) {
+    box.className = "warn";
+    box.textContent = "☁️ Not synced yet. Open the tracker in this Chrome (signed in with GitHub) and your notes save to your account by themselves.";
+  } else {
+    box.className = ago < 24 * 60 ? "ok" : "warn";
+    box.textContent = "☁️ Saved to the tracker " + (ago < 1 ? "just now" : ago < 60 ? ago + " min ago" : new Date(lastSync).toLocaleString()) + ". The tracker uploads them to your account.";
+  }
+}
+
+async function loadSettings() {
+  const { reminder } = await Margin.getSettings();
+  document.getElementById("remindTime").value = reminder.time;
+  document.getElementById("remindReturn").checked = reminder.onReturn;
+}
+const saveReminder = async () => {
+  const { reminder } = await Margin.getSettings();
+  await Margin.setSettings({ reminder: { ...reminder, time: document.getElementById("remindTime").value, onReturn: document.getElementById("remindReturn").checked } });
+};
+document.getElementById("remindTime").addEventListener("change", saveReminder);
+document.getElementById("remindReturn").addEventListener("change", saveReminder);
+loadSettings();
 
 async function loadAll() {
-  pages = await Margin.allPages();
-  const { lastBackup } = await chrome.storage.local.get("lastBackup");
+  everything = await Margin.allPages();
+  pages = everything.filter((p) => p.anns.length || (p.pageNote && p.pageNote.trim()));
+  const { lastBackup, lastSync, syncProblem } = await chrome.storage.local.get(["lastBackup", "lastSync", "syncProblem"]);
+  showSync(lastSync, syncProblem);
   document.getElementById("backup").textContent = lastBackup ? "💾 Last backup: " + new Date(lastBackup).toLocaleDateString() : "💾 Not backed up yet";
   render();
 }
@@ -72,7 +104,7 @@ function render() {
       const del = Object.assign(document.createElement("button"), { className: "del", textContent: "🗑️", title: "Delete" });
       del.onclick = async () => {
         if (!confirm("Delete this highlight" + (a.note ? " and its note?" : "?"))) return;
-        await Margin.updatePage(page.url, null, (p) => (p.anns = p.anns.filter((x) => x.id !== a.id)));
+        await Margin.updatePage(page.url, null, (p) => Margin.removeAnn(p, a.id));
         loadAll();
       };
       row.append(body, del);
@@ -96,7 +128,7 @@ document.getElementById("search").addEventListener("input", render);
 document.getElementById("md").onclick = () =>
   download(`margin-notes-${today()}.md`, "# Margin Notes\n\n" + pages.map(Margin.pageToMarkdown).join("\n"), "text/markdown");
 document.getElementById("json").onclick = async () => {
-  const { filename, json } = Margin.backupFile(pages, await Margin.backupSettings());
+  const { filename, json } = Margin.backupFile(everything, await Margin.backupSettings());
   download(filename.split("/").pop(), json, "application/json");
   Margin.markBackedUp();
 };
@@ -120,7 +152,7 @@ document.getElementById("file").onchange = async (e) => {
         const have = new Set(p.anns.map((a) => a.id));
         for (const a of page.anns) {
           if (a && a.id && typeof a.exact === "string" && !have.has(a.id)) {
-            p.anns.push(a);
+            Margin.reviveAnn(p, a); // a restored highlight counts as new, so it also syncs back
             added++;
           }
         }
@@ -131,6 +163,9 @@ document.getElementById("file").onchange = async (e) => {
     if (settings.marginNotes && typeof settings.marginNotes === "object") {
       const margin = Margin.MARGIN_MODES.includes(settings.marginNotes.margin) ? settings.marginNotes.margin : undefined;
       if (margin) await Margin.setSettings({ margin });
+      const r = settings.marginNotes.reminder;
+      if (r && typeof r === "object") await Margin.setSettings({ reminder: { time: typeof r.time === "string" ? r.time : "18:00", onReturn: r.onReturn !== false } });
+      loadSettings();
     }
     if (settings.siteBlocker && Array.isArray(settings.siteBlocker.sites)) {
       // The site blocker reads its list from the tracker: it is handed over the next time a tracker tab is open.

@@ -29,7 +29,7 @@ function actions(a, tabId) {
       }, 3000);
       return;
     }
-    await Margin.updatePage(current.pageKey, null, (page) => (page.anns = page.anns.filter((x) => x.id !== a.id)));
+    await Margin.updatePage(current.pageKey, null, (page) => Margin.removeAnn(page, a.id));
   };
   row.append(del);
   return row;

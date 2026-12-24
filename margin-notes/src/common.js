@@ -6,9 +6,13 @@ Margin.COLORS = ["yellow", "green", "blue", "pink", "orange", "purple", "red", "
 // How notes show beside the text: "cards" (the note in the left margin), "dots" (a small 📝 in
 // the left margin) or "off" (only the underline). Saved per Chrome, changed in the side panel.
 Margin.MARGIN_MODES = ["cards", "dots", "off"];
+// reminder: a nudge to download a backup at a set time each day ("18:00", "" = off) and/or when
+// you come back to the computer. It only comes when notes changed and haven't reached the tracker.
+const DEFAULT_REMINDER = { time: "18:00", onReturn: true };
 Margin.getSettings = async function () {
   const { settings } = await chrome.storage.local.get("settings");
-  return { margin: "cards", ...(settings || {}) };
+  const s = settings || {};
+  return { margin: "cards", ...s, reminder: { ...DEFAULT_REMINDER, ...(s.reminder || {}) } };
 };
 Margin.setSettings = async function (change) {
   const settings = { ...(await Margin.getSettings()), ...change };
@@ -58,8 +62,82 @@ Margin.updatePage = async function (pageKey, title, change) {
 Margin.TRACKER_ORIGIN = "https://tracker-roan-nine.vercel.app";
 Margin.BLOCKER_KEY = "site-blocker-sites-v1";
 
-// A page record stays while it has highlights, pinned notes or a page note.
-Margin.isEmptyPage = (page) => !page.anns.length && !(page.pageNote && page.pageNote.trim());
+// A page record stays while it has highlights, pinned notes, a page note, or a deletion that
+// other devices still need to hear about.
+Margin.isEmptyPage = (page) => !page.anns.length && !(page.pageNote && page.pageNote.trim()) && !Object.keys(page.dead || {}).length;
+
+// ---------- sync ----------
+// Notes save to the tracker by themselves: on the tracker's pages this extension copies them into
+// the tracker's storage (SYNC_KEY), and the tracker's own sync takes them to your GitHub account
+// and your other devices. Two copies of a page merge highlight by highlight: the newer edit of
+// each one wins, and a deletion is kept as a dated "dead" mark so the other copy can't bring the
+// highlight back (a last-writer-wins set, the way most note sync works).
+Margin.SYNC_KEY = "margin-notes-v1";
+const DEAD_KEEP_MS = 90 * 24 * 60 * 60 * 1000;
+
+Margin.removeAnn = function (page, id) {
+  page.anns = page.anns.filter((a) => a.id !== id);
+  page.dead = { ...(page.dead || {}), [id]: Date.now() };
+};
+// Undo of a delete: the highlight comes back as a fresh edit.
+Margin.reviveAnn = function (page, ann) {
+  if (page.dead) delete page.dead[ann.id];
+  page.anns = page.anns.filter((a) => a.id !== ann.id).concat({ ...ann, updated: Date.now() });
+};
+
+const stamp = (a) => Number(a && a.updated) || 0;
+Margin.mergePage = function (a, b, now = Date.now()) {
+  const pages = [a, b].filter((p) => p && Array.isArray(p.anns));
+  if (!pages.length) return null;
+  const dead = {};
+  for (const p of pages) {
+    for (const [id, t] of Object.entries(p.dead || {})) if (Number(t) > (dead[id] || 0) && now - Number(t) < DEAD_KEEP_MS) dead[id] = Number(t);
+  }
+  const byId = new Map();
+  for (const p of pages) {
+    for (const ann of p.anns) {
+      if (!ann || !ann.id) continue;
+      const have = byId.get(ann.id);
+      // newer wins; on a tie, the same choice on every device
+      if (!have || stamp(ann) > stamp(have) || (stamp(ann) === stamp(have) && JSON.stringify(ann) > JSON.stringify(have))) byId.set(ann.id, ann);
+    }
+  }
+  const anns = [];
+  for (const ann of byId.values()) {
+    if (dead[ann.id] >= stamp(ann)) continue; // deleted after its last edit
+    delete dead[ann.id]; // edited after the delete (an undo): it stays
+    anns.push(ann);
+  }
+  anns.sort((x, y) => (x.start || 0) - (y.start || 0) || (x.id < y.id ? -1 : 1));
+  const newest = pages.reduce((x, y) => (stamp(y) > stamp(x) ? y : x));
+  const noteFrom = pages.reduce((x, y) => ((Number(y.pageNoteUpdated) || 0) > (Number(x.pageNoteUpdated) || 0) ? y : x));
+  const out = { url: newest.url || pages[0].url, title: newest.title || pages.map((p) => p.title).find(Boolean) || "", anns, updated: Math.max(...pages.map(stamp)) };
+  if (noteFrom.pageNote) Object.assign(out, { pageNote: noteFrom.pageNote, pageNoteUpdated: Number(noteFrom.pageNoteUpdated) || 0 });
+  if (Object.keys(dead).length) out.dead = dead;
+  return Margin.isEmptyPage(out) ? null : out;
+};
+
+// JSON with keys in a fixed order, so two equal copies compare equal.
+Margin.canon = function canon(v) {
+  if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+  return JSON.stringify(v === undefined ? null : v);
+};
+
+// One pass of the sync, given this Chrome's pages and the tracker's copy (an object of
+// pageKey -> page). Returns the pages to save here and the tracker's new copy (null = unchanged).
+Margin.syncPlan = function (local, cloud, now = Date.now()) {
+  const keys = new Set([...Object.keys(local), ...Object.keys(cloud)]);
+  const save = {}, remove = [], next = {};
+  for (const key of [...keys].sort()) {
+    const merged = Margin.mergePage(local[key], cloud[key], now);
+    if (merged) next[key] = merged;
+    const mine = local[key] ? Margin.mergePage(local[key], null, now) : null;
+    if (Margin.canon(merged) !== Margin.canon(mine)) merged ? (save[key] = merged) : local[key] && remove.push(key);
+  }
+  const changed = Margin.canon(next) !== Margin.canon(cloud);
+  return { save, remove, cloud: changed ? next : null };
+};
 
 Margin.newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -185,6 +263,12 @@ Margin.backupFile = function (pages, settings) {
 Margin.backupSettings = async function () {
   const { blockerSettings } = await chrome.storage.local.get("blockerSettings");
   return { marginNotes: await Margin.getSettings(), siteBlocker: blockerSettings || null };
+};
+
+Margin.allPageMap = async function () {
+  const map = {};
+  for (const page of await Margin.allPages()) map[page.url] = page;
+  return map;
 };
 
 Margin.markBackedUp = () => chrome.storage.local.set({ lastBackup: Date.now() });

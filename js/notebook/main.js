@@ -151,7 +151,10 @@ const BACKUP_KEYS = [
   'focus-log-v1', 'focus-tasks-v1', 'focus-active-task-v1', 'focus-settings-v1',
   // 🍅 written by the Pomodoro site blocker extension on the tracker's pages: the blocked sites and
   // their tier, so a new Chrome gets the list back (extension/rules.js sitesSync).
-  'site-blocker-sites-v1'
+  'site-blocker-sites-v1',
+  // 🖍️ written by the Margin Notes extension on the tracker's pages: every highlight and note, page by
+  // page, so they save to the account by themselves (margin-notes/src/common.js syncPlan).
+  'margin-notes-v1'
 ]
 
 // Cloud sync (shared module in sync.js): reuse the BACKUP_KEYS allowlist.
@@ -168,7 +171,9 @@ if (window.DataSync) {
     maxKeys: ['dsa-solve-counts-v1', 'google-log-reviews-v1'],   // on conflict keep the larger count
     // Two devices both edited the task list: union the tasks by id (a task's act count changes,
     // so a whole-entry union would show the same task twice).
-    deepKeys: { 'focus-tasks-v1': 'id' }
+    // Margin Notes: two devices that both changed one page keep both sides' highlights (by id); the
+    // extension then settles each highlight by its newest edit and its delete marks.
+    deepKeys: { 'focus-tasks-v1': 'id', 'margin-notes-v1': 'id' }
   })
   // No Sync or Pull button: check the cloud on every open and whenever the person comes back
   // to the tab, so another device's edits show up by themselves (edits upload via autoPush).

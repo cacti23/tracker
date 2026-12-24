@@ -319,10 +319,10 @@
     openId = null;
     pop.hidden = true;
     live.delete(ann.id);
-    await save((page) => (page.anns = page.anns.filter((x) => x.id !== ann.id)));
+    await save((page) => Margin.removeAnn(page, ann.id));
     paint();
     showToast("Highlight deleted", "Undo", async () => {
-      await save((page) => page.anns.push(ann));
+      await save((page) => Margin.reviveAnn(page, ann));
       anchorAll();
       paint();
     });
@@ -626,6 +626,57 @@
     if (msg.type === "scrollTo") reply({ ok: scrollToAnn(msg.id) });
     if (msg.type === "edit" && scrollToAnn(msg.id)) setTimeout(() => openPopover(msg.id, true), 450); // after the scroll settles
   });
+
+  // ---------- on the tracker: notes save to your account by themselves ----------
+  // See Margin.syncPlan. The tracker's sync uploads its copy, and brings back other devices' notes
+  // (it reloads the page after a download, so this runs again then). A write from here doesn't
+  // pass through the tracker's own code, so a storage event tells it that synced data changed.
+  if (location.origin === Margin.TRACKER_ORIGIN) {
+    let busy = false, again = false;
+    const syncNotes = async () => {
+      if (busy) return void (again = true);
+      busy = true;
+      try {
+        const raw = localStorage.getItem(Margin.SYNC_KEY);
+        let cloud = {};
+        if (raw) {
+          try { cloud = JSON.parse(raw); } catch { cloud = null; }
+        }
+        if (!cloud || typeof cloud !== "object" || Array.isArray(cloud)) return; // unreadable: never overwrite it
+        const plan = Margin.syncPlan(await Margin.allPageMap(), cloud);
+        const writes = {};
+        for (const [key, page] of Object.entries(plan.save)) writes[Margin.storeKey(key)] = page;
+        if (Object.keys(writes).length) await chrome.storage.local.set(writes);
+        if (plan.remove.length) await chrome.storage.local.remove(plan.remove.map(Margin.storeKey));
+        if (plan.cloud) {
+          const value = JSON.stringify(plan.cloud);
+          localStorage.setItem(Margin.SYNC_KEY, value);
+          dispatchEvent(new StorageEvent("storage", { key: Margin.SYNC_KEY, newValue: value, storageArea: localStorage }));
+        }
+        await chrome.storage.local.set({ lastSync: Date.now(), syncProblem: "" });
+      } catch (e) {
+        // storage full, or this is an old copy of the script after the extension reloaded
+        chrome.storage.local.set({ syncProblem: String((e && e.message) || e) }).catch(() => {});
+      } finally {
+        busy = false;
+        if (again) {
+          again = false;
+          setTimeout(syncNotes, 50);
+        }
+      }
+    };
+    let notesTimer;
+    const syncSoon = () => {
+      clearTimeout(notesTimer);
+      notesTimer = setTimeout(syncNotes, 800);
+    };
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && Object.keys(changes).some((k) => k.startsWith("page:"))) syncSoon();
+    });
+    addEventListener("storage", (e) => e.key === Margin.SYNC_KEY && e.isTrusted && syncSoon());
+    setInterval(syncNotes, 15000);
+    syncNotes();
+  }
 
   // ---------- on the tracker: the site blocker's list, for backups ----------
   // The site blocker keeps its list in the tracker's storage too (it syncs with the tracker). Keep
