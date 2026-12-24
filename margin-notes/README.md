@@ -34,7 +34,8 @@ Notes stay only in this Chrome (`chrome.storage.local`). Back up from **All note
 Doesn't run on Chrome's own pages, the Web Store or the PDF viewer.
 
 ## Keeping your notes safe
-- ⟳ Reload, or unzipping a new version over the same folder: notes stay.
-- **Remove** the extension, or load it from a different folder: notes are deleted.
-- Once a day, if your notes changed, a notification offers **💾 Back up now** (saves to `Downloads/margin-notes/`).
-- Before a reinstall, back up from **All notes → ⬇️ Backup (JSON)**, then **⬆️ Restore backup** after.
+- ☁️ **Saved by themselves:** whenever the tracker is open in this Chrome, your notes copy into it, and the tracker (signed in with GitHub) saves them to your account with the rest of your progress. Another computer gets them the same way: install Margin Notes, open the tracker, signed in. All notes → ☁️ shows when they last saved.
+- Two computers that changed the same page keep both sets of highlights; for one highlight the newer edit wins, and a deleted highlight stays deleted.
+- ⏰ **Backup reminder** (All notes): a set time each day (6 pm to start with) and/or when you come back to the computer. It comes only when notes changed and haven't reached the tracker yet. **💾 Back up now** saves to `Downloads/margin-notes/`.
+- **⬆️ Restore / upload backup** adds a backup file's highlights to your notes, and from there they sync to your account too.
+- ⟳ Reload, or unzipping a new version over the same folder: notes stay. **Remove** the extension, or load it from a different folder: this Chrome's copy is deleted, and comes back from the tracker.

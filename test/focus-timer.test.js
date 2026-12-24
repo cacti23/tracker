@@ -224,7 +224,7 @@ test('the focus log, tasks and settings sync to GitHub; the running timer stays 
   const keys = main.slice(main.indexOf('const BACKUP_KEYS'), main.indexOf(']', main.indexOf('const BACKUP_KEYS')))
   for (const k of ['focus-log-v1', 'focus-tasks-v1', 'focus-active-task-v1', 'focus-settings-v1']) assert.ok(keys.includes("'" + k + "'"), k)
   assert.ok(!keys.includes("'focus-state-v1'"))
-  assert.match(main, /deepKeys: \{ 'focus-tasks-v1': 'id' \}/)
+  assert.match(main, /deepKeys: \{ 'focus-tasks-v1': 'id'[,}]/)
 })
 
 // Adi, 2026-11-30: History fills itself; no form to add pomodoros by hand.

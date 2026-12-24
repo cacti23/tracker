@@ -226,3 +226,42 @@ test('backups carry the site blocker list from the tracker, and a restored list 
     assert.deepEqual(await sw.evaluate(() => chrome.storage.local.get('pendingBlocker')), {})
   } finally { await close() }
 })
+
+// Item 8: notes save by themselves. On the tracker the extension copies them into the tracker's synced
+// key (the tracker's sync counts it as an edit and uploads it), takes other devices' notes from it,
+// and a delete reaches it as a delete.
+test('notes go into the tracker as a synced edit, other devices\' notes come back, and deletes stick', { skip: SKIP, timeout: 90000 }, async () => {
+  const { context, sw, base, close } = await launch(true)
+  try {
+    const article = base + '/test/fixtures/margin-article.html'
+    await seed(sw, article, [ann('a1', 'Virtual nodes', 'spread load'), ann('a2', 'Hot keys', '')])
+    const tracker = await context.newPage()
+    const errors = []
+    tracker.on('pageerror', e => errors.push(e.message))
+    await tracker.goto(base + '/index.html')
+    const cloud = () => tracker.evaluate(() => JSON.parse(localStorage.getItem('margin-notes-v1') || 'null'))
+    await until(async () => { const c = await cloud(); return c && c[article] && c[article].anns.length === 2 }, 'the notes in the tracker')
+    assert.ok((await tracker.evaluate(() => JSON.parse(localStorage.getItem('dsa-sync-meta') || '{}'))).lastEditAt, 'the tracker counted it as an edit to upload')
+
+    // Another device added a highlight; the tracker's sync brought it down and reloaded.
+    await tracker.evaluate(url => {
+      const c = JSON.parse(localStorage.getItem('margin-notes-v1'))
+      c[url].anns.push({ id: 'b9', color: 'green', note: 'from the laptop', exact: 'Replication copies', prefix: '', suffix: '', start: 300, updated: Date.now() })
+      localStorage.setItem('margin-notes-v1', JSON.stringify(c))
+    }, article)
+    await tracker.reload()
+    const local = () => sw.evaluate(k => chrome.storage.local.get(k).then(o => o[k]), 'page:' + article)
+    await until(async () => (await local()).anns.some(a => a.id === 'b9'), 'the laptop\'s highlight here')
+
+    // Delete a1 here (as the side panel does): it leaves the tracker's copy and stays gone.
+    await sw.evaluate(k => chrome.storage.local.get(k).then(o => { const p = o[k]; Margin.removeAnn(p, 'a1'); return chrome.storage.local.set({ [k]: p }) }), 'page:' + article)
+    await until(async () => { const c = await cloud(); return !c[article].anns.some(a => a.id === 'a1') && c[article].dead && c[article].dead.a1 }, 'the delete in the tracker')
+    await tracker.reload()
+    await tracker.waitForTimeout(1500)
+    assert.ok(!(await local()).anns.some(a => a.id === 'a1'), 'the deleted highlight did not come back')
+    const lib = await context.newPage()
+    await lib.goto('chrome-extension://' + new URL(sw.url()).host + '/pages/library.html')
+    await until(async () => /Saved to the tracker/.test(await lib.textContent('#syncState')), 'the library to say it synced')
+    assert.deepEqual(errors, [])
+  } finally { await close() }
+})
