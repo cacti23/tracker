@@ -40,6 +40,8 @@ The service worker (`sw.js`) caches an app-shell list in `ASSETS`. If you add a 
 
 The 🌱 Life pages (`apps/habits.html`, `apps/gym-5day.html` and their files) live in the private repo cacti23/life, deployed as its own Vercel project. `vercel.json` rewrites their `/apps/` paths to it, so they open at the same addresses on this site with the same sign-in and saved data. Don't add files at those paths here (a file on disk wins over a rewrite), and change those pages in cacti23/life. The gym plan itself comes from a function in that project, at `/api/gym-plan` here (also a rewrite), which answers only the owner's GitHub token; the gym page gets the token from `DataSync.token()`. `test/life-rewrites.test.js` guards the rewrites.
 
+Adi's 🖍️ Margin Notes Chrome extension lives in the private repo cacti23/margin-notes, not here (Adi, 2026-12-24: keep it out of the public repo). The tracker only carries its data: the synced key `margin-notes-v1` in `BACKUP_KEYS` (merged with `deepKeys` by id), which the extension writes on the tracker's pages. `test/extension-sync-keys.test.js` guards the keys.
+
 ## Conventions
 
 - Commits have mostly been bare version bumps (`v219`). Descriptive messages are preferred for real changes.
