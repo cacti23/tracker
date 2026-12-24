@@ -22,7 +22,7 @@ for (const [name, width, height] of [['desktop', 1440, 900], ['tablet', 1180, 82
         const filler = document.createElement('div'); filler.style.height = '3000px'
         const last = document.createElement('div'); last.id = 'last-row'; last.textContent = 'last question'; last.style.height = '40px'
         document.getElementById('main-content').append(filler, last)
-        scrollTo(0, document.documentElement.scrollHeight)
+        scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })   // the page scrolls smoothly by default
       })
       await page.waitForTimeout(200)
       const { row, fab } = await page.evaluate(() => ({
