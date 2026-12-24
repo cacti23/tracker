@@ -6,6 +6,7 @@ chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: "highlight", title: "Highlight", contexts: ["selection"] });
   chrome.contextMenus.create({ id: "note", title: "Highlight and add note", contexts: ["selection"] });
+  chrome.contextMenus.create({ id: "pin", title: "📌 Pin a note here", contexts: ["page", "selection"] });
 });
 
 const tell = (tabId, type) => chrome.tabs.sendMessage(tabId, { type }, { frameId: 0 }).catch(() => {});
@@ -39,7 +40,7 @@ async function checkBackup() {
 }
 
 async function backupNow() {
-  const { filename, json } = Margin.backupFile(await Margin.allPages());
+  const { filename, json } = Margin.backupFile(await Margin.allPages(), await Margin.backupSettings());
   await chrome.downloads.download({
     url: "data:application/json;charset=utf-8," + encodeURIComponent(json),
     filename,

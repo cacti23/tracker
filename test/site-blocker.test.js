@@ -189,7 +189,8 @@ test('the content script tells the extension only when blocking turns on or off'
     chrome: { runtime: { sendMessage: m => sent.push(m) } },
     localStorage: { getItem: k => (k in ls ? ls[k] : null) },
     setInterval: fn => { timers.push(fn); return 1 }, clearInterval: () => {},
-    window: { addEventListener: (type, fn) => { if (type === 'storage') timers.storage = fn } },
+    // Every storage listener hears the event (the list sync adds a second one).
+    window: { addEventListener: (type, fn) => { if (type === 'storage') { const prev = timers.storage; timers.storage = e => { if (prev) prev(e); fn(e) } } } },
     Date, JSON,
   })
   assert.deepEqual(sent.map(m => m.until), [0], 'reports off on load')
@@ -298,4 +299,22 @@ test('in a browser: ✕ folds the banner into a 🔒 button that brings it back,
     assert.ok(!('' in saved), 'the row did not leak into the timer settings')
     assert.deepEqual(errors, [])
   } finally { await browser.close(); server.close() }
+})
+
+// Adi (2026-12-24): a new Chrome or computer should get the blocked list back without setting every
+// site again. The list is kept in the tracker's synced storage too, and the newer copy wins.
+test('the blocked list syncs through the tracker: the newer copy wins, and nothing is pushed over a real list', () => {
+  const list = [{ d: 'reddit.com', tier: 'full' }]
+  assert.equal(R.SITES_KEY, 'site-blocker-sites-v1')
+  assert.equal(R.sitesSync({ sites: [], updated: 0 }, { sites: list, updated: 5 }), 'pull', 'a fresh install takes the synced list')
+  assert.equal(R.sitesSync({ sites: list, updated: 9 }, { sites: [], updated: 5 }), 'push', 'a newer edit here goes up')
+  assert.equal(R.sitesSync({ sites: list, updated: 5 }, { sites: list, updated: 5 }), 'none')
+  assert.equal(R.sitesSync({ sites: list, updated: 0 }, null), 'push', 'a list from before this sync goes up once')
+  assert.equal(R.sitesSync({ sites: [], updated: 0 }, null), 'none', 'an empty fresh install pushes nothing over the cloud copy')
+  assert.equal(R.sitesSync({ sites: list, updated: 0 }, { sites: [], updated: 1 }), 'pull', 'any stamped copy beats a never-edited one')
+  assert.equal(R.sitesSync({ sites: list, updated: 3 }, { bad: true }), 'push', 'a broken tracker copy is replaced')
+})
+
+test('the tracker syncs the blocked list with the rest of the notebook', () => {
+  assert.match(read('js/notebook/main.js'), /'site-blocker-sites-v1'/)
 })

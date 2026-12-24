@@ -43,7 +43,8 @@ function draw() {
   })
 }
 
-function save(list) { chrome.storage.local.set({ sites: list }) }
+// sitesUpdated: when the list was last edited, so the newest list wins when it syncs through the tracker.
+function save(list) { chrome.storage.local.set({ sites: list, sitesUpdated: Date.now() }) }
 
 $('add').addEventListener('submit', function (e) {
   e.preventDefault()

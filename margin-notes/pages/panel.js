@@ -41,12 +41,13 @@ function card(a, onClick, tabId) {
   div.append(actions(a, tabId));
   const quote = document.createElement("div");
   quote.className = "quote";
-  quote.textContent = a.exact;
+  quote.textContent = a.kind === "pin" ? "📌 Pinned near: " + a.exact : a.exact;
   div.append(quote);
   if (a.note && a.note.trim()) {
     const note = document.createElement("div");
     note.className = "note";
-    note.textContent = a.note;
+    note.append(Margin.renderNote(a.note, (text) => jumpToText(tabId, text)));
+    note.addEventListener("click", (e) => e.target.closest("a, iframe, img") && e.stopPropagation());
     div.append(note);
   }
   if (!a.found) {
@@ -59,6 +60,19 @@ function card(a, onClick, tabId) {
   return div;
 }
 
+function jumpToText(tabId, text) {
+  chrome.tabs.sendMessage(tabId, { type: "scrollToText", text }, { frameId: 0 }).catch(() => {});
+}
+
+// 📄 Page notes: one free note for the whole page, the go-to place for everything on this topic.
+const pageNote = document.getElementById("pageNote");
+const pagePreview = document.getElementById("pagePreview");
+let pageNoteTimer;
+function showPagePreview(tabId) {
+  pagePreview.replaceChildren(Margin.renderNote(pageNote.value, (text) => jumpToText(tabId, text)));
+  pagePreview.hidden = !pageNote.value.trim();
+}
+
 async function load() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   try {
@@ -67,12 +81,23 @@ async function load() {
     current = null;
   }
   if (!current) {
+    document.getElementById("pageBox").hidden = true;
     count.textContent = "";
     list.innerHTML = `<p class="muted">Notes can't be added on this page. Chrome blocks extensions on its own pages, the Web Store and PDFs.<br><br>Just installed? Reload the tab once.</p>`;
     document.getElementById("copy").disabled = true;
     return;
   }
   document.getElementById("copy").disabled = false;
+  document.getElementById("pageBox").hidden = false;
+  if (document.activeElement !== pageNote) pageNote.value = current.pageNote || "";
+  pageNote.dataset.key = current.pageKey;
+  showPagePreview(tab.id);
+  pageNote.oninput = () => {
+    const key = current.pageKey, title = current.title, value = pageNote.value;
+    showPagePreview(tab.id);
+    clearTimeout(pageNoteTimer);
+    pageNoteTimer = setTimeout(() => Margin.updatePage(key, title, (p) => Object.assign(p, { pageNote: value, pageNoteUpdated: Date.now() })), 400);
+  };
   const anns = current.anns.sort((a, b) => a.start - b.start);
   count.textContent = anns.length ? `${anns.length} on this page` : "";
   if (!anns.length) {
@@ -84,8 +109,8 @@ async function load() {
 
 document.getElementById("library").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("pages/library.html") });
 document.getElementById("copy").onclick = async (e) => {
-  if (!current || !current.anns.length) return;
-  await navigator.clipboard.writeText(Margin.pageToMarkdown({ url: current.pageKey, title: current.title, anns: current.anns }));
+  if (!current || (!current.anns.length && !pageNote.value.trim())) return;
+  await navigator.clipboard.writeText(Margin.pageToMarkdown({ url: current.pageKey, title: current.title, anns: current.anns, pageNote: pageNote.value }));
   e.target.textContent = "✅ Copied";
   setTimeout(() => (e.target.textContent = "📋 Copy as Markdown"), 1500);
 };

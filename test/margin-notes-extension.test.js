@@ -15,17 +15,31 @@ async function until(check, what) {
   assert.fail('timed out waiting for ' + what)
 }
 
-async function launch() {
+// A copy of margin-notes/ that treats the local test server as the tracker.
+function copyFor(origin) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'margin-notes-'))
+  fs.cpSync(path.join(ROOT, 'margin-notes'), dir, { recursive: true })
+  const common = path.join(dir, 'src', 'common.js')
+  const src = fs.readFileSync(common, 'utf8')
+  assert.ok(src.includes('"https://tracker-roan-nine.vercel.app"'))
+  fs.writeFileSync(common, src.replace('"https://tracker-roan-nine.vercel.app"', JSON.stringify(origin)))
+  return dir
+}
+
+async function launch(asTracker) {
   const { chromium } = require('playwright')
   const { server, base } = await startServer()
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'margin-notes-profile-'))
-  const ext = path.join(ROOT, 'margin-notes')
+  const ext = asTracker ? copyFor(base) : path.join(ROOT, 'margin-notes')
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 },
     args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext],
   })
   const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
-  const close = async () => { await context.close(); server.close(); fs.rmSync(profile, { recursive: true, force: true }) }
+  const close = async () => {
+    await context.close(); server.close(); fs.rmSync(profile, { recursive: true, force: true })
+    if (asTracker) fs.rmSync(ext, { recursive: true, force: true })
+  }
   return { context, sw, base, close }
 }
 
@@ -129,5 +143,86 @@ test('a narrower window (the side panel opening) keeps the line being read in pl
     await page.waitForTimeout(400)
     const after = await page.evaluate(() => document.getElementById('p4').getBoundingClientRect().top)
     assert.ok(Math.abs(after - before) < 40, 'the paragraph moved ' + (after - before) + 'px')
+  } finally { await close() }
+})
+
+// Item 9: a 📌 pin is a note written on the article at a spot, with no highlight.
+test('📌 Pin makes a note on the article without colouring the words', { skip: SKIP, timeout: 90000 }, async () => {
+  const { context, sw, base, close } = await launch()
+  try {
+    const url = base + '/test/fixtures/margin-article.html'
+    const page = await context.newPage()
+    await page.goto(url)
+    await page.waitForTimeout(300)
+    await page.evaluate(() => {
+      const t = document.getElementById('p3').firstChild
+      const r = document.createRange(); r.setStart(t, 0); r.setEnd(t, 11)
+      getSelection().removeAllRanges(); getSelection().addRange(r)
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    })
+    await until(() => ui(page, '.bar').isVisible(), 'the bar')
+    await ui(page, '.bar button:has-text("Pin")').click()
+    await until(() => ui(page, '.pop textarea').isVisible(), 'the note box')
+    await ui(page, '.pop textarea').fill('see quorum below')
+    await until(async () => {
+      const saved = await sw.evaluate(k => chrome.storage.local.get(k), 'page:' + url)
+      const p = saved['page:' + url]
+      return p && p.anns[0] && p.anns[0].note === 'see quorum below' && p.anns[0].kind === 'pin'
+    }, 'the pin to save')
+    await page.keyboard.press('Escape')
+    await until(async () => /📌 see quorum below/.test(await ui(page, '.card').first().textContent().catch(() => '')), 'the pin card')
+    const painted = await page.evaluate(() => [...CSS.highlights.keys()].filter(k => !k.includes('note')).reduce((n, k) => n + CSS.highlights.get(k).size, 0))
+    assert.equal(painted, 0, 'a pin colours nothing')
+  } finally { await close() }
+})
+
+// Items 3, 4 and 9: pictures with their link shown as is, plain links as is, [[references]], and
+// HTML/CSS diagrams drawn in a sandbox where no script runs.
+test('All notes draws pictures, links as they are, references and sandboxed diagrams, with the page note', { skip: SKIP, timeout: 90000 }, async () => {
+  const { context, sw, base, close } = await launch()
+  try {
+    const url = base + '/test/fixtures/margin-article.html'
+    const note = ['![ring](https://example.test/ring.png)', 'more at https://example.test/page', '[[Quorum reads]]', '```diagram 120', '<div style="border:2px solid">A → B</div><script>parent.hacked = 1</script>', '```'].join('\n')
+    await seed(sw, url, [ann('a1', 'Virtual nodes', note)])
+    await sw.evaluate(k => chrome.storage.local.get(k).then(o => chrome.storage.local.set({ [k]: { ...o[k], pageNote: 'Topic: hashing', pageNoteUpdated: 2 } })), 'page:' + url)
+    const id = new URL(sw.url()).host
+    const lib = await context.newPage()
+    await lib.goto('chrome-extension://' + id + '/pages/library.html')
+    await until(() => lib.locator('.note-diagram').count().then(n => n === 1), 'the diagram')
+    assert.equal(await lib.getAttribute('.note-img img', 'src'), 'https://example.test/ring.png')
+    assert.equal(await lib.textContent('.note-img .note-link'), 'https://example.test/ring.png', 'the picture keeps its link, as is')
+    assert.equal(await lib.locator('.note-line > a.note-link').first().textContent(), 'https://example.test/page')
+    assert.equal(await lib.textContent('.note-ref'), '→ Quorum reads')
+    assert.equal(await lib.getAttribute('.note-diagram', 'sandbox'), '')
+    assert.equal(await lib.evaluate(() => getComputedStyle(document.querySelector('.note-diagram')).height), '120px')
+    assert.match(await lib.getAttribute('.note-diagram', 'srcdoc'), /A → B/)
+    assert.equal(await lib.evaluate(() => window.hacked), undefined, 'no script in a diagram runs')
+    assert.match(await lib.textContent('.pagenote'), /Topic: hashing/)
+  } finally { await close() }
+})
+
+// Item 10: a backup carries the site blocker's list (read on the tracker), and a restored list goes
+// back to the tracker, where the blocker picks it up.
+test('backups carry the site blocker list from the tracker, and a restored list goes back to it', { skip: SKIP, timeout: 90000 }, async () => {
+  const { context, sw, base, close } = await launch(true)
+  try {
+    const page = await context.newPage()
+    await page.goto(base + '/test/fixtures/margin-article.html')
+    await page.evaluate(() => localStorage.setItem('site-blocker-sites-v1', JSON.stringify({ sites: [{ d: 'reddit.com', tier: 'full' }, { d: 'youtube.com', tier: 'focus' }], updated: 7 })))
+    await page.reload()
+    await until(async () => (await sw.evaluate(() => Margin.backupSettings())).siteBlocker, 'the list copied from the tracker')
+    const settings = await sw.evaluate(() => Margin.backupSettings())
+    assert.deepEqual(settings.siteBlocker.sites.map(s => s.tier), ['full', 'focus'])
+    assert.equal(settings.marginNotes.margin, 'cards')
+    const file = await sw.evaluate(() => Margin.backupSettings().then(st => JSON.parse(Margin.backupFile([], st).json)))
+    assert.deepEqual(file.settings.siteBlocker.sites.length, 2)
+
+    await sw.evaluate(() => chrome.storage.local.set({ pendingBlocker: { sites: [{ d: 'x.com', tier: 'full' }] } }))
+    await page.reload()
+    await until(async () => {
+      const t = await page.evaluate(() => JSON.parse(localStorage.getItem('site-blocker-sites-v1')))
+      return t.sites[0].d === 'x.com' && t.updated > 7
+    }, 'the restored list in the tracker')
+    assert.deepEqual(await sw.evaluate(() => chrome.storage.local.get('pendingBlocker')), {})
   } finally { await close() }
 })

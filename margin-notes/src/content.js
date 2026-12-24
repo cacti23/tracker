@@ -59,7 +59,7 @@
     const noted = Object.fromEntries(COLORS.map((c) => [c, Object.assign(new Highlight(), { priority: 1 })]));
     for (const a of anns) {
       const entry = live.get(a.id);
-      if (!entry) continue;
+      if (!entry || a.kind === "pin") continue; // a pinned note marks a spot, it isn't a highlight
       (groups[a.color] || groups.yellow).add(entry.range);
       if (a.note && a.note.trim()) (noted[a.color] || noted.yellow).add(entry.range);
     }
@@ -105,6 +105,7 @@
     ...COLORS.map((c) => colorDot(c, (color) => createFromSelection(color, false))),
     el("span", { className: "sep" }),
     el("button", { className: "text", textContent: "📝 Note", type: "button", onclick: () => createFromSelection(lastColor, true) }),
+    el("button", { className: "text", textContent: "📌 Pin", title: "A note on the article here, without highlighting", type: "button", onclick: () => createFromSelection(lastColor, true, "pin") }),
   ]);
 
   // Popover shown when you click a highlight.
@@ -210,15 +211,21 @@
     selTimer = setTimeout(updateToolbar, 200);
   });
 
-  async function createFromSelection(color, withNote) {
+  async function createFromSelection(color, withNote, kind) {
     const range = selectedRange();
     if (!range) return;
+    await createAt(range, color, withNote, kind);
+  }
+  // Two kinds of note: a highlight (the words get a colour) and a pin ("📌"), a note written on
+  // the article at a spot, which colours nothing and shows only in the margin.
+  async function createAt(range, color, withNote, kind) {
     const index = Anchor.buildIndex(document.body);
     const quote = Anchor.describe(range, index);
     if (!quote) return;
     lastColor = color;
     const now = Date.now();
     const ann = { id: Margin.newId(), color, note: "", ...quote, created: now, updated: now };
+    if (kind === "pin") ann.kind = "pin";
     const painted = Anchor.toRange(index, quote.start, quote.start + quote.exact.length);
     live.set(ann.id, { range: painted, text: Anchor.normalize(painted.toString()) });
     anns = [...anns, ann];
@@ -344,7 +351,7 @@
   function annAtPoint(x, y) {
     for (const a of anns) {
       const entry = live.get(a.id);
-      if (!entry) continue;
+      if (!entry || a.kind === "pin") continue;
       for (const r of entry.range.getClientRects ? entry.range.getClientRects() : []) {
         if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return a.id;
       }
@@ -394,7 +401,8 @@
     const items = [];
     for (const a of anns) {
       const entry = live.get(a.id);
-      if (!entry || !a.note || !a.note.trim() || !entry.range.getClientRects) continue;
+      const pin = a.kind === "pin";
+      if (!entry || (!pin && !(a.note && a.note.trim())) || !entry.range.getClientRects) continue;
       const first = entry.range.getClientRects()[0];
       if (!first || (!first.width && !first.height)) continue;
       if (first.bottom < -200 || first.top > innerHeight + 200) continue;
@@ -405,9 +413,11 @@
     for (const { a, top, left } of items) {
       const gutter = left - 12;
       const asCard = settings.margin === "cards" && gutter >= CARD_MIN_GUTTER;
+      const icon = a.kind === "pin" ? "📌" : "📝";
+      const text = Margin.notePreview(a.note);
       const node = asCard
-        ? el("button", { className: "card " + a.color, type: "button", textContent: a.note.trim(), title: "Open this note" })
-        : el("button", { className: "marker", type: "button", textContent: "📝", title: a.note });
+        ? el("button", { className: "card " + a.color, type: "button", textContent: a.kind === "pin" ? "📌 " + text : text, title: "Open this note" })
+        : el("button", { className: "marker", type: "button", textContent: icon, title: text });
       const width = asCard ? Math.min(240, gutter - 12) : 20;
       if (asCard) node.style.width = width + "px";
       node.style.left = Math.max(2, gutter - width) + "px";
@@ -566,16 +576,78 @@
     return true;
   }
 
+  // "Refer to this section": [[some words]] in a note jumps to the first place with those words.
+  function scrollToText(text) {
+    const index = Anchor.buildIndex(document.body);
+    const hit = Anchor.locate({ exact: Anchor.normalize(text), prefix: "", suffix: "", start: 0 }, index);
+    if (!hit) return false;
+    const range = Anchor.toRange(index, hit.start, hit.end);
+    const target = range.startContainer.parentElement;
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (CAN_PAINT) {
+      CSS.highlights.set("mn-flash", Object.assign(new Highlight(range), { priority: 2 }));
+      setTimeout(() => CSS.highlights.delete("mn-flash"), 1400);
+    }
+    return true;
+  }
+
+  // Right-click → "📌 Pin a note here": pins the selection, or else the start of the paragraph
+  // that was right-clicked.
+  let lastContext = null;
+  document.addEventListener("contextmenu", (e) => (lastContext = e.target), true);
+  function pinHere() {
+    const sel = selectedRange();
+    if (sel) return createAt(sel, lastColor, true, "pin");
+    let block = lastContext && (lastContext.nodeType === Node.ELEMENT_NODE ? lastContext : lastContext.parentElement);
+    while (block && block !== document.body && getComputedStyle(block).display === "inline") block = block.parentElement;
+    if (!block || block === document.body) return;
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.data.trim() ? 1 : 3) });
+    const first = walker.nextNode();
+    if (!first) return;
+    const range = document.createRange();
+    const lead = first.data.length - first.data.trimStart().length;
+    range.setStart(first, lead);
+    range.setEnd(first, Math.min(first.data.length, lead + 60));
+    return createAt(range, lastColor, true, "pin");
+  }
+
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg.type === "highlight") createFromSelection(lastColor, false);
     if (msg.type === "note") createFromSelection(lastColor, true);
+    if (msg.type === "pin") pinHere();
+    if (msg.type === "scrollToText") reply({ ok: scrollToText(msg.text) });
     if (msg.type === "list") {
-      checkUrl().then(() => reply({ pageKey, title: document.title, anns: anns.map((a) => ({ ...a, found: live.has(a.id) })) }));
+      checkUrl().then(async () => {
+        const page = await Margin.loadPage(pageKey);
+        reply({ pageKey, title: document.title, pageNote: (page && page.pageNote) || "", anns: anns.map((a) => ({ ...a, found: live.has(a.id) })) });
+      });
       return true; // answers after the page's notes have loaded
     }
     if (msg.type === "scrollTo") reply({ ok: scrollToAnn(msg.id) });
     if (msg.type === "edit" && scrollToAnn(msg.id)) setTimeout(() => openPopover(msg.id, true), 450); // after the scroll settles
   });
+
+  // ---------- on the tracker: the site blocker's list, for backups ----------
+  // The site blocker keeps its list in the tracker's storage too (it syncs with the tracker). Keep
+  // a copy here so a backup carries it, and hand a restored list back to the tracker.
+  if (location.origin === Margin.TRACKER_ORIGIN) {
+    const announce = (key, value) => dispatchEvent(new StorageEvent("storage", { key, newValue: value, storageArea: localStorage }));
+    const bridgeBlocker = async () => {
+      try {
+        const { blockerSettings, pendingBlocker } = await chrome.storage.local.get(["blockerSettings", "pendingBlocker"]);
+        if (pendingBlocker && Array.isArray(pendingBlocker.sites)) {
+          const value = JSON.stringify({ sites: pendingBlocker.sites, updated: Date.now() });
+          localStorage.setItem(Margin.BLOCKER_KEY, value);
+          announce(Margin.BLOCKER_KEY, value);
+          await chrome.storage.local.remove("pendingBlocker");
+        }
+        const raw = localStorage.getItem(Margin.BLOCKER_KEY);
+        if (raw && raw !== JSON.stringify(blockerSettings || null)) await chrome.storage.local.set({ blockerSettings: JSON.parse(raw) });
+      } catch (e) {} // an old copy of this script after the extension reloaded, or a bad value: skip
+    };
+    bridgeBlocker();
+    setInterval(bridgeBlocker, 5000);
+  }
 
   Margin.getSettings().then((s) => {
     settings = s;
