@@ -153,7 +153,7 @@ const BACKUP_KEYS = [
   // their tier, so a new Chrome gets the list back (extension/rules.js sitesSync).
   'site-blocker-sites-v1',
   // 🖍️ written by the Margin Notes extension on the tracker's pages: every highlight and note, page by
-  // page, so they save to the account by themselves (margin-notes/src/common.js syncPlan).
+  // page, so they save to the account by themselves (syncPlan in the private repo cacti23/margin-notes).
   'margin-notes-v1'
 ]
 
