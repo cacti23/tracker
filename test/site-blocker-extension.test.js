@@ -161,6 +161,7 @@ test('the popup adds sites with a tier, offers focus mode only where a site has 
   try {
     const sw = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker')
     await seeded(sw)
+    await sw.evaluate(() => chrome.storage.local.set({ sites: [] })) // start this test from an empty list
     const popup = await context.newPage()
     const errors = []
     popup.on('pageerror', e => errors.push(e.message))
