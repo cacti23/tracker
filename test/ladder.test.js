@@ -48,36 +48,35 @@ test('every list problem is either a tracker question or a LeetCode link, never 
   ev(`rungExtras('nc250')`).forEach(x => assert.match(x.link, /^https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/$/))
 })
 
-test('🔁 stand-ins: each replaces a missing list problem, is a tracker question on no list, and stands in once', () => {
+test('every list problem is its exact tracker question: no links out, no stand-ins (v820)', () => {
   const { ev } = app()
-  const inTracker = new Set(ev(`[...rungKeys('all')]`))
-  const extras = ev(`RUNG_EXTRAS`)
-  const onAList = new Set(ev(`RUNG_NEETCODE_250`).map(n => 'LC_' + n))
-  const standIns = ev(`RUNG_STANDINS`)
-  const used = Object.values(standIns)
-  assert.equal(new Set(used).size, used.length, 'no tracker question stands in twice')
-  Object.entries(standIns).forEach(([n, k]) => {
-    assert.ok(extras[n], n + ' has a stand-in but is not a missing list problem')
-    assert.ok(inTracker.has(k), k + ' (for ' + n + ') is not a tracker question')
-    assert.ok(!onAList.has(k), k + ' (for ' + n + ') is already on a list, so it would fill no gap')
+  assert.deepEqual(ev(`Object.keys(RUNG_EXTRAS)`), [])
+  assert.equal(ev(`typeof RUNG_STANDINS`), 'undefined')
+  // The 23 that had 🔁 stand-ins are real questions now: one topic, one pattern, a link and a video each.
+  const added = [217, 73, 242, 647, 36, 695, 286, 202, 66, 1863, 953, 997, 67, 622, 1325, 1405, 473, 2707, 918, 1871, 649, 895, 2709]
+  assert.equal(new Set(added).size, 23)
+  added.forEach(n => {
+    const where = ev(`Object.entries(TOPIC_MODULES).filter(([t, m]) => m.questions['LC_${n}']).map(([t, m]) => m.patterns.filter(p => p.questionIds.includes('LC_${n}')).length)`)
+    assert.deepEqual(where, [1], 'LC_' + n + ' is in one topic and one pattern')
+    assert.ok(ev(`VIDEOS['${n}']`), 'LC_' + n + ' has a solution video')
+    assert.ok(ev(`rungTag('LC_${n}')`), 'LC_' + n + ' is on a list')
   })
+  // 286 Walls and Gates is LeetCode Premium, so it links the free NeetCode copy.
+  assert.match(ev(`_questionForKey('LC_286').link`), /^https:\/\/neetcode\.io\/problems\/islands-and-treasure/)
+  assert.match(ev(`_questionForKey('LC_286').title`), /\(NeetCode\)$/)
 })
 
-test('a stand-in counts on the rung where its list problem first appears and every rung above', () => {
-  const { ev } = app(revise({ LC_448: solid }))
-  // 73 Set Matrix Zeroes is on Blind 75; 448 stands in for it.
-  ;['b75', 'nc150', 'nc250'].forEach(r => assert.ok(ev(`rungKeys('${r}').has('LC_448')`), 'LC_448 missing from ' + r))
-  assert.equal(ev(`rungKeys('b75').has('LC_73')`), false)
-  assert.deepEqual(ev(`rungStandInFor('LC_448', 'b75')`), { num: 73, title: 'Set Matrix Zeroes' })
-  assert.equal(ev(`rungStandInFor('LC_1', 'b75')`), null)
-  assert.equal(ev(`rungProgress('b75').solid`), 1, 'its own ✓ grade moves the rung')
-  // 36 Valid Sudoku joins at NeetCode 150, so its stand-in is not on Blind 75.
-  assert.equal(ev(`rungKeys('b75').has('LC_37')`), false)
-  assert.ok(ev(`rungKeys('nc150').has('LC_37')`))
-  // The replaced problem keeps its LeetCode link, now naming the stand-in.
-  const x = ev(`rungExtras('b75').find(e => e.num === 73)`)
-  assert.equal(x.standIn, 'LC_448')
-  assert.match(x.link, /set-matrix-zeroes/)
+test('🏷️ list badge: the smallest list a question is on, shown on topic, practice and list rows', () => {
+  const { ev } = app()
+  assert.equal(ev(`rungTag('LC_1')`), '75', 'Blind 75 wins though 150 and 250 hold it too')
+  assert.equal(ev(`rungTag('LC_36')`), '150')
+  assert.equal(ev(`rungTag('LC_1929')`), '250')
+  assert.equal(ev(`rungTag('LC_448')`), '', 'on no list')
+  assert.equal(ev(`listTagBadge('LC_448')`), '')
+  const n = t => ev(`[...rungKeys('nc250')].filter(k => rungTag(k) === '${t}').length`)
+  assert.deepEqual([n('75'), n('150'), n('250')], [75, 75, 99])
+  const q = ev(`JSON.stringify(_questionForKey('LC_73'))`)
+  assert.match(ev(`buildQuestionAccordionItem('LC_73', ${q}, 'g', 0)`), /class="badge list-tag list-tag-75"[^>]*>75</)
 })
 
 test('progress comes from the grades: ✓ solid, ~/✗ (or queued to re-code) weak, never graded todo', () => {
@@ -134,9 +133,8 @@ test('the dashboard draws the ladder with the current rung marked, and Practice 
   const html = ctx.getElement('ladder-panel').innerHTML
   assert.match(html, /Revision ladder/)
   assert.match(html, /Blind 75[^<]*<span class="ladder-here">you are here/)
-  assert.match(html, /list problems aren't in the tracker yet/)
-  assert.match(html, /Set Matrix Zeroes<\/a> <span class="ladder-standin">🔁 448\. Find All Numbers Disappeared/, 'a replaced problem names its stand-in')
-  assert.doesNotMatch(html, /on LeetCode<\/span>/, 'every list problem is in the tracker or has a stand-in, so no rung counts links')
+  assert.doesNotMatch(html, /list problems aren't in the tracker yet/, 'every list problem is a tracker question')
+  assert.doesNotMatch(html, /on LeetCode<\/span>/, 'so no rung counts links')
   ctx.ev(`_dashPracticeRung('b75')`)
   assert.equal(ctx.ev(`_qpRung`), 'b75')
   assert.ok(ctx.ev(`_qpResults.length`) > 0)
@@ -144,18 +142,18 @@ test('the dashboard draws the ladder with the current rung marked, and Practice 
   ctx.ev(`_qpResults.map(([k]) => k)`).forEach(k => assert.ok(b75.has(k)))
   ctx.ev(`_qpCount = 75; _qpGenerate()`)
   const rows = ctx.getElement('qp-results').innerHTML
-  assert.ok(ctx.ev(`_qpResults.some(([k]) => k === 'LC_448')`), 'a full Blind 75 set holds the stand-in')
-  assert.match(rows, /class="ladder-standin[^"]*" title="Stand-in for 73\. Set Matrix Zeroes/)
+  assert.ok(ctx.ev(`_qpResults.some(([k]) => k === 'LC_73')`), 'a full Blind 75 set holds Set Matrix Zeroes itself')
+  assert.equal((rows.match(/class="badge list-tag list-tag-75[^"]*"/g) || []).length, ctx.ev(`_qpResults.length`), 'each row carries its 75 badge')
   ctx.ev(`_dashPracticeRung('all')`)
   assert.ok(ctx.ev(`_qpResults.length`) > 0, 'the last rung picks every topic, so it can generate')
 })
 
-test('every rung can be finished here: each list problem is a tracker question or has a 🔁 stand-in', () => {
+test('every rung can be finished here: each list problem is a tracker question', () => {
   const { ev } = app()
   assert.equal(ev(`rungKeys('b75').size`), 75)
   assert.equal(ev(`rungKeys('nc150').size`), 150)
   assert.equal(ev(`rungKeys('nc250').size`), 249)
-  assert.deepEqual(ev(`rungExtras('nc250').filter(x => !x.standIn)`), [])
+  assert.deepEqual(ev(`rungExtras('nc250')`), [])
   // The problems that had no close match are real questions now, each in one pattern of its topic.
   ;[54, 48, 271, 134, 7, 2013, 304, 1071].forEach(n => {
     const where = ev(`Object.entries(TOPIC_MODULES).filter(([t, m]) => m.questions['LC_${n}']).map(([t, m]) => m.patterns.filter(p => p.questionIds.includes('LC_${n}')).length)`)
@@ -164,24 +162,30 @@ test('every rung can be finished here: each list problem is a tracker question o
 })
 
 test('📋 the sidebar lists Blind 75, NeetCode 150 and NeetCode 250 with Solved counts', () => {
-  const ctx = app({ 'dsa-progress-v1': JSON.stringify({ LC_1: { status: 'Solved' }, LC_448: { status: 'Solved' } }) })
+  const ctx = app({ 'dsa-progress-v1': JSON.stringify({ LC_1: { status: 'Solved' }, LC_73: { status: 'Solved' }, LC_448: { status: 'Solved' } }) })
   ctx.ev(`_buildListNav()`)
   const html = ctx.getElement('nav-lists').innerHTML
   ;['b75', 'nc150', 'nc250'].forEach(k => assert.match(html, new RegExp('id="nav-list-' + k + '"')))
   assert.doesNotMatch(html, /nav-list-all/, 'the last rung is every question, which the topics already cover')
-  assert.deepEqual(ctx.ev(`_listNavCounts('b75')`), { solved: 2, total: 75 }, 'LC_448 counts as the stand-in for Set Matrix Zeroes')
+  assert.deepEqual(ctx.ev(`_listNavCounts('b75')`), { solved: 2, total: 75 }, 'LC_448 is on no list, so it does not count')
   assert.match(html, /id="nav-badge-list-b75"[^>]*>2\/75</)
 })
 
-test('📋 a list page shows every problem grouped by topic, with stand-ins naming the original', () => {
+test('📋 a list page shows every problem grouped by topic, each with its list badge', () => {
   const ctx = app(revise({ LC_1: solid, LC_121: shaky }))
   ctx.ev(`loadList('b75')`)
   const html = ctx.getElement('view-list').innerHTML
   assert.equal((html.match(/class="ps-q-row recent-row"/g) || []).length, 75)
   assert.match(html, /75 problems · <span class="rg-solid">✓ 1<\/span> · 1 ~\/✗ to fix · 73 not graded yet/)
-  assert.match(html, /Find All Numbers Disappeared in an Array<\/span><a href="https:\/\/leetcode\.com\/problems\/set-matrix-zeroes\/"[^>]*>🔁 73\. Set Matrix Zeroes<\/a>/)
+  assert.match(html, /Set Matrix Zeroes<\/span>/, 'Set Matrix Zeroes is there as itself')
+  assert.doesNotMatch(html, /Find All Numbers Disappeared/, 'its old stand-in is not on the list')
+  assert.equal((html.match(/class="badge list-tag list-tag-75[^"]*"/g) || []).length, 75)
   assert.match(html, /Spiral Matrix/, 'a problem added for the list is there as itself')
   assert.equal(ctx.ev(`localStorage.getItem(CURRENT_VIEW_KEY)`), 'list:b75')
+  ctx.ev(`loadList('nc250')`)
+  const all = ctx.getElement('view-list').innerHTML
+  assert.equal((all.match(/list-tag-150/g) || []).length, 75)
+  assert.equal((all.match(/list-tag-250/g) || []).length, 99)
   ctx.ev(`loadList('gone')`)
   assert.equal(ctx.ev(`localStorage.getItem(CURRENT_VIEW_KEY)`), 'dashboard', 'an unknown list falls back to the dashboard')
 })

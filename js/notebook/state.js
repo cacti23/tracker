@@ -34,6 +34,19 @@ function _countedStatus(lcKey) {
 const FREQ_DOT   = { High: '🔴', Medium: '🟡', Low: '⚪' }
 const FREQ_LABEL = { High: 'High', Medium: 'Medium', Low: 'Low' }
 const FREQ_DESC  = { High: 'asked very often — drill first', Medium: 'commonly asked', Low: 'less common — pattern completeness' }
+// 🏷️ List badge (rungTag in data.js): the smallest list a question is on, so a Blind 75 question
+// reads 75 though NeetCode 150 and 250 hold it too. Nothing for a question on no list.
+const LIST_TAG_TITLE = {
+  '75': 'Blind 75 (also on NeetCode 150 and 250)',
+  '150': 'NeetCode 150 (also on NeetCode 250), not Blind 75',
+  '250': 'NeetCode 250, not NeetCode 150',
+}
+function listTagBadge(lcKey, extraCls) {
+  const t = rungTag(lcKey)
+  if (!t) return ''
+  return '<span class="badge list-tag list-tag-' + t + (extraCls || '') + '" title="' + LIST_TAG_TITLE[t] + '">' + t + '</span>'
+}
+
 function freqBadge(q, extraCls) {
   const f = q && q.freq
   if (!f || !FREQ_LABEL[f]) return ''

@@ -139,6 +139,7 @@ function _buildReviseItem([lcKey, q], i, ctx) {
     // Dashboard rows drop difficulty (and never had status) to match the plain generator's rows —
     // frequency stays instead. Per-topic Graded/By Pattern keep difficulty, untouched.
     (ctx === 'ps' ? _diffBadge(q) : (q.freq ? freqBadge(q, ' flex-shrink-0') : '')) +
+    listTagBadge(lcKey, ' flex-shrink-0') +
     codeBadge +
     (doneThisSession ? _reviseGradeBadge(lcKey) : '') +
     '<span class="rev-grade-group flex-shrink-0">' +
@@ -168,6 +169,7 @@ function _buildRecentItem([lcKey, q], i) {
     '<span class="ps-q-num">' + (i + 1) + '</span>' +
     _titleLink(q) +
     _diffBadge(q) +
+    listTagBadge(lcKey, ' flex-shrink-0') +
     '<span class="revise-grade-badge ' + badge[0] + '">' + badge[1] + '</span>' +
     (ts ? '<span class="rev-ago" title="' + escHtml(new Date(ts).toLocaleString()) + '">' + _agoLabel(ts) + '</span>' : '') +
     _lcLink(q) +
@@ -215,6 +217,7 @@ function _buildPinnedItem([lcKey, q], i) {
     '<span class="ps-q-num">' + (i + 1) + '</span>' +
     _titleLink(q) +
     _diffBadge(q) +
+    listTagBadge(lcKey, ' flex-shrink-0') +
     _jumpBtn(lcKey) +
     '<button type="button" class="ps-q-link" title="Unpin" aria-label="Unpin" data-click="onPinBtnClick" data-args="' + Actions.attrArgs([lcKey]) + '" data-stop>📌</button>' +
     _lcLink(q) +
@@ -264,9 +267,6 @@ function _buildPracticeItem([lcKey, q], i, showTopic) {
   const jumpBtn = showTopic ? '' : _jumpBtn(lcKey)
   // Saved-solution link — same 🔗 to your last submission that Graded/By Pattern rows have.
   const subLink = _subLink(lcKey)
-  // 🔁 On a dashboard ladder-rung set, a stand-in names the list problem it is counted for.
-  const stood = showTopic && _qpRung !== 'all' ? rungStandInFor(lcKey, _qpRung) : null
-  const standIn = stood ? '<span class="ladder-standin flex-shrink-0" title="' + escHtml('Stand-in for ' + stood.num + '. ' + stood.title + ', which isn\'t in the tracker') + '">🔁 ' + stood.num + '</span>' : ''
   // Solve-list rows also get the same ✓/~/✗ grade buttons Graded/By Pattern have. ✓ is the ONLY
   // way to mark a question Solved here now (see _practiceGrade / _psCreditCleanSolve).
   const chosen = g => (rv && rv.grade === g) ? ' rev-chosen' : ''
@@ -282,8 +282,8 @@ function _buildPracticeItem([lcKey, q], i, showTopic) {
     dueDot +
     topicIcon +
     '<span class="ps-q-title" title="' + escHtml(q.title) + '">' + escHtml(q.title) + '</span>' +
-    standIn +
     (q.freq ? freqBadge(q, ' flex-shrink-0') : '') +
+    listTagBadge(lcKey, ' flex-shrink-0') +
     gradeBtns +
     jumpBtn +
     subLink +

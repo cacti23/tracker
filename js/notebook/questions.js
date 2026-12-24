@@ -236,6 +236,7 @@ function buildQuestionAccordionItem(lcKey, q, groupId, index) {
     '<span class="q-meta">' +
     '<span class="badge bg-' + DIFFICULTY_BADGE[q.difficulty] + ' q-badge">' + q.difficulty + '</span>' +
     (q.freq ? '<span class="q-badge-sep"></span>' + freqBadge(q) : '') +
+    (rungTag(lcKey) ? '<span class="q-badge-sep"></span>' + listTagBadge(lcKey) : '') +
     _reviseGradeBadge(lcKey) +
     (existingNote ? '<span class="q-badge-sep"></span><span class="badge bg-secondary q-badge" title="Has notes">📝</span>' : '') +
     '</span>' +
