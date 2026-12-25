@@ -38,11 +38,23 @@ function closeOpenTabs(sites) {
   var patterns = []
   sites.forEach(function (d) { patterns.push('*://' + d + '/*', '*://*.' + d + '/*') })
   chrome.tabs.query({ url: patterns }, function (tabs) {
-    ;(tabs || []).forEach(function (tab) {
-      if (tab.url && BlockerRules.isListed(new URL(tab.url).hostname, sites)) chrome.tabs.update(tab.id, { url: BLOCKED_PAGE + '#' + tab.url })
-    })
+    ;(tabs || []).forEach(function (tab) { sendToBlockedPage(tab.id, tab.url, sites) })
   })
 }
+
+function sendToBlockedPage(tabId, url, sites) {
+  if (BlockerRules.isListedUrl(url, sites)) chrome.tabs.update(tabId, { url: BLOCKED_PAGE + '#' + url })
+}
+
+// Gmail (and other sites with their own service worker) can open a page from its cache without a network
+// request, and Chrome's block rule only sees network requests, so a new Gmail tab slipped through
+// (Adi, 2026-12-25). So any tab that lands on a listed site during a focus block is sent to the 🍅 page here too.
+chrome.tabs.onUpdated.addListener(function (tabId, change) {
+  if (!change.url) return
+  chrome.storage.local.get({ sites: [], until: 0 }, function (saved) {
+    if (saved.until > Date.now()) sendToBlockedPage(tabId, change.url, BlockerRules.blockedSites(saved))
+  })
+})
 
 chrome.runtime.onMessage.addListener(function (msg) {
   if (msg && msg.type === 'focus') chrome.storage.local.set({ until: Number(msg.until) || 0 })
