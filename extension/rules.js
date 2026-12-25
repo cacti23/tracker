@@ -57,6 +57,12 @@ var BlockerRules = (function () {
     return (sites || []).some(function (d) { return host === d || host.slice(-(d.length + 1)) === '.' + d })
   }
 
+  // The same check for a whole address: only http(s) pages, so the 🍅 page itself is never sent again.
+  function isListedUrl(url, sites) {
+    try { url = new URL(url) } catch (e) { return false }
+    return (url.protocol === 'http:' || url.protocol === 'https:') && isListed(url.hostname, sites)
+  }
+
   // The address the blocked page keeps after its "#": only a plain web address, never a script or extension URL.
   function originalUrl(hash) {
     var u = String(hash || '').replace(/^#/, '')
@@ -92,6 +98,6 @@ var BlockerRules = (function () {
     return Number(saved && saved.until) > now && entries(saved).some(function (e) { return e.tier === 'focus' && isYoutube(e.d) })
   }
 
-  return { STATE_KEY: STATE_KEY, SITES_KEY: SITES_KEY, sitesSync: sitesSync, DEFAULT_SITES: DEFAULT_SITES, startingSites: startingSites, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, originalUrl: originalUrl,
+  return { STATE_KEY: STATE_KEY, SITES_KEY: SITES_KEY, sitesSync: sitesSync, DEFAULT_SITES: DEFAULT_SITES, startingSites: startingSites, blockUntil: blockUntil, cleanDomain: cleanDomain, isListed: isListed, isListedUrl: isListedUrl, originalUrl: originalUrl,
     isYoutube: isYoutube, hasFocusMode: hasFocusMode, entries: entries, blockedSites: blockedSites, youtubeFocus: youtubeFocus }
 })()

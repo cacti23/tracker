@@ -109,6 +109,7 @@ function fakeChrome(now) {
         return p.includes('://*.') ? host.endsWith('.' + d) : host === d
       }))),
       update: (id, { url }) => log.moved.push([id, url]),
+      onUpdated: on('tabUpdated'),
     },
   }
   // Chrome runs each file on its own (importScripts loads rules.js first), so the vm does too.
@@ -330,4 +331,26 @@ test('a first install starts with Adi\'s list, and an existing or emptied list i
   for (const e of first) assert.equal(R.cleanDomain(e.d), e.d, e.d + ' is a clean domain')
   // Saved with no edit time, so a synced list from the tracker always replaces it.
   assert.equal(R.sitesSync({ sites: first, updated: 0 }, { sites: [], updated: 1 }), 'pull')
+})
+
+// Adi (2026-12-25): with Gmail listed, the open tab moved to the 🍅 page, but a new tab with the same
+// link opened Gmail. Gmail's own service worker serves the page from its cache, which Chrome's block
+// rule never sees, so the service worker also moves any tab that lands on a listed site.
+test('a new tab on a listed site moves to the 🍅 page during a block, even with a full link and #fragment', () => {
+  const now = { t: 1000 }
+  const { store, listeners, log } = fakeChrome(now)
+  assert.equal(R.cleanDomain('https://mail.google.com/mail/u/0/#inbox'), 'mail.google.com', 'a pasted link saves as its site')
+  store.sites = [{ d: 'mail.google.com', tier: 'full' }]
+  listeners.tabUpdated(11, { url: 'https://mail.google.com/mail/u/0/#inbox' })
+  assert.deepEqual(log.moved, [], 'no block running: Gmail opens')
+
+  listeners.message({ type: 'focus', until: 1000 + 25 * MIN })
+  log.moved.length = 0
+  listeners.tabUpdated(11, { url: 'https://mail.google.com/mail/u/0/#inbox' })
+  listeners.tabUpdated(12, { status: 'complete' })
+  listeners.tabUpdated(13, { url: 'https://www.google.com/search?q=mail.google.com' })
+  listeners.tabUpdated(14, { url: 'chrome-extension://abc/blocked.html#https://mail.google.com/' })
+  assert.deepEqual(log.moved, [[11, 'chrome-extension://abc/blocked.html#https://mail.google.com/mail/u/0/#inbox']],
+    'only the Gmail tab moves: not a tab with no new address, another site, or the 🍅 page itself')
+  assert.equal(R.isListedUrl('https://evilmail.google.com.example/', ['mail.google.com']), false, 'a look-alike host is not listed')
 })
