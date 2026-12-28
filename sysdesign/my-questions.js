@@ -428,6 +428,14 @@
   // One record of every grade, so the drill thread (which reads only the repo) sees page misses too.
   // ❌ is written as the drill's 🔧 (missed), so the repo keeps one grade vocabulary.
   function repoGrade(g) { return g === '❌' ? '🔧' : g }
+  // Unsaved grades of questions still in the bank. A grade for a question the bank dropped (the Drill
+  // review, sd-quiz-private #50/#51, removed ~500) has no card to go into, so counting it read as
+  // "1 grade waiting" forever (Adi, 2026-12-28). Its record stays on this device.
+  function waiting(p, items) {
+    var inBank = {}
+    items.forEach(function (it) { inBank[it.id] = true })
+    return Object.keys(p).reduce(function (n, k) { return n + (inBank[k] ? unsaved(p[k]) : 0) }, 0)
+  }
   // Apply { ID: { g, u, last } } to one question file's text. Returns { text, done: [ids] }.
   function applyGrades(text, grades) {
     var lines = String(text).split('\n'), done = [], fence = false
@@ -642,7 +650,7 @@
   }
 
   root.MyQuestions = { OWNER: OWNER, REPO: REPO, PKEY: PKEY, md: md, splitAnswer: splitAnswer, answerHtml: answerHtml, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc,
-    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, typeOf: typeOf, chainOf: chainOf, chains: chains, chainPick: chainPick, ladder: ladder, lessonOrder: lessonOrder, migrateDrill100: migrateDrill100, smartPick: smartPick, skipAt: skipAt, PLACE: PLACE, placeSnapshot: placeSnapshot, placeRestore: placeRestore, gradeRow: gradeRow, applyGrades: applyGrades, saveGrades: saveGrades }
+    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, typeOf: typeOf, chainOf: chainOf, chains: chains, chainPick: chainPick, ladder: ladder, lessonOrder: lessonOrder, migrateDrill100: migrateDrill100, smartPick: smartPick, skipAt: skipAt, PLACE: PLACE, placeSnapshot: placeSnapshot, placeRestore: placeRestore, gradeRow: gradeRow, applyGrades: applyGrades, saveGrades: saveGrades, waiting: waiting }
   if (typeof module !== 'undefined' && module.exports) module.exports = root.MyQuestions
 
 
@@ -826,7 +834,7 @@
     })
   }
   function showSave() {
-    var p = readPractice(LS), wait = Object.keys(p).reduce(function (n, k) { return n + unsaved(p[k]) }, 0)
+    var wait = waiting(readPractice(LS), repoItems)
     var msg = saveState === 'saving' ? '⏳ Saving grades to your repo…'
       : saveState === 'noperm' ? '🔑 Grades are saved on this device only. To save them into your repo, give the GitHub App <b>Contents: Read and write</b>, then sign in again.'
       : saveState === 'auth' ? '🔑 Your GitHub sign-in expired, so grades are kept on this device. Sign out of the hub and sign in with GitHub again to save them.'
