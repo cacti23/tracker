@@ -394,3 +394,30 @@ test('load: an expired sign-in token is renewed before the questions are read', 
   assert.equal((await MQ.load({ localStorage: d.ls, fetch })).state, 'ok')
   assert.ok(!d.calls.some((c) => c.auth === 'ghu_old'))
 })
+
+// Adi, 2026-12-28 (after v827): the page said only "no answer from GitHub". A request that gets no
+// answer now names what failed and where, and the other files still save.
+test('write-back: a request with no answer names the error and file, and other files still save', async () => {
+  const mem = { ...OWNER_LS }
+  const ls = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v) } }
+  const B = FILE.replace(/XX-/g, 'YY-')
+  let p = MQ.record({}, 'XX-Q002', '❌', '2026-12-28')
+  p = MQ.record(p, 'YY-Q002', '✅', '2026-12-28')
+  mem[MQ.PKEY] = JSON.stringify(p)
+  const items = MQ.parseFile('a.md', FILE).items.concat(MQ.parseFile('b.md', B).items)
+  const gets = []
+  const fetch = async (url, o = {}) => {
+    if (o.method === 'PUT') { if (/a\.md$/.test(url)) throw new TypeError('Failed to fetch'); return { ok: true, status: 200 } }
+    gets.push(o.cache)
+    return { ok: true, status: 200, json: async () => ({ sha: 'abc', content: Buffer.from(/a\.md$/.test(url) ? FILE : B).toString('base64') }) }
+  }
+  const res = await MQ.saveGrades({ localStorage: ls, fetch }, items)
+  assert.equal(res.state, 'error')
+  assert.equal(res.status, 0)
+  assert.equal(res.why, 'Failed to fetch · saving a')
+  assert.equal(res.saved, 1, 'b.md still saved')
+  const after = JSON.parse(mem[MQ.PKEY])
+  assert.equal(after['XX-Q002'].u, 1, 'the failed one waits for the next try')
+  assert.equal(after['YY-Q002'].u, 0)
+  assert.deepEqual(gets, ['no-store', 'no-store'], 'never a browser-cached copy with a stale sha')
+})

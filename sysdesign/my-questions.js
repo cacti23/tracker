@@ -479,12 +479,16 @@
     if (renewed === 'dead') return Promise.resolve({ state: 'auth', saved: 0 })
     var h = { Authorization: 'token ' + c.token, Accept: 'application/vnd.github+json' }
     var saved = 0
+    // A failure with no HTTP status (the request never got an answer, or the answer couldn't be read)
+    // carries what failed and where, so the page can say it (Adi, 2026-12-28: "no answer from GitHub"
+    // alone told us nothing). no-store: a browser-cached copy would carry a stale sha.
+    function why(step, sec) { return function (e) { throw e && (e.status || e.why) ? e : { status: 0, why: ((e && (e.message || e.name)) || String(e)) + ' · ' + step + ' ' + sec } } }
     function one(sec, retry) {
       var url = API + '/repos/' + REPO + '/contents/' + DIR + '/' + encodeURIComponent(sec + '.md')
-      return deps.fetch(url, { headers: h }).then(function (r) {
+      return deps.fetch(url, { headers: h, cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw { status: r.status }
         return r.json()
-      }).then(function (f) {
+      }).catch(why('reading', sec)).then(function (f) {
         var res = applyGrades(b64decode(f.content), bySec[sec])
         if (!res.done.length) return
         var body = JSON.stringify({ message: 'Practice on the hub: ' + res.done.length + ' grade' + (res.done.length > 1 ? 's' : '') + ' (' + sec + ')', content: b64encode(res.text), sha: f.sha })
@@ -497,10 +501,12 @@
           savePractice(deps.localStorage, now)
           saved += res.done.length
         })
-      })
+      }).catch(why('saving', sec))
     }
-    return secs.reduce(function (pr, sec) { return pr.then(function () { return one(sec) }) }, Promise.resolve())
-      .then(function () { return { state: 'ok', saved: saved } })
+    // One file that fails doesn't hold back the others; the first failure is what gets reported.
+    var first = null
+    return secs.reduce(function (pr, sec) { return pr.then(function () { return one(sec).catch(function (e) { first = first || e || { status: 0 } }) }) }, Promise.resolve())
+      .then(function () { if (first) throw first; return { state: 'ok', saved: saved } })
       .catch(function (e) {
         var st = e && e.status
         if (st === 403 || st === 404) return { state: 'noperm', saved: saved }
@@ -512,7 +518,7 @@
             return saveGrades(deps, items, 'again').then(function (r) { r.saved += saved; return r })
           })
         }
-        return st === 401 ? { state: 'auth', saved: saved } : { state: 'error', saved: saved, status: st || 0 }
+        return st === 401 ? { state: 'auth', saved: saved } : { state: 'error', saved: saved, status: st || 0, why: (e && e.why) || '' }
       })
   }
 
@@ -797,14 +803,14 @@
   }
   // Repo write-back state, shown next to the stats: 'idle' | 'saving' | 'saved' | 'noperm' | 'auth' | 'error'.
   // saveCode: GitHub's status on the last 'error' (0 = no answer), so the message says what failed.
-  var saveTimer = null, saveState = 'idle', saveCode = 0
+  var saveTimer = null, saveState = 'idle', saveCode = 0, saveWhy = ''
   function saveNow() {
     clearTimeout(saveTimer)
     if (saveState === 'saving') return
     saveState = 'saving'; showSave()
     saveGrades({ localStorage: LS, fetch: fetch.bind(window) }, repoItems).then(function (res) {
       saveState = res.state === 'ok' || res.state === 'none' ? 'saved' : res.state
-      saveCode = res.status || 0
+      saveCode = res.status || 0; saveWhy = res.why || ''
       if (res.state === 'ok') {
         // The repo now holds these grades: fold them into the loaded cards so counts stay right.
         var p = readPractice(LS)
@@ -824,7 +830,7 @@
     var msg = saveState === 'saving' ? '⏳ Saving grades to your repo…'
       : saveState === 'noperm' ? '🔑 Grades are saved on this device only. To save them into your repo, give the GitHub App <b>Contents: Read and write</b>, then sign in again.'
       : saveState === 'auth' ? '🔑 Your GitHub sign-in expired, so grades are kept on this device. Sign out of the hub and sign in with GitHub again to save them.'
-      : saveState === 'error' ? '⚠️ Could not save grades to your repo (' + (saveCode ? 'GitHub answered ' + saveCode : 'no answer from GitHub') + '). They are kept here and will be retried.'
+      : saveState === 'error' ? '⚠️ Could not save grades to your repo (' + (saveCode ? 'GitHub answered ' + saveCode : 'no answer from GitHub' + (saveWhy ? ': ' + esc(saveWhy) : '')) + '). They are kept here and will be retried.'
       : wait ? '⏳ ' + wait + ' grade' + (wait > 1 ? 's' : '') + ' waiting to save to your repo' : '☁️ All grades saved in your repo'
     $('mq-save').innerHTML = msg
   }
