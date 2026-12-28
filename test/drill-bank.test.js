@@ -57,3 +57,28 @@ test('one 💯 Drill entry in the sidebar; the separate 100 Drill page is gone',
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'sysdesign/drill100.html')), false)
   assert.match(read('sysdesign/my-questions.html'), /<h1>💯 Drill<\/h1>/)
 })
+
+// Adi, 2026-12-28: the 🧭 article flow drills a lesson right after reading it. Rungs: 🗺️ Map → 🧠 Why →
+// ⚖️ Decide → 🏗️ Build, on the same four rungs as the old Rapid → Recall → Connect → Scenario.
+test('article flow: new round names land on the same rungs, Build steps are chains', () => {
+  assert.deepEqual([it('w', 'card', 'Why 2'), it('d', 'card', 'Decide 4'), it('b', 'card', 'Build 1·3')].map(MQ.typeOf), ['C', 'X', 'S'])
+  assert.deepEqual(MQ.chainOf(it('b', 'card', 'Build 2·3')).step, 3)
+  assert.equal(MQ.chainOf(it('w', 'card', 'Why 2')), null)
+})
+
+test('article flow: Map rows read as Map and keep the article order inside a set', () => {
+  const file = ['# 🗃️ Question bank · XX · `sd-x`', '', '🧭 Article flow v1.', '', '---', '', '## ⚡ Rapid · 🗺️ Map (article order)',
+    '| ID | Date | Drill | Concept | Grade | Times | Question |', '|---|---|---|---|---|---|---|',
+    '| XX-R001 | 2026-12-28 | 0 | – | – | 0 | 🆕 🧭 1/3 First · made-up one |',
+    '| XX-R002 | 2026-12-28 | 0 | – | – | 0 | 🆕 🧭 2/3 Second · made-up two |',
+    '| XX-R003 | 2026-12-28 | 0 | – | – | 0 | 🆕 🧭 3/3 Third · made-up three |', ''].join('\n')
+  const items = MQ.parseFile('x.md', file).items
+  assert.deepEqual(items.map(x => x.round), ['Map · Drill 0', 'Map · Drill 0', 'Map · Drill 0'])
+  const why = it('w1', 'card', 'Why 1')
+  const set = [items[2], why, items[0], items[1]]
+  assert.deepEqual(MQ.ladder(set).map(x => x.id), ['XX-R001', 'XX-R002', 'XX-R003', 'w1'])
+  // An older topic's Rapid rows still keep the picked order and their name
+  const old = MQ.parseFile('y.md', file.replace('🧭 Article flow v1.', '')).items
+  assert.equal(old[0].round, 'Rapid · Drill 0')
+  assert.deepEqual(MQ.ladder([old[2], old[0]]).map(x => x.id), ['XX-R003', 'XX-R001'])
+})

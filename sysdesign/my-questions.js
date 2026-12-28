@@ -1,5 +1,5 @@
 /* 💯 Drill (was 🔒 My questions, merged with 💯 100 Drill on 2026-12-22): Adi's one system design question
-   bank, to browse and practise, for the owner only. Sets climb ⚡ Rapid → 🟢 Recall → 🟡 Connect → 🔴 Scenario.
+   bank, to browse and practise, for the owner only. Sets climb 🗺️ Map → 🧠 Why → ⚖️ Decide → 🏗️ Build.
    The questions are NOT in this repo (the repo and site are public). They live in his private repo
    cacti23/sd-quiz-private (drills/questions/<section>.md), read live through the GitHub API with
    the token Sign in with GitHub stored. Anyone else, or the owner signed out, gets nothing: the
@@ -85,6 +85,9 @@
     var section = name.replace(/\.md$/, '')
     var title = ((lines[0] || '').replace(/^#\s*/, '') || section)
     var items = [], rapidAns = {}, inFence = false, cur = null
+    // 🧭 Article flow (Adi, 2026-12-28): a topic whose header says so drills right after its lesson. Its Rapid
+    // rows are 🗺️ Map rows, written in the article's order, so a set keeps that order (see ladder).
+    var flow = /🧭 Article flow/.test(lines.slice(0, 12).join('\n'))
     function close() {
       if (!cur) return
       var body = cur.lines.join('\n')
@@ -118,8 +121,8 @@
       var r = /^\| ([A-Z]+-R\d+)([^|]*?) \| (\S+) \| ([^|]+?) \| (\S+) \| (\S+) \| (\d+) \| (.*) \|\s*$/.exec(l)
       if (r && !cur) {
         items.push({ id: r[1], kind: 'rapid', section: section, redo: /🔁/.test(r[2]) || BAD.indexOf(r[6]) >= 0, core: /⭐/.test(r[2]),
-          grade: r[6] === '–' ? '' : r[6], times: +r[7], last: r[3], round: 'Rapid · Drill ' + r[4].trim(), concept: r[5],
-          question: r[8].replace(/^(🆕|🔁)\s*/, ''), answer: '' })
+          grade: r[6] === '–' ? '' : r[6], times: +r[7], last: r[3], round: (flow ? 'Map' : 'Rapid') + ' · Drill ' + r[4].trim(), concept: r[5],
+          question: r[8].replace(/^(🆕|🔁)\s*/, ''), answer: '', flow: flow, seq: items.length })
         return
       }
       var ra = /^- \*\*([A-Z]+-R\d+)\*\* · (.*)$/.exec(l)
@@ -139,20 +142,21 @@
     return { section: section, title: title, items: items }
   }
 
-  // Question type, the four rounds of ⚡ Drill: R ⚡ Rapid · C 🟢 Recall · X 🟡 Connect · S 🔴 Scenario.
-  // Rapid rows are their own kind; a card's round names the rest ("Recall 3", "Connect 2", "Chain 1·4").
-  var TYPES = [['R', '⚡ Rapid'], ['C', '🟢 Recall'], ['X', '🟡 Connect'], ['S', '🔴 Scenario']]
+  // Question type, four rungs. The article flow (2026-12-28) renamed them: R 🗺️ Map (was ⚡ Rapid) · C 🧠 Why
+  // (🟢 Recall) · X ⚖️ Decide (🟡 Connect) · S 🏗️ Build (🔴 Scenario). Older topics keep their round names
+  // ("Recall 3", "Connect 2", "Chain 1·4") and sit on the same rungs; flow topics write "Why 3", "Decide 2", "Build 1·4".
+  var TYPES = [['R', '🗺️ Map'], ['C', '🧠 Why'], ['X', '⚖️ Decide'], ['S', '🏗️ Build']]
   function typeOf(it) {
     if (it.kind === 'rapid') return 'R'
     var r = it.round || ''
-    return /^Connect/.test(r) ? 'X' : /^(Chain|Deep)/.test(r) ? 'S' : 'C'
+    return /^(Connect|Decide)/.test(r) ? 'X' : /^(Chain|Deep|Build)/.test(r) ? 'S' : 'C'
   }
   // A chain is one scenario told over steps that build on each other ("Chain 2·3", "Chain 2 step 3 of 10";
   // "Chain 1 story" retells the whole thing, so it goes last). Drills reuse chain numbers, so a chain is
   // file + drill + number (parseFile splits a number used twice). Step 1 sets the scene the later steps lean on.
   var STORY = 1e9
   function chainOf(it) {
-    var m = it.kind === 'card' && /^Chain (\d+)(?:·(\d+)| step (\d+)| (story))/.exec(it.round || '')
+    var m = it.kind === 'card' && /^(?:Chain|Build) (\d+)(?:·(\d+)| step (\d+)| (story))/.exec(it.round || '')
     if (!m) return null
     return { key: it.chain || it.section + '|' + (it.drill || '') + '|' + m[1], n: +m[1], step: m[4] ? STORY : +(m[2] || m[3]) }
   }
@@ -175,7 +179,7 @@
     a.sort(function (x, y) { return x.b - y.b || x.i - y.i })
     return a.length ? a[0].c : []
   }
-  // A set climbs like ⚡ Drill (Rapid → Recall → Connect → Scenario); inside a rung the picked order
+  // A set climbs the rungs (Map → Why → Decide → Build); inside a rung the picked order
   // stays, except steps of one chain, which keep their story order (a step builds on the last).
   function ladder(list) {
     var a = list.map(function (it, i) { return { it: it, i: i, r: 'RCXS'.indexOf(typeOf(it)), s: chainOf(it) } })
@@ -184,7 +188,16 @@
       if (x.s && y.s && x.s.key === y.s.key) return x.s.step - y.s.step
       return x.i - y.i
     })
-    return a.map(function (x) { return x.it })
+    var out = a.map(function (x) { return x.it })
+    // A flow topic's Map rows walk the article in order: they keep their places in the set but are re-dealt
+    // in file order, so the picked mix (misses, new) stays the same.
+    var spots = {}
+    out.forEach(function (it, i) { if (it.kind === 'rapid' && it.flow) (spots[it.section] = spots[it.section] || []).push(i) })
+    Object.keys(spots).forEach(function (sec) {
+      var rows = spots[sec].map(function (i) { return out[i] }).sort(function (x, y) { return x.seq - y.seq })
+      spots[sec].forEach(function (i, k) { out[i] = rows[k] })
+    })
+    return out
   }
   // Topic files in Recommended flow order, grouped and numbered like the notes' 🧭 sidebar: Part → section
   // (its number, '' for Common Patterns as in the sidebar) → lesson. Rank is the place in that flow, so
