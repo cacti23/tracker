@@ -343,3 +343,54 @@ test('place: a snapshot holds keys, not text, and comes back against the current
   assert.equal(MQ.placeRestore({ v: 1, view: 'nope' }, items), null)
   assert.equal(MQ.placeSnapshot('browse', f, 10, sess, 0).sess, undefined, 'the list view keeps no test')
 })
+
+// Adi, 2026-12-28: Drill showed "Could not save grades to your repo… will be retried" and no grade
+// reached the repo after 2026-12-23. The 8-hour GitHub App token (ghu_) was renewed only by sync.js,
+// which this page doesn't load, so an open tab outlived its token: every save got 401 and every
+// retry sent the same dead token. The page now renews it the way sync.js does.
+function expiringDevice({ token, expiresAt, renew }) {
+  const mem = { 'tracker-sync-token': token, 'tracker-sync-login': 'cacti23', 'tracker-sync-expires': String(expiresAt) }
+  const ls = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v) }, removeItem: (k) => { delete mem[k] } }
+  mem[MQ.PKEY] = JSON.stringify(MQ.record({}, 'XX-Q002', '❌', '2026-12-28'))
+  const valid = new Set([renew])
+  const calls = []
+  const fetch = async (url, o = {}) => {
+    const auth = ((o.headers && o.headers.Authorization) || '').replace('token ', '')
+    calls.push({ url, method: o.method || 'GET', auth })
+    if (url === '/api/github-oauth?action=refresh') return renew ? { ok: true, status: 200, json: async () => ({ access_token: renew, expires_in: 28800 }) } : { ok: false, status: 401 }
+    if (!valid.has(auth)) return { ok: false, status: 401, json: async () => ({}) }
+    if (o.method === 'PUT') return { ok: true, status: 200 }
+    return { ok: true, status: 200, json: async () => ({ sha: 'abc', content: Buffer.from(FILE).toString('base64') }) }
+  }
+  return { mem, ls, fetch, calls, items: MQ.parseFile('example.md', FILE).items }
+}
+
+test('write-back: an expired sign-in token is renewed before saving, not retried dead', async () => {
+  const d = expiringDevice({ token: 'ghu_old', expiresAt: Date.now() - 1000, renew: 'ghu_new' })
+  const res = await MQ.saveGrades({ localStorage: d.ls, fetch: d.fetch }, d.items)
+  assert.deepEqual(res, { state: 'ok', saved: 1 })
+  assert.equal(d.mem['tracker-sync-token'], 'ghu_new')
+  assert.ok(!d.calls.some((c) => c.auth === 'ghu_old'), 'the dead token is never sent to GitHub')
+  assert.equal(JSON.parse(d.mem[MQ.PKEY])['XX-Q002'].u, 0)
+})
+
+test('write-back: a 401 on a token that looked fresh renews once and saves', async () => {
+  const d = expiringDevice({ token: 'ghu_old', expiresAt: Date.now() + 3600e3, renew: 'ghu_new' })
+  assert.deepEqual(await MQ.saveGrades({ localStorage: d.ls, fetch: d.fetch }, d.items), { state: 'ok', saved: 1 })
+  assert.equal(d.calls.filter((c) => c.url.includes('action=refresh')).length, 1)
+})
+
+test('write-back: when renewal fails, the grades stay here and the page asks for a new sign-in', async () => {
+  const d = expiringDevice({ token: 'ghu_old', expiresAt: Date.now() - 1000, renew: null })
+  const res = await MQ.saveGrades({ localStorage: d.ls, fetch: d.fetch }, d.items)
+  assert.equal(res.state, 'auth')
+  assert.equal(d.calls.filter((c) => c.url.includes('action=refresh')).length, 1, 'renewal is tried once, not in a loop')
+  assert.equal(JSON.parse(d.mem[MQ.PKEY])['XX-Q002'].u, 1, 'kept for a later try')
+})
+
+test('load: an expired sign-in token is renewed before the questions are read', async () => {
+  const d = expiringDevice({ token: 'ghu_old', expiresAt: Date.now() - 1000, renew: 'ghu_new' })
+  const fetch = async (url, o) => /contents\/drills\/questions$/.test(url) && (o.headers.Authorization === 'token ghu_new') ? { ok: true, status: 200, json: async () => [] } : d.fetch(url, o)
+  assert.equal((await MQ.load({ localStorage: d.ls, fetch })).state, 'ok')
+  assert.ok(!d.calls.some((c) => c.auth === 'ghu_old'))
+})
