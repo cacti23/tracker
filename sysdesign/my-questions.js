@@ -732,9 +732,10 @@
     var s = topicStats(items, f.now)
     // 🔁 Redo and ▶ Start test leave chain steps out, so the redo count does too.
     var redo = items.filter(function (x) { return x.redo && !chainOf(x) }).length, nChains = chains(items, items).length
-    return '<article class="topic' + (t.mix ? ' mix' : '') + '" data-sec="' + esc(t.section || 'all') + '">' +
+    var flow = !t.mix && isFlow(items)
+    return '<article class="topic' + (t.mix ? ' mix' : '') + (flow ? ' flow' : '') + '" data-sec="' + esc(t.section || 'all') + '">' +
       '<div class="t-head"><span class="t-tag">' + esc(t.tag || '•') + '</span><h2>' + esc(t.name) +
-      (!t.mix && isFlow(items) ? ' <span class="t-flow" title="Uses the new article flow: Map, Why, Dig, Decide, Build">✨ New flow</span>' : '') + '</h2>' +
+      (flow ? ' <span class="t-flow" title="Uses the new article flow: Map, Why, Dig, Decide, Build">✨ New flow</span>' : '') + '</h2>' +
       '<div class="ring" style="--p:' + s.pct + '"><b>' + s.pct + '%</b><small>mastered</small></div></div>' +
       '<div class="t-nums"><span><b>' + s.n + '</b> questions</span><span>✅ <b>' + s.ok + '</b></span><span>🔁 <b>' + s.redo + '</b> redo</span>' +
       '<span>⭐ <b>' + s.core + '</b> core</span><span>📅 <b>' + s.due + '</b> due</span>' + (s.fresh ? '<span>🆕 <b>' + s.fresh + '</b> new</span>' : '') + '</div>' +

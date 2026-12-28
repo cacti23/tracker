@@ -118,3 +118,20 @@ test('offline, data JSON falls back to the cached copy', async () => {
   const got = await jsonFetch(() => Promise.reject(new TypeError('offline')), true)
   assert.strictEqual(got, 'CACHED https://t.example/jobs/feed.json')
 })
+
+// 2026-12-28: the 💯 Drill page kept its old code for a whole open after a deploy (no ✨ New flow pill).
+// Online, its HTML and JS now come from the network even when a cached copy exists; offline, the cache.
+test('Drill page files are network first, the cache only offline', async () => {
+  function run(online) {
+    const handlers = {}
+    const self = { addEventListener: (t, fn) => { handlers[t] = fn }, skipWaiting() {}, clients: { claim() {} } }
+    const caches = { match: async () => 'CACHED', open: async () => ({ put: async () => {} }) }
+    const fetch = () => online ? Promise.resolve({ status: 200, redirected: false, clone() { return this }, body: 'NET' }) : Promise.reject(new TypeError('offline'))
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), { self, caches, fetch, URL, setTimeout: () => {} })
+    let out
+    handlers.fetch({ request: { method: 'GET', mode: 'cors', url: 'https://t.example/sysdesign/my-questions.js' }, respondWith: (p) => { out = p } })
+    return out
+  }
+  assert.strictEqual((await run(true)).body, 'NET')
+  assert.strictEqual(await run(false), 'CACHED')
+})

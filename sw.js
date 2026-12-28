@@ -39,6 +39,19 @@ self.addEventListener('fetch', (e) => {
     }).catch(() => caches.match(e.request)));
     return;
   }
+  // 💯 Drill page (sysdesign/my-questions.*): network first, the cache only offline. It needs GitHub to
+  // load questions anyway, and the stale-while-revalidate copy kept showing the old labels and no ✨ New
+  // flow pill for a whole open after each deploy (Adi, 2026-12-28).
+  if (new URL(e.request.url).pathname.startsWith('/sysdesign/my-questions.')) {
+    e.respondWith(fetch(e.request).then((res) => {
+      if (res && res.status === 200 && !res.redirected) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+      }
+      return res;
+    }).catch(() => caches.match(e.request)));
+    return;
+  }
   // HTML/JS: answer from the cache at once and refresh it in the background (stale-while-revalidate).
   // Network-first made every file wait a full trip to the server (~300 ms from India), in waves, so
   // the hub took ~2.7 s to start and each tab ~1 s (measured 2026-12-07). A new deploy now shows on
