@@ -421,3 +421,12 @@ test('write-back: a request with no answer names the error and file, and other f
   assert.equal(after['YY-Q002'].u, 0)
   assert.deepEqual(gets, ['no-store', 'no-store'], 'never a browser-cached copy with a stale sha')
 })
+
+// Adi, 2026-12-28: "⏳ 1 grade waiting to save" stayed after every save. It was a grade for a question
+// the bank had dropped, which has no card to go into. Only questions still in the bank count.
+test('waiting count leaves out grades for questions no longer in the bank', () => {
+  let p = MQ.record({}, 'XX-Q002', '❌', '2026-12-28')
+  p = MQ.record(p, 'XX-Q999', '✅', '2026-12-22')   // dropped from the bank
+  const items = MQ.parseFile('example.md', FILE).items
+  assert.equal(MQ.waiting(p, items), 1)
+})
