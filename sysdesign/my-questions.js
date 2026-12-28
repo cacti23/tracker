@@ -271,14 +271,49 @@
   function creds(ls) {
     try { return { token: ls.getItem('tracker-sync-token'), login: ls.getItem('tracker-sync-login') } } catch (e) { return {} }
   }
+  // A GitHub App sign-in token (ghu_) dies after 8 hours, and only js/sync.js renewed it. This page
+  // doesn't load sync.js, so an open Drill tab outlived its token: every save got 401 and every retry
+  // sent the same dead token (Adi, 2026-12-28). Renew the way sync.js does: same keys and the same
+  // Web Lock, because GitHub replaces the refresh token on each use and two tabs must not race.
+  var EXPIRES_KEY = 'tracker-sync-expires', RENEW_EARLY_MS = 5 * 60 * 1000
+  function canRenew(ls) { return /^ghu_/.test(creds(ls).token || '') }
+  function needsRenew(ls) {
+    var at = 0
+    try { at = Number(ls.getItem(EXPIRES_KEY)) || 0 } catch (e) {}
+    return canRenew(ls) && at > 0 && Date.now() > at - RENEW_EARLY_MS
+  }
+  // Resolves true when a usable token is stored.
+  function renewToken(deps) {
+    var ls = deps.localStorage, before = creds(ls).token
+    function run() {
+      if (creds(ls).token !== before && !needsRenew(ls)) return Promise.resolve(true)   // another tab renewed
+      return deps.fetch('/api/github-oauth?action=refresh', { method: 'POST', credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+        if (!r || !r.ok) return false
+        return r.json().then(function (b) {
+          if (!b || typeof b.access_token !== 'string' || !b.access_token) return false
+          ls.setItem('tracker-sync-token', b.access_token)
+          if (Number(b.expires_in) > 0) ls.setItem(EXPIRES_KEY, String(Date.now() + Number(b.expires_in) * 1000))
+          else ls.removeItem(EXPIRES_KEY)
+          return true
+        })
+      }).catch(function () { return false })
+    }
+    var locks = root.navigator && root.navigator.locks
+    return locks && typeof locks.request === 'function' ? locks.request('tracker-token-refresh', run) : run()
+  }
+  function freshToken(deps) { return needsRenew(deps.localStorage) ? renewToken(deps) : Promise.resolve(true) }
 
   // Load every question file. Resolves { state, files?, msg? }, state = 'locked' | 'noaccess' | 'error' | 'ok'.
   function load(deps) {
     var c = creds(deps.localStorage)
     if (!c.token || c.login !== OWNER) return Promise.resolve({ state: 'locked' })
-    var h = { Authorization: 'token ' + c.token, Accept: 'application/vnd.github+json' }
-    var raw = { Authorization: 'token ' + c.token, Accept: 'application/vnd.github.raw' }
-    return deps.fetch(API + '/repos/' + REPO + '/contents/' + DIR, { headers: h })
+    var h, raw
+    return freshToken(deps).then(function () {
+      c = creds(deps.localStorage)
+      h = { Authorization: 'token ' + c.token, Accept: 'application/vnd.github+json' }
+      raw = { Authorization: 'token ' + c.token, Accept: 'application/vnd.github.raw' }
+      return deps.fetch(API + '/repos/' + REPO + '/contents/' + DIR, { headers: h })
+    })
       .then(function (r) {
         if (r.status === 404 || r.status === 403) return { state: 'noaccess' }
         if (r.status === 401) return { state: 'error', msg: 'Your sign-in expired. Sign out and sign in with GitHub again.' }
@@ -423,8 +458,15 @@
   function b64encode(t) { return btoa(unescape(encodeURIComponent(t))) }
 
   // Push every unsaved page grade into its question file: one commit per file that changed.
-  // items: the loaded questions (to know each ID's file). Resolves { state: 'ok'|'none'|'noperm'|'error', saved }.
-  function saveGrades(deps, items) {
+  // items: the loaded questions (to know each ID's file).
+  // Resolves { state: 'ok'|'none'|'noperm'|'auth'|'error', saved, status? }.
+  function saveGrades(deps, items, renewed) {
+    // renewed: falsy = not yet checked, true = token fresh, 'again' = renewed already (no second try),
+    // 'dead' = renewal failed, so nothing is sent with the dead token.
+    if (!renewed) {
+      var tried = needsRenew(deps.localStorage)
+      return freshToken(deps).then(function (ok) { return saveGrades(deps, items, !tried ? true : ok ? 'again' : 'dead') })
+    }
     var c = creds(deps.localStorage)
     if (!c.token || c.login !== OWNER) return Promise.resolve({ state: 'none', saved: 0 })
     var p = readPractice(deps.localStorage), bySec = {}
@@ -434,6 +476,7 @@
     })
     var secs = Object.keys(bySec)
     if (!secs.length) return Promise.resolve({ state: 'none', saved: 0 })
+    if (renewed === 'dead') return Promise.resolve({ state: 'auth', saved: 0 })
     var h = { Authorization: 'token ' + c.token, Accept: 'application/vnd.github+json' }
     var saved = 0
     function one(sec, retry) {
@@ -458,7 +501,19 @@
     }
     return secs.reduce(function (pr, sec) { return pr.then(function () { return one(sec) }) }, Promise.resolve())
       .then(function () { return { state: 'ok', saved: saved } })
-      .catch(function (e) { return { state: e && (e.status === 403 || e.status === 404) ? 'noperm' : 'error', saved: saved } })
+      .catch(function (e) {
+        var st = e && e.status
+        if (st === 403 || st === 404) return { state: 'noperm', saved: saved }
+        // 401: the token died (or was cancelled) though it looked fresh. Renew once and save the rest;
+        // what was saved is already marked, so nothing goes up twice.
+        if (st === 401 && renewed === true && canRenew(deps.localStorage)) {
+          return renewToken(deps).then(function (ok) {
+            if (!ok) return { state: 'auth', saved: saved }
+            return saveGrades(deps, items, 'again').then(function (r) { r.saved += saved; return r })
+          })
+        }
+        return st === 401 ? { state: 'auth', saved: saved } : { state: 'error', saved: saved, status: st || 0 }
+      })
   }
 
   // "# 🗃️ Question bank · DM · `sd-dm-databases (data modeling: which database)`" → tag + name.
@@ -740,14 +795,16 @@
     refresh()
     clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 15000)   // batch a few grades into one commit
   }
-  // Repo write-back state, shown next to the stats: 'idle' | 'saving' | 'saved' | 'noperm' | 'error'.
-  var saveTimer = null, saveState = 'idle'
+  // Repo write-back state, shown next to the stats: 'idle' | 'saving' | 'saved' | 'noperm' | 'auth' | 'error'.
+  // saveCode: GitHub's status on the last 'error' (0 = no answer), so the message says what failed.
+  var saveTimer = null, saveState = 'idle', saveCode = 0
   function saveNow() {
     clearTimeout(saveTimer)
     if (saveState === 'saving') return
     saveState = 'saving'; showSave()
     saveGrades({ localStorage: LS, fetch: fetch.bind(window) }, repoItems).then(function (res) {
       saveState = res.state === 'ok' || res.state === 'none' ? 'saved' : res.state
+      saveCode = res.status || 0
       if (res.state === 'ok') {
         // The repo now holds these grades: fold them into the loaded cards so counts stay right.
         var p = readPractice(LS)
@@ -766,7 +823,8 @@
     var p = readPractice(LS), wait = Object.keys(p).reduce(function (n, k) { return n + unsaved(p[k]) }, 0)
     var msg = saveState === 'saving' ? '⏳ Saving grades to your repo…'
       : saveState === 'noperm' ? '🔑 Grades are saved on this device only. To save them into your repo, give the GitHub App <b>Contents: Read and write</b>, then sign in again.'
-      : saveState === 'error' ? '⚠️ Could not save grades to your repo. They are kept here and will be retried.'
+      : saveState === 'auth' ? '🔑 Your GitHub sign-in expired, so grades are kept on this device. Sign out of the hub and sign in with GitHub again to save them.'
+      : saveState === 'error' ? '⚠️ Could not save grades to your repo (' + (saveCode ? 'GitHub answered ' + saveCode : 'no answer from GitHub') + '). They are kept here and will be retried.'
       : wait ? '⏳ ' + wait + ' grade' + (wait > 1 ? 's' : '') + ' waiting to save to your repo' : '☁️ All grades saved in your repo'
     $('mq-save').innerHTML = msg
   }
