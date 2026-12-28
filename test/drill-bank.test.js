@@ -57,3 +57,42 @@ test('one 💯 Drill entry in the sidebar; the separate 100 Drill page is gone',
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'sysdesign/drill100.html')), false)
   assert.match(read('sysdesign/my-questions.html'), /<h1>💯 Drill<\/h1>/)
 })
+
+// Adi, 2026-12-28: the 🧭 article flow drills a lesson right after reading it. Rungs: 🗺️ Map → 🧠 Why →
+// ⚖️ Decide → 🏗️ Build, on the same four rungs as the old Rapid → Recall → Connect → Scenario.
+test('article flow: new round names land on the same rungs, Build steps are chains', () => {
+  assert.deepEqual([it('w', 'card', 'Why 2'), it('d', 'card', 'Decide 4'), it('b', 'card', 'Build 1·3')].map(MQ.typeOf), ['C', 'X', 'S'])
+  assert.deepEqual(MQ.chainOf(it('b', 'card', 'Build 2·3')).step, 3)
+  assert.equal(MQ.chainOf(it('w', 'card', 'Why 2')), null)
+})
+
+test('article flow: Map rows read as Map and keep the article order inside a set', () => {
+  const file = ['# 🗃️ Question bank · XX · `sd-x`', '', '🧭 Article flow v1.', '', '---', '', '## ⚡ Rapid · 🗺️ Map (article order)',
+    '| ID | Date | Drill | Concept | Grade | Times | Question |', '|---|---|---|---|---|---|---|',
+    '| XX-R001 | 2026-12-28 | 0 | – | – | 0 | 🆕 🧭 1/3 First · made-up one |',
+    '| XX-R002 | 2026-12-28 | 0 | – | – | 0 | 🆕 🧭 2/3 Second · made-up two |',
+    '| XX-R003 | 2026-12-28 | 0 | – | – | 0 | 🆕 🧭 3/3 Third · made-up three |', ''].join('\n')
+  const items = MQ.parseFile('x.md', file).items
+  assert.deepEqual(items.map(x => x.round), ['Map · Drill 0', 'Map · Drill 0', 'Map · Drill 0'])
+  const why = it('w1', 'card', 'Why 1')
+  const set = [items[2], why, items[0], items[1]]
+  assert.deepEqual(MQ.ladder(set).map(x => x.id), ['XX-R001', 'XX-R002', 'XX-R003', 'w1'])
+  // An older topic's Rapid rows still keep the picked order and their name
+  const old = MQ.parseFile('y.md', file.replace('🧭 Article flow v1.', '')).items
+  assert.equal(old[0].round, 'Rapid · Drill 0')
+  assert.deepEqual(MQ.ladder([old[2], old[0]]).map(x => x.id), ['XX-R003', 'XX-R001'])
+})
+
+// Adi, 2026-12-28: 🔍 Dig chains push one Why card deeper, interviewer-style. A Dig chain may open with an
+// older card (higher ID than its later steps), and Dig 1 is not Build 1.
+test('article flow: Dig chains stay whole, apart from Build chains with the same number', () => {
+  const card = (n, round) => ['### XX-Q' + String(n).padStart(3, '0'), '📅 First asked: 2026-12-28 · Drill 0 · ' + round + ' · concept –',
+    '📊 Grade: – · Times asked: 0 · Last practised: 2026-12-28', '❓ **Made-up ' + n + '**', '', '<details><summary>✅ Answer</summary>', 'A.', '</details>', '']
+  const file = ['# 🗃️ Question bank · XX · `sd-x`', '', '🧭 Article flow v1.', '', '## 🟢 Recall · 🟡 Connect · 🔴 Chains'].concat(
+    card(9, 'Dig 1·2'), card(89, 'Dig 1·1'), card(94, 'Dig 1·3'), card(73, 'Build 1·1'), card(74, 'Build 1·2')).join('\n')
+  const items = MQ.parseFile('x.md', file).items
+  const cs = MQ.chains(items, items).map(c => c.map(x => x.id))
+  assert.deepEqual(cs, [['XX-Q089', 'XX-Q009', 'XX-Q094'], ['XX-Q073', 'XX-Q074']])
+  assert.equal(MQ.typeOf(items[0]), 'C')
+  assert.equal(MQ.chainOf(items[0]).fam, 'dig')
+})
