@@ -668,7 +668,7 @@
   }
 
   root.MyQuestions = { OWNER: OWNER, REPO: REPO, PKEY: PKEY, md: md, splitAnswer: splitAnswer, answerHtml: answerHtml, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc,
-    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, typeOf: typeOf, chainOf: chainOf, chains: chains, chainPick: chainPick, ladder: ladder, lessonOrder: lessonOrder, migrateDrill100: migrateDrill100, smartPick: smartPick, skipAt: skipAt, PLACE: PLACE, placeSnapshot: placeSnapshot, placeRestore: placeRestore, gradeRow: gradeRow, applyGrades: applyGrades, saveGrades: saveGrades, waiting: waiting }
+    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, isFlow: isFlow, typeOf: typeOf, chainOf: chainOf, chains: chains, chainPick: chainPick, ladder: ladder, lessonOrder: lessonOrder, migrateDrill100: migrateDrill100, smartPick: smartPick, skipAt: skipAt, PLACE: PLACE, placeSnapshot: placeSnapshot, placeRestore: placeRestore, gradeRow: gradeRow, applyGrades: applyGrades, saveGrades: saveGrades, waiting: waiting }
   if (typeof module !== 'undefined' && module.exports) module.exports = root.MyQuestions
 
 
@@ -722,12 +722,19 @@
     $('mq-search').value = f.q
     return r
   }
+  // A topic uses the new article flow when its file carries the 🧭 Article flow marker (any Map row
+  // has flow set) or any card uses a new-flow round (Why, Decide, Build, Dig). Read from the data,
+  // so a topic gets the badge the moment its file is rebuilt (Adi, 2026-12-28).
+  function isFlow(items) {
+    return items.some(function (x) { return x.flow || /^(Why|Decide|Build|Dig) \d/.test(x.round || '') })
+  }
   function topicCard(t, items) {
     var s = topicStats(items, f.now)
     // 🔁 Redo and ▶ Start test leave chain steps out, so the redo count does too.
     var redo = items.filter(function (x) { return x.redo && !chainOf(x) }).length, nChains = chains(items, items).length
     return '<article class="topic' + (t.mix ? ' mix' : '') + '" data-sec="' + esc(t.section || 'all') + '">' +
-      '<div class="t-head"><span class="t-tag">' + esc(t.tag || '•') + '</span><h2>' + esc(t.name) + '</h2>' +
+      '<div class="t-head"><span class="t-tag">' + esc(t.tag || '•') + '</span><h2>' + esc(t.name) +
+      (!t.mix && isFlow(items) ? ' <span class="t-flow" title="Uses the new article flow: Map, Why, Dig, Decide, Build">✨ New flow</span>' : '') + '</h2>' +
       '<div class="ring" style="--p:' + s.pct + '"><b>' + s.pct + '%</b><small>mastered</small></div></div>' +
       '<div class="t-nums"><span><b>' + s.n + '</b> questions</span><span>✅ <b>' + s.ok + '</b></span><span>🔁 <b>' + s.redo + '</b> redo</span>' +
       '<span>⭐ <b>' + s.core + '</b> core</span><span>📅 <b>' + s.due + '</b> due</span>' + (s.fresh ? '<span>🆕 <b>' + s.fresh + '</b> new</span>' : '') + '</div>' +

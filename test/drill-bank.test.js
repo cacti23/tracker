@@ -96,3 +96,12 @@ test('article flow: Dig chains stay whole, apart from Build chains with the same
   assert.equal(MQ.typeOf(items[0]), 'C')
   assert.equal(MQ.chainOf(items[0]).fam, 'dig')
 })
+
+test('article flow: a topic is marked new-flow from its own data, old topics are not', () => {
+  const head = '# 🗃️ Question bank · T · `sd-t`\n\n🧭 Article flow v1 (2026-12-28).\n\n---\n\n## ⚡ Rapid · 🗺️ Map (article order)\n| ID | Date | Drill | Concept | Grade | Times | Question |\n|---|---|---|---|---|---|---|\n| T-R001 | 2026-12-28 | 0 | – | – | 0 | 🆕 🧭 1/2 Intro · Q? |\n\n<details><summary>✅ ⚡ Rapid answers</summary>\n\n- **T-R001** · **A.**\n\n</details>\n'
+  assert.equal(MQ.isFlow(MQ.parseFile('t.md', head).items), true)
+  const old = head.replace('🧭 Article flow v1 (2026-12-28).', 'Old format.')
+  assert.equal(MQ.isFlow(MQ.parseFile('t.md', old).items), false)
+  assert.equal(MQ.isFlow([{ round: 'Recall 3' }, { round: 'Connect 2' }, { round: 'Chain 1·2' }]), false)
+  assert.equal(MQ.isFlow([{ round: 'Recall 3' }, { round: 'Dig 1·2' }]), true)
+})
