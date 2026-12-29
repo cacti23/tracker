@@ -205,11 +205,12 @@
     return out
   }
   // Topic files in Recommended flow order, grouped and numbered like the notes' 🧭 sidebar: Part → section
-  // (its number, '' for Common Patterns as in the sidebar) → lesson. Rank is the place in that flow, so
-  // Load balancing follows Networking Essentials (Adi, 2026-12-22: it sorted first by name).
+  // (its number) → lesson. Rank is the place in that flow, so Load balancing follows Networking Essentials
+  // (Adi, 2026-12-22: it sorted first by name). No Common Patterns section: it only describes patterns, and
+  // Bitly is a Scaling Reads review (Adi, 2026-12-29).
   var P1 = 'Part 1 · Fundamentals', P2 = 'Part 2 · The Patterns'
   var SECS = {
-    '02': [P1, '02 · Foundations'], '03': [P1, '03 · Thinking in Scale'], '': [P2, 'Common Patterns'],
+    '02': [P1, '02 · Foundations'], '03': [P1, '03 · Thinking in Scale'],
     '04': [P2, '04 · Scaling Reads'], '05': [P2, '05 · Scaling Writes'], '06': [P2, '06 · Real-time Updates'],
     '07': [P2, '07 · Dealing with Contention'], '08': [P2, '08 · Multi-step Processes'],
   }
@@ -220,8 +221,7 @@
     ['indexing', '02', 'Database Indexing'],
     ['caching', '03', 'Caching'], ['sharding', '03', 'Sharding'], ['hashing-cap', '03', 'Consistent Hashing & CAP'],
     ['numbers', '03', 'Numbers to Know'],
-    ['bitly-patterns', '', 'Common Patterns & Review: Bitly'],
-    ['scaling-reads', '04', 'Scaling Reads'], ['postgres', '04', 'PostgreSQL'], ['redis', '04', 'Redis'],
+    ['bitly-patterns', '04', 'Review: Bitly'], ['scaling-reads', '04', 'Scaling Reads'], ['postgres', '04', 'PostgreSQL'], ['redis', '04', 'Redis'],
     ['news-aggregator', '04', 'News Aggregator'],
     ['scaling-writes', '05', 'Scaling Writes'], ['kafka', '05', 'Kafka'], ['cassandra', '05', 'Cassandra'],
     ['ad-click-aggregator', '05', 'Review: Ad Click Aggregator'],

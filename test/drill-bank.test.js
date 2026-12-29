@@ -32,7 +32,9 @@ test('topics follow the Recommended flow and carry the lesson name', () => {
   // Numbered like the notes' 🧭 sidebar sections: Caching is in 03 · Thinking in Scale
   assert.deepEqual(MQ.topicName('# x · CACHE · `sd-cache (caching)`', 'caching'),
     { tag: '03', name: 'Caching', part: 'Part 1 · Fundamentals', sec: '03 · Thinking in Scale' })
-  assert.equal(MQ.topicName('', 'bitly-patterns').sec, 'Common Patterns')
+  // No Common Patterns section: Bitly is a Scaling Reads review, first in 04 (Adi, 2026-12-29)
+  assert.deepEqual(MQ.topicName('', 'bitly-patterns'), { tag: '04', name: 'Review: Bitly', part: 'Part 2 · The Patterns', sec: '04 · Scaling Reads' })
+  assert.deepEqual(MQ.lessonOrder(['scaling-reads', 'bitly-patterns', 'numbers'].map(section => ({ section }))).map(f => f.section), ['numbers', 'bitly-patterns', 'scaling-reads'])
   assert.equal(MQ.topicName('', 'scaling-reads').sec, '04 · Scaling Reads')
 })
 

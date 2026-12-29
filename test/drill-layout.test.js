@@ -20,7 +20,7 @@ try { chromium = require('playwright').chromium } catch (e) {}
 
 let server, base, browser, skipReason = null
 
-// Short (Kafka, Caching) and long (Common Patterns & Review: Bitly) lesson names from the page's flow.
+// Short (Kafka, Caching) and long (Review: Ad Click Aggregator) lesson names from the page's flow.
 const SECS = ['net-request', 'caching', 'hashing-cap', 'bitly-patterns', 'ad-click-aggregator', 'kafka']
 function file(sec, n) {
   const L = ['# 🗃️ Question bank · XX · `sd-' + sec + '`', '', '## 🟢 Recall']
