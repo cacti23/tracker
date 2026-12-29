@@ -35,12 +35,12 @@ const FREQ_DOT   = { High: '🔴', Medium: '🟡', Low: '⚪' }
 const FREQ_LABEL = { High: 'High', Medium: 'Medium', Low: 'Low' }
 const FREQ_DESC  = { High: 'asked very often — drill first', Medium: 'commonly asked', Low: 'less common — pattern completeness' }
 // 🏷️ List badge (rungTag in data.js): the smallest list a question is on, so a Blind 75 question
-// reads 75 though NeetCode 150, 250 and Adi 350 hold it too. Nothing for a question on no list.
+// reads 75 though NeetCode 150, 250 and Adi 300 hold it too. Nothing for a question on no list.
 const LIST_TAG_TITLE = {
-  '75': 'Blind 75 (also on NeetCode 150, NeetCode 250 and Adi 350)',
-  '150': 'NeetCode 150 (also on NeetCode 250 and Adi 350), not Blind 75',
-  '250': 'NeetCode 250 (also on Adi 350), not NeetCode 150',
-  '350': 'Adi 350: asked in real 2025-26 interviews and not on NeetCode 250',
+  '75': 'Blind 75 (also on NeetCode 150, NeetCode 250 and Adi 300)',
+  '150': 'NeetCode 150 (also on NeetCode 250 and Adi 300), not Blind 75',
+  '250': 'NeetCode 250 (also on Adi 300), not NeetCode 150',
+  '300': 'Adi 300: asked in real 2025-26 interviews and not on NeetCode 250',
 }
 function listTagBadge(lcKey, extraCls) {
   const t = rungTag(lcKey)
@@ -304,7 +304,7 @@ let _qpCount   = 10         // question count
 let _qpResults = null       // last generated results ([lcKey, q][])
 const qpTimer = makeTimer('qp', ['qp-btn-dec', 'qp-btn-inc'])
 let _qpRevised     = false  // Dashboard 🕒 Graded mode: the set is your graded questions, weakest first (✗ → ~ → ✓), graded in place; a ✓ there gets clean-solve credit.
-let _qpRung       = 'all'  // 🪜 Revision ladder rung the set draws from (RUNGS in data.js): 'b75' | 'nc150' | 'nc250' | 'adi350' | 'all' (no limit).
+let _qpRung       = 'all'  // 🪜 Revision ladder rung the set draws from (RUNGS in data.js): 'b75' | 'nc150' | 'nc250' | 'adi300' | 'all' (no limit).
 
 // ─── QP STATE PERSISTENCE ─────────────────────────────────────────────────────
 const QP_STATE_KEY = 'dsa-qp-state-v1'

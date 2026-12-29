@@ -516,7 +516,7 @@ function loadRecent() {
   view.innerHTML = html + '</div>'
 }
 
-// 📋 A public list (Blind 75, NeetCode 150, NeetCode 250, Adi 350) as its own page: every problem on it, grouped
+// 📋 A public list (Blind 75, NeetCode 150, NeetCode 250, Adi 300) as its own page: every problem on it, grouped
 // by tracker topic, with your latest grade. A 🔁 stand-in shows in its list problem's place and names
 // it, with a link to the original on LeetCode. A row opens the question in its topic.
 function loadList(key) {
