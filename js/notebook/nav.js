@@ -22,7 +22,7 @@ function _navBadgeCls(solved, total) {
 }
 
 // ─── BUILD NAV ────────────────────────────────────────────────────────────────
-// 📋 Lists (Blind 75, NeetCode 150, NeetCode 250): one entry per ladder rung that is a public list.
+// 📋 Lists (Blind 75, NeetCode 150, NeetCode 250, Adi 350): one entry per ladder rung that is a public list.
 // The badge counts Solved like a topic's does, with a 🔁 stand-in counted in its list problem's place.
 function _listNavCounts(rungKey) {
   const keys = [...rungKeys(rungKey)]
