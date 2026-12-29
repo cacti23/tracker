@@ -40,7 +40,7 @@ const LIST_TAG_TITLE = {
   '75': 'Blind 75 (also on NeetCode 150, NeetCode 250 and Adi 350)',
   '150': 'NeetCode 150 (also on NeetCode 250 and Adi 350), not Blind 75',
   '250': 'NeetCode 250 (also on Adi 350), not NeetCode 150',
-  '350': 'Adi 350: a most-asked FAANG problem that NeetCode 250 leaves out',
+  '350': 'Adi 350: asked in real 2025-26 interviews and not on NeetCode 250',
 }
 function listTagBadge(lcKey, extraCls) {
   const t = rungTag(lcKey)

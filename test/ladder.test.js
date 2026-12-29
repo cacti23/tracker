@@ -190,63 +190,71 @@ test('📋 a list page shows every problem grouped by topic, each with its list 
   assert.equal(ctx.ev(`localStorage.getItem(CURRENT_VIEW_KEY)`), 'dashboard', 'an unknown list falls back to the dashboard')
 })
 
-// 🎯 Adi 350 (v833): NeetCode 250 plus the 101 most-asked FAANG problems it leaves out, each with its proof
-// in lists/adi-350.json.
-const ADI_ADDED = [9, 8, 28, 151, 387, 485, 6, 205, 796, 1752, 12, 204, 383, 733, 645, 605, 237, 1650, 314, 83, 114, 653, 1344, 68, 542, 1922, 419, 724, 415, 931]
+// 🎯 Adi 350 (v834): NeetCode 250 plus 49 problems it leaves out that people reported being asked in real
+// 2025-26 interviews (Hello Interview, 3+ reports each). The proof per problem is in lists/adi-350.json.
+const proof = require('../lists/adi-350.json')
+const ADI_ADDED = proof.problems.filter(p => p.newInTracker).map(p => p.leetcode)
 
-test('🎯 Adi 350: 350 distinct problems, all of NeetCode 250 plus 101, and every one is a tracker question', () => {
+test('🎯 Adi 350: all of NeetCode 250 plus 49 distinct problems, and every one is a tracker question', () => {
   const { ev } = app()
   const adi = ev(`RUNG_ADI_350`)
   const nc250 = ev(`RUNG_NEETCODE_250`)
-  assert.equal(adi.length, 350)
-  assert.equal(new Set(adi).size, 350, 'no number twice')
+  assert.equal(ev(`ADI_350_EXTRA`).length, 49)
+  assert.equal(adi.length, 298)
+  assert.equal(new Set(adi).size, 298, 'no number twice')
   nc250.forEach(n => assert.ok(adi.includes(n), n + ' is on NeetCode 250 but not Adi 350'))
-  assert.equal(ev(`ADI_350_EXTRA`).filter(n => nc250.includes(n)).length, 0, 'the 101 are all new to NeetCode 250')
-  assert.equal(ev(`rungKeys('adi350').size`), 350, 'every problem is a tracker question')
+  assert.equal(ev(`ADI_350_EXTRA`).filter(n => nc250.includes(n)).length, 0, 'the 49 are all new to NeetCode 250')
+  assert.equal(ev(`rungKeys('adi350').size`), 298, 'every problem is a tracker question')
   assert.deepEqual(ev(`rungExtras('adi350')`), [])
   assert.deepEqual(ev(`RUNGS.map(r => r.key)`), ['b75', 'nc150', 'nc250', 'adi350', 'all'])
 })
 
-test('🎯 Adi 350 matches its proof file, and each proof names 2+ companies in both tag snapshots', () => {
+test('🎯 Adi 350 matches its proof file, and each proof has 3+ real-interview reports from 2025-26', () => {
   const { ev } = app()
-  const proof = require('../lists/adi-350.json')
   assert.deepEqual([...proof.problems.map(p => p.leetcode)].sort((a, b) => a - b), [...ev(`ADI_350_EXTRA`)].sort((a, b) => a - b))
+  assert.equal(proof.total, 249 + proof.problems.length)
   proof.problems.forEach(p => {
     const e = p.evidence
-    assert.ok(e.tagsRecent2026Jul.length >= 2, p.leetcode + ' has 2+ companies in the Jul 2026 snapshot')
-    assert.ok(e.tagsAnyWindow2026Dec.length >= 2, p.leetcode + ' has 2+ companies in the Dec 2026 snapshot')
-    assert.ok(e.tagsRecent2026Jul.some(c => e.tagsAnyWindow2026Dec.includes(c)), p.leetcode + ' shares a company across the snapshots')
+    assert.ok(e.reports >= 3, p.leetcode + ' has 3+ reports')
+    assert.match(e.lastAsked, /\b(2025|2026)$/, p.leetcode + ' was last asked in 2025 or 2026')
+    assert.match(e.url, /^https:\/\/www\.hellointerview\.com\/community\/questions\/[a-z0-9-]+\/[a-z0-9-]+$/)
     assert.match(p.link, /^https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/$/)
+    assert.ok(p.why, p.leetcode + ' says why it is on the list')
   })
-  assert.deepEqual(proof.problems.filter(p => p.newInTracker).map(p => p.leetcode).sort((a, b) => a - b), [...ADI_ADDED].sort((a, b) => a - b))
+  const extra = ev(`ADI_350_EXTRA`)
+  proof.dropped.forEach(d => {
+    assert.ok(d.reason, d.leetcode + ' says why it was dropped')
+    assert.ok(!extra.includes(d.leetcode), d.leetcode + ' was dropped but is still on the list')
+  })
 })
 
-test('🎯 the 30 problems added for Adi 350: one topic and one pattern each, a 350 badge, premium ones link NeetCode', () => {
+test('🎯 the problems added for Adi 350: one topic and one pattern each, a 350 badge, premium ones link NeetCode', () => {
   const { ev } = app()
-  assert.equal(new Set(ADI_ADDED).size, 30)
+  assert.equal(ADI_ADDED.length, 20)
   ADI_ADDED.forEach(n => {
     const where = ev(`Object.entries(TOPIC_MODULES).filter(([t, m]) => m.questions['LC_${n}']).map(([t, m]) => m.patterns.filter(p => p.questionIds.includes('LC_${n}')).length)`)
     assert.deepEqual(where, [1], 'LC_' + n + ' is in one topic and one pattern')
-    assert.equal(ev(`rungTag('LC_${n}')`), '350')
     const q = ev(`_questionForKey('LC_${n}')`)
     ;['keyInsight', 'shrinkTrigger', 'timeComplexity', 'spaceComplexity', 'gotcha', 'faangNote'].forEach(f => assert.ok(q[f], 'LC_' + n + ' has ' + f))
     assert.deepEqual([...q.templateRefs], ev(`Object.values(TOPIC_MODULES).find(m => m.questions['LC_${n}']).patterns.filter(p => p.questionIds.includes('LC_${n}')).map(p => p.id)`))
   })
-  ;[1650, 314].forEach(n => {
-    assert.match(ev(`_questionForKey('LC_${n}').link`), /^https:\/\/neetcode\.io\/problems\//, n + ' is LeetCode Premium, so it links the free NeetCode copy')
-    assert.match(ev(`_questionForKey('LC_${n}').title`), /\(NeetCode\)$/)
+  proof.problems.forEach(p => {
+    assert.equal(ev(`rungTag('LC_${p.leetcode}')`), '350')
+    if (!p.premium) return
+    assert.match(ev(`_questionForKey('LC_${p.leetcode}').link`), /^https:\/\/neetcode\.io\/problems\/[a-z0-9-]+\/question$/, p.leetcode + ' is LeetCode Premium, so it links the free NeetCode copy')
+    assert.match(ev(`_questionForKey('LC_${p.leetcode}').title`), /\(NeetCode\)$/)
   })
-  // NeetCode 250 questions keep their smaller badge; an Adi 350 one already in the tracker gets 350.
+  // NeetCode 250 questions keep their smaller badge; a dropped round-1 pick has none.
   assert.equal(ev(`rungTag('LC_1929')`), '250')
-  assert.equal(ev(`rungTag('LC_448')`), '350')
-  const q = ev(`JSON.stringify(_questionForKey('LC_9'))`)
-  assert.match(ev(`buildQuestionAccordionItem('LC_9', ${q}, 'g', 0)`), /class="badge list-tag list-tag-350"[^>]*>350</)
+  assert.equal(ev(`rungTag('LC_448')`), '')
+  const q = ev(`JSON.stringify(_questionForKey('LC_1249'))`)
+  assert.match(ev(`buildQuestionAccordionItem('LC_1249', ${q}, 'g', 0)`), /class="badge list-tag list-tag-350"[^>]*>350</)
 })
 
-test('🎯 the Adi 350 list page holds 350 rows, 101 of them badged 350', () => {
+test('🎯 the Adi 350 list page holds 298 rows, 49 of them badged 350', () => {
   const ctx = app()
   ctx.ev(`loadList('adi350')`)
   const html = ctx.getElement('view-list').innerHTML
-  assert.equal((html.match(/class="ps-q-row recent-row"/g) || []).length, 350)
-  assert.equal((html.match(/list-tag-350/g) || []).length, 101)
+  assert.equal((html.match(/class="ps-q-row recent-row"/g) || []).length, 298)
+  assert.equal((html.match(/list-tag-350/g) || []).length, 49)
 })
