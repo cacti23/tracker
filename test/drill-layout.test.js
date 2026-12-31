@@ -175,17 +175,26 @@ test('a reload keeps the test on the same question, and the list with its filter
 
 // Adi, 2026-12-23: chain questions lean on the steps around them, so a set never serves one alone and
 // 🔗 Chains runs a whole chain in order, with step 1's scene one tap away.
-test('a set of 20 has no chain step; 🔗 Chains runs one chain in order, then the next', async (t) => {
+// Adi, 2026-12-31: a test may bring chains, but each one whole and in story order (it used to leave them out).
+test('a set of 20 brings each chain whole, in order; 🔗 Chains runs one chain in order, then the next', async (t) => {
   if (skipReason) return t.skip(skipReason)
   const { ctx, page, errors } = await open(1280, 'dark')
   await page.locator('#mq-tsize [data-v="20"]').click()
   await page.locator('.topic[data-sec="kafka"] [data-t="smart"]').click()
   await page.waitForSelector('.s-card')
-  assert.match(await page.locator('.s-top').innerText(), /Question 1 of 12 · Kafka/, 'all 12 plain questions, none of the 5 chain steps')
-  for (let i = 0; i < 12; i++) {
-    assert.doesNotMatch(await page.locator('.s-card .q-body').innerText(), /chain/)
+  assert.match(await page.locator('.s-top').innerText(), /Question 1 of 17 · Kafka/, 'the 12 plain questions and both chains, whole')
+  const seen = []
+  for (let i = 0; i < 17; i++) {
+    const m = /chain (\d+) step (\d)/.exec(await page.locator('.s-card > .q-body').innerText())
+    if (m) {
+      seen.push(m[1] + '·' + m[2])
+      assert.equal(await page.locator('[data-s="skip"]').count(), 0, 'a chain step never skips')
+      assert.equal(await page.locator('.setup').count(), m[2] === '1' ? 0 : 1, 'a later step can open its scene')
+    }
     await page.locator('[data-s="reveal"]').click(); await page.keyboard.press('1')
   }
+  const order = seen.join(' ')
+  assert.ok(order === '101·1 102·2 103·3 111·1 112·2' || order === '111·1 112·2 101·1 102·2 103·3', 'each chain whole, in story order: ' + order)
   await page.waitForSelector('.summary')
   await page.locator('[data-s="end"]').click()
   const btn = page.locator('.topic[data-sec="kafka"] [data-t="chain"]')
@@ -212,12 +221,12 @@ test('a set of 20 has no chain step; 🔗 Chains runs one chain in order, then t
   await page.locator('[data-s="new"]').click()
   assert.match(await page.locator('.s-top').innerText(), /🔗 Chain 1 · Step 1 of 2/, 'Next chain is the other chain 1')
   assert.match(await page.locator('.s-card > .q-body').innerText(), /chain 111/)
-  // The list: ▶ Practise counts plain questions only, 🔗 Practise a chain counts chains.
+  // The list: ▶ Practise counts every question (chains come whole), 🔗 Practise a chain counts chains.
   await page.locator('[data-s="end"]').click()
   await page.locator('.topic[data-sec="kafka"] [data-t="browse"]').click()
   assert.equal(await page.locator('#mq-chain').innerText(), '🔗 Practise a chain (2)')
   await page.locator('#mq-size [data-v="50"]').click()
-  assert.equal(await page.locator('#mq-start').innerText(), '▶ Practise 12')
+  assert.equal(await page.locator('#mq-start').innerText(), '▶ Practise 17')
   assert.deepEqual(errors, [])
   await ctx.close()
 })
