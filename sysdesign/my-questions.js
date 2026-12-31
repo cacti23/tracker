@@ -84,7 +84,7 @@
     var lines = String(text || '').replace(/\r/g, '').split('\n')
     var section = name.replace(/\.md$/, '')
     var title = ((lines[0] || '').replace(/^#\s*/, '') || section)
-    var items = [], rapidAns = {}, inFence = false, cur = null
+    var items = [], rapidAns = {}, inFence = false, cur = null, lastRa = null
     // 🧭 Article flow (Adi, 2026-12-28): a topic whose header says so drills right after its lesson. Its Rapid
     // rows are 🗺️ Map rows, written in the article's order, so a set keeps that order (see ladder).
     var flow = /🧭 Article flow/.test(lines.slice(0, 12).join('\n'))
@@ -122,11 +122,16 @@
       if (r && !cur) {
         items.push({ id: r[1], kind: 'rapid', section: section, redo: /🔁/.test(r[2]) || BAD.indexOf(r[6]) >= 0, core: /⭐/.test(r[2]),
           grade: r[6] === '–' ? '' : r[6], times: +r[7], last: r[3], round: (flow ? 'Map' : 'Rapid') + ' · Drill ' + r[4].trim(), concept: r[5],
-          question: r[8].replace(/^(🆕|🔁)\s*/, ''), answer: '', flow: flow, seq: items.length })
+          // A Map question may need lines of its own (two options, a JSON block): <br> in its cell starts a new line.
+          question: r[8].replace(/^(🆕|🔁)\s*/, '').replace(/<br\s*\/?>/gi, '\n'), answer: '', flow: flow, seq: items.length,
+          scene: /🎬/.test(r[2]) ? section + '|' + sceneOf(r[8]) : '' })
         return
       }
       var ra = /^- \*\*([A-Z]+-R\d+)\*\* · (.*)$/.exec(l)
-      if (ra) { rapidAns[ra[1]] = ra[2]; return }
+      if (ra) { rapidAns[ra[1]] = ra[2]; lastRa = ra[1]; return }
+      // A Map answer goes on over the lines indented under it: numbered points, one idea a line (Adi, 2026-12-31).
+      if (lastRa && !cur && /^ {2}/.test(l)) { rapidAns[lastRa] += '\n' + l.slice(2); return }
+      lastRa = null
       if (cur) cur.lines.push(l)
     })
     close()
@@ -166,6 +171,27 @@
       step: m[5] ? STORY : +(m[3] || m[4]) }
   }
   function byStep(a, b) { return chainOf(a).step - chainOf(b).step }
+  // 🎬 A Map scene: Map rows that walk one article example (Discord, Ticketmaster) carry 🎬 and share their stop
+  // ("🧭 13/15 Ticketmaster"). Each row opens with its own setup, and the rows come together, like a chain's steps.
+  function sceneOf(q) { var m = /🧭\s*\d+\/\d+\s+([^·]+)·/.exec(q || ''); return m ? m[1].trim() : '' }
+  // What must come together in a set: a chain (all its steps) or a Map scene (all its rows). '' for a lone card.
+  function groupOf(it) { var c = chainOf(it); return c ? c.key : it.scene || '' }
+  function groupStep(it) { var c = chainOf(it); return c ? c.step : it.seq || 0 }
+  // list with every chain or scene it touches made whole from items, each group in its order. A test never
+  // serves one step alone: a step without the ones before it has lost its context (Adi, 2026-12-23 and 2026-12-31).
+  function whole(list, items) {
+    var out = [], seen = {}, idx = {}
+    ;(items || list).forEach(function (it) { var g = groupOf(it); if (g) (idx[g] = idx[g] || []).push(it) })
+    list.forEach(function (it) {
+      var g = groupOf(it)
+      if (!g) { out.push(it); return }
+      if (seen[g]) return
+      seen[g] = true
+      var all = (idx[g] || [it]).slice().sort(function (a, b) { return groupStep(a) - groupStep(b) })
+      out = out.concat(all)
+    })
+    return out
+  }
   // Every chain with a step in list, in list order; each comes back whole from items, in story order.
   function chains(list, items) {
     var keys = [], steps = {}
@@ -184,25 +210,22 @@
     a.sort(function (x, y) { return x.b - y.b || x.i - y.i })
     return a.length ? a[0].c : []
   }
-  // A set climbs the rungs (Map → Why → Decide → Build); inside a rung the picked order
-  // stays, except steps of one chain, which keep their story order (a step builds on the last).
+  // A set climbs the rungs (Map → Why → Decide → Build); inside a rung the picked order stays, except that
+  // each chain's steps sit together in story order where its first step was picked (a step builds on the last),
+  // and a flow topic's Map rows sit together in file order, so they walk the article and a 🎬 scene stays whole.
   function ladder(list) {
-    var a = list.map(function (it, i) { return { it: it, i: i, r: 'RCXS'.indexOf(typeOf(it)), s: chainOf(it) } })
+    var a = list.map(function (it, i) {
+      var map = it.kind === 'rapid' && it.flow
+      return { it: it, i: i, r: 'RCXS'.indexOf(typeOf(it)), g: map ? 'map|' + it.section : groupOf(it), s: map ? it.seq : groupStep(it) }
+    })
+    var first = {}
+    a.forEach(function (x) { if (x.g && !(x.g in first)) first[x.g] = x.i })
     a.sort(function (x, y) {
       if (x.r !== y.r) return x.r - y.r
-      if (x.s && y.s && x.s.key === y.s.key) return x.s.step - y.s.step
-      return x.i - y.i
+      var px = x.g ? first[x.g] : x.i, py = y.g ? first[y.g] : y.i
+      return px - py || (x.g ? x.s - y.s : 0) || x.i - y.i
     })
-    var out = a.map(function (x) { return x.it })
-    // A flow topic's Map rows walk the article in order: they keep their places in the set but are re-dealt
-    // in file order, so the picked mix (misses, new) stays the same.
-    var spots = {}
-    out.forEach(function (it, i) { if (it.kind === 'rapid' && it.flow) (spots[it.section] = spots[it.section] || []).push(i) })
-    Object.keys(spots).forEach(function (sec) {
-      var rows = spots[sec].map(function (i) { return out[i] }).sort(function (x, y) { return x.seq - y.seq })
-      spots[sec].forEach(function (i, k) { out[i] = rows[k] })
-    })
-    return out
+    return a.map(function (x) { return x.it })
   }
   // Topic files in Recommended flow order, grouped and numbered like the notes' 🧭 sidebar: Part → section
   // (its number) → lesson. Rank is the place in that flow, so Load balancing follows Networking Essentials
@@ -572,13 +595,24 @@
   }
 
   // A test that teaches: due misses first, then never-asked, then other due ones, then the rest; random inside each band.
-  // Chain steps stay out: one alone has lost the scene before it (Adi, 2026-12-23). 🔗 Chain practises them whole.
-  function smartPick(list, n, now, rnd) {
+  // A chain or a 🎬 Map scene comes in whole or not at all: all its steps, step 1 first, counted in n, with the band
+  // of its most urgent step (Adi, 2026-12-31: "chain questions always come together"). items: the bank, so a step
+  // in a filtered pool (🔁 Redo) still brings the steps around it. 🔗 Chain still practises one chain alone.
+  function smartPick(list, n, now, rnd, items) {
     var band = function (it) { var due = dueIn(it, now) <= 0; return it.redo && due ? 0 : !it.times ? 1 : due ? 2 : 3 }
-    var a = pickSession(list.filter(function (it) { return !chainOf(it) }), list.length, rnd)
-    a.forEach(function (it, i) { it._o = i })
-    a.sort(function (x, y) { return band(x) - band(y) || x._o - y._o })
-    return a.slice(0, n)
+    var units = [], byG = {}
+    pickSession(list, list.length, rnd).forEach(function (it, i) {
+      var g = groupOf(it)
+      if (g && byG[g]) { byG[g].b = Math.min(byG[g].b, band(it)); return }
+      var u = { its: g ? whole([it], items || list) : [it], b: band(it), o: i }
+      if (g) byG[g] = u
+      units.push(u)
+    })
+    units.sort(function (x, y) { return x.b - y.b || x.o - y.o })
+    var out = []
+    units.forEach(function (u) { if (out.length + u.its.length <= n) out = out.concat(u.its) })
+    // Only chains longer than the set: still give one whole, never an empty test.
+    return out.length || !units.length ? out : units[0].its.slice()
   }
 
   // keys: show the 1/2/3 shortcut on each button (in a test, where the keys work).
@@ -589,6 +623,12 @@
   }
   // ⏭ Skip in a test: the question goes to the back of the set, ungraded, so a stuck one waits
   // until the rest are done instead of costing a fake grade.
+  // Skip only a lone card: a step of a chain or 🎬 scene with others of its group in the set would leave them out of order.
+  function canSkipAt(sess, i) {
+    var it = sess.list[i], g = it && groupOf(it)
+    if (!it || i >= sess.list.length - 1 || sess.mode === 'chain') return false
+    return !g || sess.list.filter(function (x) { return groupOf(x) === g }).length < 2
+  }
   function skipAt(list, i) {
     var a = list.slice()
     return i < a.length - 1 ? a.concat(a.splice(i, 1)) : a
@@ -668,7 +708,7 @@
   }
 
   root.MyQuestions = { OWNER: OWNER, REPO: REPO, PKEY: PKEY, md: md, splitAnswer: splitAnswer, answerHtml: answerHtml, parseFile: parseFile, match: match, load: load, diagnose: diagnose, cardHtml: cardHtml, esc: esc,
-    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, isFlow: isFlow, typeOf: typeOf, chainOf: chainOf, chains: chains, chainPick: chainPick, ladder: ladder, lessonOrder: lessonOrder, migrateDrill100: migrateDrill100, smartPick: smartPick, skipAt: skipAt, PLACE: PLACE, placeSnapshot: placeSnapshot, placeRestore: placeRestore, gradeRow: gradeRow, applyGrades: applyGrades, saveGrades: saveGrades, waiting: waiting }
+    readPractice: readPractice, record: record, withPractice: withPractice, parseOptions: parseOptions, answerKey: answerKey, pickSession: pickSession, daysSince: daysSince, dueIn: dueIn, today: today, topicName: topicName, topicStats: topicStats, isFlow: isFlow, typeOf: typeOf, chainOf: chainOf, chains: chains, chainPick: chainPick, ladder: ladder, groupOf: groupOf, whole: whole, lessonOrder: lessonOrder, migrateDrill100: migrateDrill100, smartPick: smartPick, skipAt: skipAt, PLACE: PLACE, placeSnapshot: placeSnapshot, placeRestore: placeRestore, gradeRow: gradeRow, applyGrades: applyGrades, saveGrades: saveGrades, waiting: waiting }
   if (typeof module !== 'undefined' && module.exports) module.exports = root.MyQuestions
 
 
@@ -730,8 +770,7 @@
   }
   function topicCard(t, items) {
     var s = topicStats(items, f.now)
-    // 🔁 Redo and ▶ Start test leave chain steps out, so the redo count does too.
-    var redo = items.filter(function (x) { return x.redo && !chainOf(x) }).length, nChains = chains(items, items).length
+    var redo = items.filter(function (x) { return x.redo }).length, nChains = chains(items, items).length
     var flow = !t.mix && isFlow(items)
     return '<article class="topic' + (t.mix ? ' mix' : '') + (flow ? ' flow' : '') + '" data-sec="' + esc(t.section || 'all') + '">' +
       '<div class="t-head"><span class="t-tag">' + esc(t.tag || '•') + '</span><h2>' + esc(t.name) +
@@ -762,9 +801,9 @@
     var list = filtered()
     if (shuffled) list.sort(function (a, b) { return (shuffled[a.id] || 0) - (shuffled[b.id] || 0) })
     $('mq-count').textContent = list.length + ' of ' + all.length + ' questions'
-    var solo = list.filter(function (it) { return !chainOf(it) }).length, nChains = chains(list, all).length
-    $('mq-start').textContent = '▶ Practise ' + Math.min(size, solo)
-    $('mq-start').disabled = !solo
+    var nChains = chains(list, all).length
+    $('mq-start').textContent = '▶ Practise ' + Math.min(size, list.length)
+    $('mq-start').disabled = !list.length
     $('mq-chain').textContent = '🔗 Practise a chain (' + nChains + ')'
     $('mq-chain').hidden = !nChains
     $('mq-list').innerHTML = list.length ? list.map(cardHtml).join('') : '<p class="none">Nothing matches these filters.</p>'
@@ -774,10 +813,13 @@
   function renderQ() {
     var it = sess.list[sess.i], po = parseOptions(it.question), key = answerKey(it.answer)
     var pct = Math.round(100 * sess.i / sess.list.length)
-    // A chain keeps its order, so nothing skips; each later step can open the scene step 1 set.
-    var ch = sess.mode === 'chain' ? chainOf(it) : null, canSkip = !ch && sess.i < sess.list.length - 1
-    var where = ch ? (ch.fam === 'dig' ? '🔍 Dig ' : '🔗 Chain ') + ch.n + ' · Step ' + (sess.i + 1) + ' of ' + sess.list.length : 'Question ' + (sess.i + 1) + ' of ' + sess.list.length
-    var setup = ch && sess.i > 0 ? '<details class="setup"><summary>🧩 The scene so far (step 1)</summary><div class="q-body">' + md(parseOptions(sess.list[0].question).stem) + '</div></details>' : ''
+    // A chain or a 🎬 scene keeps its order, so none of its steps skips; each later chain step can open the scene its
+    // first step set, in 🔗 Chain practice and in a test alike.
+    var ch = chainOf(it), inChain = sess.mode === 'chain' ? ch : null, canSkip = canSkipAt(sess, sess.i)
+    var step1 = ch ? sess.list.filter(function (x) { var c = chainOf(x); return c && c.key === ch.key })[0] : null
+    var where = inChain ? (ch.fam === 'dig' ? '🔍 Dig ' : '🔗 Chain ') + ch.n + ' · Step ' + (sess.i + 1) + ' of ' + sess.list.length
+      : 'Question ' + (sess.i + 1) + ' of ' + sess.list.length + (ch ? ' · ' + (ch.fam === 'dig' ? '🔍 Dig ' : '🔗 Chain ') + ch.n + ' step ' + (ch.step === STORY ? 'story' : ch.step) : it.scene ? ' · 🎬 ' + it.scene.split('|')[1] : '')
+    var setup = step1 && step1 !== it ? '<details class="setup"><summary>🧩 The scene so far (step 1)</summary><div class="q-body">' + md(parseOptions(step1.question).stem) + '</div></details>' : ''
     var opts = po.options.map(function (o) {
       var cls = 'opt' + (sess.picked === o.k ? ' picked' : '') + (sess.revealed && key === o.k ? ' right' : '') +
         (sess.revealed && sess.picked === o.k && key && key !== o.k ? ' wrong' : '')
@@ -870,12 +912,12 @@
   }
   function act(a) {
     if (a === 'reveal') { sess.revealed = true; renderQ() }
-    else if (a === 'skip') { if (sess.mode !== 'chain' && sess.i < sess.list.length - 1) { sess.list = skipAt(sess.list, sess.i); sess.picked = ''; renderQ(); window.scrollTo(0, 0) } }
+    else if (a === 'skip') { if (canSkipAt(sess, sess.i)) { sess.list = skipAt(sess.list, sess.i); sess.picked = ''; renderQ(); window.scrollTo(0, 0) } }
     else if (a === 'end') { view = sess && sess.from || 'topics'; sess = null; refresh(); show(); saveNow() }
     else if (a === 'again' && sess.mode === 'chain') start(sess.list.slice(), null, 'chain')   // a chain replays whole
     else if (a === 'new' && sess.mode === 'chain') startChain(sess.pool, chainOf(sess.list[0]).key)
-    else if (a === 'again') { var ids = sess.results.filter(function (x) { return x.g !== '✅' }).map(function (x) { return x.id }); start(all.filter(function (x) { return ids.indexOf(x.id) >= 0 })) }
-    else if (a === 'new') start(smartPick(sess.pool, size, f.now))
+    else if (a === 'again') { var ids = sess.results.filter(function (x) { return x.g !== '✅' }).map(function (x) { return x.id }); start(whole(all.filter(function (x) { return ids.indexOf(x.id) >= 0 }), all)) }
+    else if (a === 'new') start(smartPick(sess.pool, size, f.now, null, all))
   }
   function chips(id, key, opts, onPick) {
     var box = $(id)
@@ -947,7 +989,7 @@
   var scrollTimer = null
   window.addEventListener('scroll', function () { clearTimeout(scrollTimer); scrollTimer = setTimeout(persist, 250) }, { passive: true })
   $('mq-search').addEventListener('input', function (e) { f.q = e.target.value.trim(); renderList() })
-  $('mq-start').addEventListener('click', function () { var l = filtered(); start(smartPick(l, size, f.now), l) })
+  $('mq-start').addEventListener('click', function () { var l = filtered(); start(smartPick(l, size, f.now, null, all), l) })
   $('mq-chain').addEventListener('click', function () { startChain(filtered()) })
   $('mq-nav').addEventListener('click', function (e) {
     var b = e.target.closest('[data-view]'); if (!b) return
@@ -964,7 +1006,7 @@
     }
     if (mode === 'chain') return startChain(pool)
     if (mode === 'redo') pool = pool.filter(function (x) { return x.redo })
-    start(smartPick(pool, size, f.now), pool)
+    start(smartPick(pool, size, f.now, null, all), pool)
   })
   $('mq-shuffle').addEventListener('click', function () {
     shuffled = shuffled ? null : all.reduce(function (m, it) { m[it.id] = Math.random(); return m }, {})
